@@ -527,6 +527,7 @@ impl<K: Fn(&[Id; 4]) -> [Id; 4]> Iterator for Merge<'_, K> {
 pub struct Snapshot {
     txn: std::sync::Arc<ReadTransaction>,
     as_of: Option<Box<AsOf>>,
+    known_at_ms: Option<i64>,
     meta: ReadOnlyTable<&'static str, u64>,
     born: ReadOnlyTable<Id, i64>,
     added: ReadOnlyTable<[Id; 4], i64>,
@@ -594,6 +595,7 @@ impl Snapshot {
     fn on(txn: std::sync::Arc<ReadTransaction>) -> Result<Self> {
         Ok(Self {
             as_of: None,
+            known_at_ms: None,
             meta: txn.open_table(META)?,
             born: txn.open_table(BORN)?,
             added: txn.open_table(ADDED)?,
@@ -626,7 +628,14 @@ impl Snapshot {
     /// keeps both in memory. Only what the history still holds comes back.
     pub fn known_at(self, t_ms: i64) -> Result<Self> {
         let d = self.delta(t_ms)?;
-        self.revert(&d, |_| true)
+        let mut snap = self.revert(&d, |_| true)?;
+        snap.known_at_ms = Some(t_ms);
+        Ok(snap)
+    }
+
+    /// The time a [`Snapshot::known_at`] view shows the store at, which is also its "now".
+    pub fn known_at_ms(&self) -> Option<i64> {
+        self.known_at_ms
     }
 
     /// What every graph recorded and removed after `t_ms`, in one pass over the history and over

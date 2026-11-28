@@ -266,8 +266,39 @@ fn matched_as_type(t: &[&str], i: usize) -> bool {
     subject && t[j..i].iter().any(|x| typing.contains(x))
 }
 
-/// Runs a parsed query and collects the answer. `limit` caps solution rows.
+/// `parsed` with every `NOW()` read as `t_ms`. spareval takes "now" from the clock and has no
+/// setting for it, so on a view of the past the query would otherwise mix that store with
+/// today's time.
+fn now_at(parsed: &spargebra::Query, t_ms: i64) -> anyhow::Result<spargebra::Query> {
+    let text = parsed.to_string();
+    let segments = outside_literals(&text);
+    if !segments.iter().any(|t| t.contains("NOW()")) {
+        return Ok(parsed.clone());
+    }
+    let instant = format!("\"{}\"^^<{}>", crate::term::format_millis(t_ms), oxrdf::vocab::xsd::DATE_TIME.as_str());
+    let mut out = String::with_capacity(text.len());
+    let mut done = 0;
+    for segment in segments {
+        let start = segment.as_ptr() as usize - text.as_ptr() as usize;
+        out.push_str(&text[done..start]);
+        out.push_str(&segment.replace("NOW()", &instant));
+        done = start + segment.len();
+    }
+    out.push_str(&text[done..]);
+    Ok(SparqlParser::new().parse_query(&out)?)
+}
+
+/// Runs a parsed query and collects the answer. `limit` caps solution rows. On a
+/// [`Snapshot::known_at`] view, `NOW()` is that time.
 pub fn run(snap: &Snapshot, parsed: &spargebra::Query, limit: Option<usize>) -> anyhow::Result<Answer> {
+    let at_then;
+    let parsed = match snap.known_at_ms() {
+        Some(t) => {
+            at_then = now_at(parsed, t)?;
+            &at_then
+        }
+        None => parsed,
+    };
     let evaluator = QueryEvaluator::new();
     let view = View::new(snap);
     Ok(match evaluator.prepare(parsed).execute(view)? {
@@ -304,6 +335,21 @@ pub fn solutions(snap: &Snapshot, query: &str) -> anyhow::Result<Vec<Vec<Option<
 #[cfg(test)]
 mod tests {
     use super::check;
+
+    #[test]
+    fn now_on_an_earlier_view_is_that_time() {
+        let path = std::env::temp_dir().join(format!("ograph-sparql-now-{}.redb", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let store = crate::store::Store::open(&path).unwrap();
+        let q = super::parse(r#"SELECT (NOW() AS ?now) ("NOW()" AS ?text) (NOW() > "2023-11-14T00:00:00Z"^^xsd:dateTime AS ?later) WHERE {}"#).unwrap();
+        let then = store.snapshot().unwrap().known_at(1_700_000_000_000).unwrap();
+        let super::Answer::Solutions { rows, .. } = super::run(&then, &q, None).unwrap() else { panic!("a SELECT answers with rows") };
+        assert_eq!(rows, [[Some("2023-11-14T22:13:20Z".to_owned()), Some("NOW()".to_owned()), Some("\"true\"^^<http://www.w3.org/2001/XMLSchema#boolean>".to_owned())]]);
+        let super::Answer::Solutions { rows, .. } = super::run(&store.snapshot().unwrap(), &q, None).unwrap() else { panic!("a SELECT answers with rows") };
+        assert_ne!(rows[0][0], Some("2023-11-14T22:13:20Z".to_owned()));
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn check_reads_names_not_literals() {
