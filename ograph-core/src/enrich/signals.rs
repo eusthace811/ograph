@@ -337,6 +337,16 @@ fn first_str<'a>(fields: &[Option<&'a RawValue>]) -> Option<Cow<'a, str>> {
     fields.iter().flatten().find_map(|v| raw_str(v))
 }
 
+/// One service's spans in one minute. An episode's evidence is the first span that shows it, so
+/// its record leads to a trace that failed or was slow, not to whatever ran first.
+struct Minute {
+    spans: usize,
+    errors: usize,
+    p95: f64,
+    failed_row: usize,
+    slow_row: usize,
+}
+
 struct Span {
     service: u32,
     start: i64,
@@ -398,28 +408,30 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         per.entry(&services[s.service as usize]).or_default().entry(s.start.div_euclid(60_000)).or_default().push(i);
     }
     for (svc, minutes) in per {
-        let stats: BTreeMap<i64, (usize, usize, f64, usize)> = minutes
+        let stats: BTreeMap<i64, Minute> = minutes
             .iter()
             .map(|(&m, idx)| {
                 let mut durs: Vec<f64> = idx.iter().map(|&i| spans[i].dur_us).collect();
                 durs.sort_by(f64::total_cmp);
                 let p95 = durs[((durs.len() - 1) as f64 * 0.95) as usize];
-                let first = idx.iter().map(|&i| spans[i].row).min().unwrap_or(0);
-                (m, (idx.len(), idx.iter().filter(|&&i| spans[i].error).count(), p95, first))
+                let first_row = |keep: &dyn Fn(&Span) -> bool| idx.iter().map(|&i| &spans[i]).filter(|s| keep(s)).map(|s| s.row).min();
+                let failed_row = first_row(&|s| s.error).unwrap_or(0);
+                let slow_row = first_row(&|s| s.dur_us >= p95).unwrap_or(0);
+                (m, Minute { spans: idx.len(), errors: idx.iter().filter(|&&i| spans[i].error).count(), p95, failed_row, slow_row })
             })
             .collect();
         let mut fired = [i64::MIN, i64::MIN];
-        for (&m, &(n, errs, p95, row)) in &stats {
-            let prior: Vec<&(usize, usize, f64, usize)> = (1..=5).filter_map(|k| stats.get(&(m - k))).collect();
+        for (&m, now) in &stats {
+            let prior: Vec<&Minute> = (1..=5).filter_map(|k| stats.get(&(m - k))).collect();
             if prior.len() < 3 {
                 continue;
             }
-            let base_err = prior.iter().map(|x| x.1 as f64 / x.0.max(1) as f64).sum::<f64>() / prior.len() as f64;
-            let mut base_p95: Vec<f64> = prior.iter().map(|x| x.2).collect();
+            let base_err = prior.iter().map(|x| x.errors as f64 / x.spans.max(1) as f64).sum::<f64>() / prior.len() as f64;
+            let mut base_p95: Vec<f64> = prior.iter().map(|x| x.p95).collect();
             let base_p95 = median(&mut base_p95).max(1.0);
-            let rate = errs as f64 / n.max(1) as f64;
+            let rate = now.errors as f64 / now.spans.max(1) as f64;
             let t = minutes[&m].iter().map(|&i| spans[i].start).min().unwrap_or(m * 60_000);
-            let mut emit = |b: &mut Batch, kind: &str, class: &str, signal: &str, score: f64, k: usize| {
+            let mut emit = |b: &mut Batch, kind: &str, class: &str, signal: &str, score: f64, k: usize, row: usize| {
                 if m <= fired[k] {
                     return;
                 }
@@ -428,11 +440,11 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
                 let s = known("ev", &format!("trace/{}/{kind}/{t}", slug(svc)));
                 event(b, &s, Event { class, on: svc, at: t, signal, severity: severity(strength(score)), value: Some(score) }, [], &ev, &rule);
             };
-            if errs >= 3 && rate >= d.trace_error_rate.max(3.0 * base_err) {
-                emit(&mut b, "failed", evt::TRACE_FAILED, "TRACE_FAILED", 5.0 * rate / base_err.max(0.01), 0);
+            if now.errors >= 3 && rate >= d.trace_error_rate.max(3.0 * base_err) {
+                emit(&mut b, "failed", evt::TRACE_FAILED, "TRACE_FAILED", 5.0 * rate / base_err.max(0.01), 0, now.failed_row);
             }
-            if n >= 5 && p95 >= d.trace_slow_factor * base_p95 {
-                emit(&mut b, "slow", evt::TRACE_SLOW, "TRACE_SLOW", 5.0 * p95 / base_p95, 1);
+            if now.spans >= 5 && now.p95 >= d.trace_slow_factor * base_p95 {
+                emit(&mut b, "slow", evt::TRACE_SLOW, "TRACE_SLOW", 5.0 * now.p95 / base_p95, 1, now.slow_row);
             }
         }
     }
@@ -497,5 +509,23 @@ mod tests {
             .map(|f| (name(&f.subject), match &f.object { crate::model::Object::Entity(e) => name(e), o => format!("{o:?}") }))
             .collect();
         assert_eq!(edges, [("checkout".to_owned(), "ledger-db".to_owned()), ("web".to_owned(), "pay".to_owned())]);
+    }
+
+    #[test]
+    fn a_trace_episode_cites_a_span_that_shows_it() {
+        let span = |minute: i64, dur: u32, status: &str| format!(r#"{{"service": "pay", "start_ms": {}, "duration_us": {dur}, "status": "{status}"}}"#, 1795386000000 + minute * 60_000);
+        let mut spans: Vec<String> = (0..5).flat_map(|m| (0..10).map(move |_| span(m, 100, "ok"))).collect();
+        spans.push(span(5, 100, "ok"));
+        spans.extend((0..4).map(|_| span(5, 100, "error")));
+        spans.extend((0..5).map(|_| span(5, 10_000, "ok")));
+        let path = std::env::temp_dir().join(format!("ograph-trace-evidence-{}.json", std::process::id()));
+        std::fs::write(&path, spans.join("\n")).unwrap();
+        let b = traces(&path, "t.json", &Detect::default()).unwrap();
+        let cited = |kind: &str| -> Vec<String> {
+            let mut ids: Vec<String> = b.facts.iter().filter(|f| matches!(&f.subject, EntityRef::Known(n) if n.as_str().contains(kind))).flat_map(|f| f.evidence.iter().map(|e| e.0.clone())).collect();
+            ids.dedup();
+            ids
+        };
+        assert_eq!((cited("-failed-"), cited("-slow-")), (vec!["t.json#52".to_owned()], vec!["t.json#56".to_owned()]));
     }
 }
