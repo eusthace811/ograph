@@ -1,0 +1,79 @@
+Robustness: a harvest killed at any point, and the native query paths against SPARQL.
+Written and committed before either harness runs (2026-11-29).
+
+Why. A harvest is many redb commits: one per batch of the sources that name applications, one
+per batch of the other sources, one prune between and after them, one per incident's chains,
+and the HARVESTED marker file last. Each commit is atomic, but nothing has checked that a
+process killed between two of them leaves a store the next harvest repairs. And `before` and
+`blast` answer from native paths (the app_time index through Snapshot::events_on, and the
+dependency walks correlate::downstream and correlate::upstream with dated dependencies), which
+store_bench compares with SPARQL on one generated world and one view only, never after removals
+or in a --known-at view.
+
+Both harnesses are tests of existing behaviour. Product code changes only to fix a divergence
+either one finds, each fix with a regression test that fails without it.
+
+K. Crash consistency of harvest. Script: scripts/eval/crash_harvest.py (release binary).
+
+   Data. examples/demo after its generate.py, with a model cache filled by one harvest during
+   setup, so no round calls the model (a round whose cache file changes is an error).
+   Two modes, alternating by round:
+     fresh   a workspace with no store; the killed harvest is its first.
+     update  a workspace a clean harvest has built, then changed: runbooks/platform.md deleted
+             (its graphs must be pruned) and the last 5 records of deployments.jsonl dropped
+             (its graph must be replaced).
+   Reference per mode: the same workspace after one clean harvest, never killed.
+
+   Round r (seed CRASH_SEED + r, default base 2026): copy the mode's workspace, start
+   `ograph harvest`, send SIGKILL after a delay drawn uniformly from [0, 1.2 x the reference
+   harvest's wall time], then run one more `ograph harvest` to completion. The round passes if:
+     1. the recovery harvest exits 0;
+     2. its store equals the reference store, compared as the sorted set of quads
+        (graph, subject, predicate, str(object), datatype, language) from
+        `ograph sparql 'SELECT ... WHERE { GRAPH ?g { ?s ?p ?o } }'`, with exactly one field
+        excluded: the object of harv:at (when a batch was written, a wall-clock time);
+     3. the HARVESTED marker lists the same files, modification times and sizes as the
+        reference's (its first line, the start time, is excluded).
+   Also excluded, by name: the history tables behind --known-at (what was recorded and removed,
+   and when). A killed harvest's committed batches are real history; a clean run has none of it.
+   The kill point of each round is the number of progress lines the killed harvest printed
+   (each line follows one committed batch), so the rounds show which commit gaps they hit.
+
+   Pass rule: at least 100 rounds whose kill landed before the harvest exited (rounds where it
+   exited first are run but not counted), spread over at least 10 distinct kill points across
+   both modes, and every round passes. A failing round keeps its directory and prints
+   CRASH_SEED=<seed> to replay it alone.
+
+P. Native query paths against SPARQL on random small graphs. Test:
+   ograph-bench/tests/native_vs_sparql.rs (cargo test --release -p ograph-bench).
+
+   Data per case (seed 0..N, N >= 1000): 2 to 8 applications; dependencies, some with cycles and
+   self loops, each stated in one or two of three graphs; for some, a dating node
+   (ops:caller, ops:callee, ops:validFrom) whose validFrom quads lie in some of the graphs that
+   state it and sometimes in one that does not; 0 to 25 events of the five event classes, each
+   with evt:on and evt:at (sometimes evt:until, sometimes split across graphs, sometimes on two
+   applications), on whole minutes so window bounds are hit exactly; 1 to 3 incidents. Written
+   in three transactions dated 1000, 2000 and 3000 ms, then random removals, graph clears and
+   graph replaces in a fourth at 4000. Times are canonical xsd:dateTime in UTC, as the
+   gateway writes them.
+
+   Views: the store now, and the store known at a time drawn from 0..5000 ms.
+   Checks, each in each view:
+     before  correlate::candidates for every incident, depth 0..4, window 60, 300 or 1800 s,
+             against one SPARQL query that unions explicit walks of length 0..depth through
+             dependencies that held at the incident's time, then the events on the walk's end
+             in [opens - 24 h, t], whose end (max of evt:until and evt:at) is at or after
+             opens, that are not the incident and not of class inc:Incident. Compared as the
+             sorted list of (event, application, at, end, distance); distance is MIN over walks.
+     blast   correlate::upstream for every application, depth 1..4, with no time and with a
+             random time, against the union of explicit reverse walks; (application, distance).
+   In the view of the store now, every SPARQL answer is also compared with Oxigraph's on the
+   same quads (dated dependencies make the store's own SPARQL the only oracle in a past view).
+
+   Pass rule: at least 1,000 cases and every comparison equal. A mismatch prints its seed;
+   OGRAPH_PROP_SEED=<seed> replays one case.
+
+Decision. Each harness that passes ships as is (script or test, and this file). A divergence is
+root-caused; the fix ships with a regression test and the harness is rerun until it passes.
+
+Results are appended below this line, unedited above.
