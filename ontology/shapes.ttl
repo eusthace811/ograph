@@ -36,6 +36,12 @@ shape:Dependency a sh:NodeShape ;
   sh:property [ sh:path ops:callee ; sh:minCount 1 ; sh:message "a dated dependency needs the application depended on" ] ;
   sh:property [ sh:path ops:validFrom ; sh:minCount 1 ; sh:message "a dated dependency needs its date" ] .
 
+shape:Ownership a sh:NodeShape ;
+  sh:targetClass ops:Ownership ;
+  sh:property [ sh:path ops:ownershipOf ; sh:minCount 1 ; sh:message "an ownership needs the application owned" ] ;
+  sh:property [ sh:path ops:ownerTeam ; sh:minCount 1 ; sh:message "an ownership needs its team" ] ;
+  sh:property [ sh:path ops:ownedSince ; sh:minCount 1 ; sh:message "an ownership needs the time it began" ] .
+
 shape:Incident a sh:NodeShape ;
   sh:targetClass inc:Incident ;
   sh:property [ sh:path inc:id ; sh:minCount 1 ; sh:maxCount 1 ] ;

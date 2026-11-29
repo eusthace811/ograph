@@ -30,6 +30,10 @@ ns!(ops, "https://ograph.dev/ops#", {
     CALLEE = "callee",
     VALID_FROM = "validFrom",
     ADDED_IN = "addedIn",
+    OWNERSHIP = "Ownership",
+    OWNERSHIP_OF = "ownershipOf",
+    OWNER_TEAM = "ownerTeam",
+    OWNED_SINCE = "ownedSince",
 });
 
 ns!(evt, "https://ograph.dev/evt#", {

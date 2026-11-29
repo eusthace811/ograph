@@ -424,15 +424,41 @@ pub fn config_changes(path: &Path, key: &str) -> anyhow::Result<Batch> {
     Ok(b)
 }
 
-/// `{"app", "process"}` (business processes), `{"app", "vendor"}` (external vendors) and
-/// `{"app", "alias"}` (another name telemetry uses for the app).
+/// `{"app", "process"}` (business processes), `{"app", "vendor"}` (external vendors),
+/// `{"app", "alias"}` (another name telemetry uses for the app) and `{"app", "team", "since"?}`
+/// (the owning team; `owner` also works). An undated owner is `ops:ownedBy`; a dated one is an
+/// `ops:Ownership` that holds from `since`, so an application can change owners.
 pub fn ownership(path: &Path, key: &str) -> anyhow::Result<Batch> {
     let mut b = Batch::new("ownership", key, "ownership-v1");
     let m = rule("ownership");
-    for (i, r) in json_records(path)?.iter().enumerate() {
+    // A file that names teams is their catalog: only a catalog method may create a team.
+    let teams = Extraction::Catalog { catalog: "ownership".into() };
+    let records = json_records(path)?;
+    let mut undated = 0;
+    for (i, r) in records.iter().enumerate() {
         let ev = b.record(format!("{key}#{}", i + 1));
         let Some(a) = str_field(r, &["app", "service"]) else { continue };
         let subject = EntityRef::Provisional { class: ops::APPLICATION, name: a.to_owned() };
+        if let Some(team) = str_field(r, &["team", "owner"]) {
+            let since = r.get("since").map(|v| parse_time(v).ok_or(()));
+            if let Some(Err(())) = since {
+                undated += 1;
+            } else {
+                let tn = entity("team", team);
+                b.add(EntityRef::Known(tn.clone()), RDF_TYPE, class(ops::TEAM), &ev, &teams);
+                b.add(EntityRef::Known(tn.clone()), ops::NAME, lit(team), &ev, &teams);
+                match since {
+                    Some(Ok(t)) => {
+                        let o = known("ownership", &format!("{}/{t}", slug(a)));
+                        b.add(o.clone(), RDF_TYPE, class(ops::OWNERSHIP), &ev, &m);
+                        b.add(o.clone(), ops::OWNERSHIP_OF, Object::Entity(subject.clone()), &ev, &m);
+                        b.add(o.clone(), ops::OWNER_TEAM, obj(tn), &ev, &m);
+                        b.add(o, ops::OWNED_SINCE, dt(t), &ev, &m);
+                    }
+                    _ => b.add(subject.clone(), ops::OWNED_BY, obj(tn), &ev, &m),
+                }
+            }
+        }
         if let Some(p) = str_field(r, &["process"]) {
             let pn = entity("process", p);
             b.add(EntityRef::Known(pn.clone()), RDF_TYPE, class(ops::BUSINESS_PROCESS), &ev, &m);
@@ -449,6 +475,7 @@ pub fn ownership(path: &Path, key: &str) -> anyhow::Result<Batch> {
             b.add(subject, ops::USES_VENDOR, obj(vn), &ev, &m);
         }
     }
+    b.skipped(undated, records.len(), "owners", "a since ograph cannot read as a time");
     Ok(b)
 }
 

@@ -59,7 +59,7 @@ fn section(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, n: usize, sigs: &mut q
         .collect();
     let similar = query::similar(s, &iri, st, 3, sigs).unwrap_or_default();
     let top = a.apps.first().and_then(|r| Some((query::lookup(s, &r.app).ok()?, r)));
-    let blast = top.and_then(|(_, r)| query::blast(s, &r.app, 8, Some(t)).ok());
+    let blast = top.and_then(|(_, r)| query::blast(s, &r.app, 8, Some(&crate::term::format_millis(t)), st).ok());
     let chain = a.apps.first().and_then(|r| r.chain.as_ref());
 
     let mut h = String::new();

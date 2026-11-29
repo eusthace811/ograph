@@ -1215,11 +1215,73 @@ pub(crate) mod tests {
         harvest(&root, None);
         let ws = Workspace::open(&root).unwrap();
         let snap = ws.store.snapshot().unwrap();
-        let open = |at: Option<i64>| crate::query::blast(&snap, "ledger-db", 8, at).unwrap().open_incidents;
+        let open = |at: Option<i64>| crate::query::blast(&snap, "ledger-db", 8, at.map(crate::term::format_millis).as_deref(), &ws.config.correlation).unwrap().open_incidents;
         assert_eq!(open(None), ["id:inc/inc-1"]);
         assert_eq!(open(Some((T - 700) * 1000)), ["id:inc/inc-2"]);
         assert_eq!(open(Some((T - 100) * 1000)), Vec::<String>::new());
         assert_eq!(open(Some(T * 1000)), ["id:inc/inc-1"]);
+    }
+
+    #[test]
+    fn blast_at_an_incident_splits_dependents_by_their_own_events() {
+        let alerts = format!("[{},{},{}]", alert("ledger-db", "PoolSaturated", T - 900), alert("payments-api", "ErrorRate", T - 600), alert("checkout", "ErrorRate", T - 4000));
+        let root = fixture("blast-affected", &[("alerts", "alerts.json", &alerts)]);
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let b = crate::query::blast(&snap, "ledger-db", 8, Some("INC-1"), &ws.config.correlation).unwrap();
+        let affected: Vec<(&str, usize, &str, &str)> = b.affected.as_ref().unwrap().iter().map(|a| (a.app.as_str(), a.distance, a.signal.as_str(), a.at.as_str())).collect();
+        assert_eq!(affected, [("payments-api", 1, "ALERT", "2026-11-22T22:16:40Z")]);
+        assert_eq!(b.topology_only, Some(vec![("checkout".to_owned(), 2)]));
+        assert_eq!(b.dependents, [("payments-api".to_owned(), 1), ("checkout".to_owned(), 2)]);
+        let at_time = crate::query::blast(&snap, "ledger-db", 8, Some(&crate::term::format_millis(T * 1000)), &ws.config.correlation).unwrap();
+        assert_eq!((at_time.affected, at_time.topology_only, at_time.dependents), (None, None, b.dependents));
+    }
+
+    #[test]
+    fn the_owner_at_an_incident_is_the_latest_dated_owner_by_then() {
+        let d = 86_400;
+        let rows = |more: &str| format!("{{\"app\":\"ledger-db\",\"team\":\"storage\"}}\n{{\"app\":\"checkout\",\"team\":\"web\",\"since\":{}}}\n{{\"app\":\"payments-api\",\"process\":\"billing\",\"team\":\"billing\"}}\n{{\"app\":\"payments-api\",\"owner\":\"finance\"}}\n{more}", T - 10 * d);
+        let root = fixture("owners", &[("ownership", "ownership.jsonl", &rows(""))]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-0","service":"checkout","opened":{}}},{{"id":"INC-1","service":"checkout","opened":{}}},{{"id":"INC-2","service":"checkout","opened":{T}}}]"#, T - 20 * d, T - 5 * d)).unwrap();
+        harvest(&root, None);
+        let between = pause();
+        std::fs::write(root.join("ownership.jsonl"), rows(&format!("{{\"app\":\"checkout\",\"team\":\"platform\",\"since\":{}}}\n", T - 2 * d))).unwrap();
+        let out = harvest(&root, None);
+        let reasons: Vec<&str> = out.iter().flat_map(|o| &o.quarantined).map(|q| q.reason.as_str()).collect();
+        assert_eq!(reasons, ["SHACL MaxCountConstraintComponent: 2 values, at most 1 allowed"; 2]);
+        assert_eq!(violations(&root), 0);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let why = |inc: &str| crate::query::why(&snap, inc, None).unwrap().owner;
+        assert_eq!([why("INC-0"), why("INC-1"), why("INC-2")], [None, Some("web".to_owned()), Some("platform".to_owned())]);
+        let owners = |snap: &crate::store::Snapshot, at: &str| {
+            let b = crate::query::blast(snap, "ledger-db", 8, Some(at), &ws.config.correlation).unwrap();
+            (b.owner, b.owners)
+        };
+        let checkout = |team: &str| vec![("checkout".to_owned(), team.to_owned())];
+        assert_eq!(owners(&snap, "INC-0"), (Some("storage".to_owned()), vec![]));
+        assert_eq!(owners(&snap, "INC-1"), (Some("storage".to_owned()), checkout("web")));
+        assert_eq!(owners(&snap, "INC-2"), (Some("storage".to_owned()), checkout("platform")));
+        let then = ws.known_at(&crate::term::format_millis(between)).unwrap().0;
+        assert_eq!(owners(&then, "INC-2"), (Some("storage".to_owned()), checkout("web")));
+    }
+
+    #[test]
+    fn similar_lists_what_changed_on_the_cause_since_the_precedent_ended() {
+        let deploy = |app: &str, v: &str, at: i64| format!("{{\"service\":\"{app}\",\"version\":\"{v}\",\"at\":{at}}}\n");
+        let deploys = [deploy("ledger-db", "1", T + 3000), deploy("ledger-db", "2", T + 5000), deploy("payments-api", "7", T + 6000), deploy("ledger-db", "3", T + 86_500)].concat();
+        let root = fixture("recurrence", &[("alerts", "alerts.json", &format!("[{}]", alert("ledger-db", "PoolSaturated", T - 600))), ("deployments", "deployments.jsonl", &deploys), ("config_changes", "config.jsonl", &format!("{{\"service\":\"ledger-db\",\"key\":\"pool_size\",\"at\":{}}}\n", T + 7000))]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-1","service":"checkout","opened":{T},"resolved":{}}},{{"id":"INC-2","service":"checkout","opened":{}}}]"#, T + 3600, T + 86_400)).unwrap();
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let changed = |ws: &Workspace| crate::query::similar(&ws.store.snapshot().unwrap(), "INC-2", &ws.config.correlation, 5, &mut Default::default()).unwrap()[0].changed_since.clone();
+        assert_eq!(changed(&ws), None);
+        let chain = sparql(&root, "SELECT ?c WHERE { ?c corr:leadsTo ?i ; corr:candidateApp id:app\\/ledger-db . ?i inc:id \"INC-1\" }");
+        ws.verdict(&chain[0][0], true, "oncall", &[]).unwrap();
+        let listed: Vec<(String, String, Option<String>, Option<String>)> = changed(&ws).unwrap().into_iter().map(|c| (c.signal, c.at, c.version, c.key)).collect();
+        let at = |t: i64| crate::term::format_millis(t * 1000);
+        assert_eq!(listed, [("DEPLOYMENT".to_owned(), at(T + 5000), Some("2".to_owned()), None), ("CONFIG_CHANGE".to_owned(), at(T + 7000), None, Some("pool_size".to_owned()))]);
     }
 
     #[test]
