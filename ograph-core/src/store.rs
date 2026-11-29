@@ -96,10 +96,15 @@ impl Store {
         let cache_mb: usize = std::env::var("OGRAPH_CACHE_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(1024);
         // MultiWriter lets `serve`, a harvest and any number of read commands share the file;
         // write transactions still run one at a time.
-        let db = Database::builder()
-            .set_cache_size(cache_mb << 20)
-            .set_concurrency_mode(redb::ConcurrencyMode::MultiWriter)
-            .create(path)?;
+        let builder = || {
+            let mut b = Database::builder();
+            b.set_cache_size(cache_mb << 20).set_concurrency_mode(redb::ConcurrencyMode::MultiWriter);
+            b
+        };
+        if !path.exists() {
+            create(path, |tmp| builder().create(tmp).map(drop).map_err(Into::into))?;
+        }
+        let db = builder().create(path)?;
         let store = Self { db: Db::Write(db), path: path.to_owned() };
         // Only a new file, or one from before the history tables, lacks a table, so a read
         // command opens without a commit and its fsync.
@@ -185,7 +190,27 @@ impl Store {
     }
 }
 
-fn open_n<'t, K: redb::Key + 'static, V: redb::Value + 'static, const N: usize>(
+/// Creates the store file whole. redb writes a new file's header in steps, so a process killed
+/// while it created `path` in place left a file that no open accepts, harvest included. The file
+/// is made beside `path` and renamed in, under the write lock, so a concurrent open neither sees
+/// it half made nor replaces one another process made first.
+fn create(path: &Path, init: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("lock"))?;
+    lock.lock()?;
+    if path.exists() {
+        return Ok(());
+    }
+    let tmp = path.with_added_extension("new");
+    match std::fs::remove_file(&tmp) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
+    init(&tmp)?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+fn open_n<'t,K: redb::Key + 'static, V: redb::Value + 'static, const N: usize>(
     txn: &'t WriteTransaction,
     defs: [TableDefinition<K, V>; N],
 ) -> Result<[Table<'t, K, V>; N]> {
