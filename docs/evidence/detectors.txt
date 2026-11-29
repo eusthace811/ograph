@@ -124,3 +124,10 @@ cannot move the held-out split, the distractors or the demo; their RCAEval effec
    40 s late and the test fails. PASS. Ships.
 
 Shipped set: 1 + 2 + 3b passes every common gate. cargo test --workspace --release passes.
+
+Amended after the lane (2026-11-29), on review: change 2 (entry spans) is taken out. It passed its
+gate only because it moved nothing, it did not remove the same-second ties it was for (9 became
+10), and it changes what a service's p95 means. It was also run on Train Ticket (RE2-TT, 90 cases,
+traces in every case, docs/evidence/rcaeval-more.txt): chain AC@1 0.61 with and without it, 0 cases
+flipped. With no measured gain on either suite that has traces, the simpler rule stays: every span
+of a service feeds its stats. Changes 1 (4xx) and 3b (counters) stay.
