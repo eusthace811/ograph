@@ -363,7 +363,7 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 }
                 print_withheld(&b.withheld);
                 if let Some(w) = &b.beyond_window {
-                    println!("  {} more events in the {} correlation looks back over; --window {} lists them", w.events, w.lookback, w.lookback);
+                    println!("  {} more {} in the {} correlation looks back over; --window {} lists them", w.events, if w.events == 1 { "event" } else { "events" }, w.lookback, w.lookback);
                 }
             });
             Ok(found)
