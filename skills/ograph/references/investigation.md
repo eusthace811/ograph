@@ -59,7 +59,9 @@ ograph chains INC-5377
   `time_proximity * 0.6 + severity * 0.4`; chains under 0.6 are dropped.
 - Under each chain, one line per link: its score and why. A chain's confidence is the
   geometric mean of its links. It orders chains and is not the chance the chain is right: rank 1
-  scores 1.0 on most incidents, right or wrong, and often ties rank 2. Check the weakest link first: a low time part means a long gap,
+  scores 1.0 on most incidents, right or wrong, and often ties rank 2.
+  A confident chain does not show that anything broke: at moments before a fault, ograph still
+  ranked a chain above 0.6 at 91% of RCAEval moments and 31% of distractor moments. Check the weakest link first: a low time part means a long gap,
   and `dependency seen only in traces` or `no direct dependency` means the catalog does not
   state the edge the link crosses.
 - `--json` gives per application its `score` and, when it has one, `precedent`; per chain its
