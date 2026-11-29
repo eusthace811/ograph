@@ -1,0 +1,193 @@
+ITBench-Lite SRE: a labelled benchmark for ograph's root-cause ranking, scored on the baseline
+build target/base/ograph (not rebuilt). 2026-11-29.
+
+Data.
+  Source: Hugging Face dataset ibm-research/ITBench-Lite (Apache-2.0, not gated), revision
+  d0916b08ba421ce5e672e9ad68aa947d938dfef0 (last modified 2026-04-21), SRE part
+  snapshots/sre/v0.2-B96DF826-4BB2-4B62-97AB-6D84254C53D7/, 35 scenarios, plus README.md.
+  Downloaded into data/itbench/ (gitignored, 29 GB) through the HF tree API and resolve/main.
+  3457 files, 1546 of them LFS: every LFS file's sha256 equals its LFS oid (0 mismatches). The
+  1911 small files have no LFS oid; their sha256 is recorded but was not checked against
+  anything. data/itbench/SHA256SUMS lists all 3457 (its own sha256 73fe357e04f4d296...).
+  The OpenTelemetry demo ran 2.1.3 (spans carry service.version 2.1.3) on Kubernetes, namespace
+  otel-demo, 2025-12-15. A scenario holds per-minute Prometheus alert snapshots, ground_truth.yaml,
+  Kubernetes events and object dumps, cAdvisor and span-metric series, OTel logs and traces.
+  The scenario folders hold no README or evaluator; the format is read from the files and from
+  itbench-hub/ITBench (groups with root_cause, aliases, propagations).
+
+Labels (data/itbench-cases/labels.json, read only by the scorer).
+  ground_truth.yaml names a root-cause entity (the group with root_cause: true), the fault list
+  (category, fault_mechanism, condition) and a propagation chain of entity -> entity hops.
+  root: the demo service the root-cause entity is (a Pod, Service, Deployment or ReplicaSet of a
+    catalog service: "entity", 10 scenarios). When the root cause is not a service (the
+    flagd-config ConfigMap, a chaos-mesh object, a NetworkPolicy, a namespace quota: 23
+    scenarios), root is the first catalog service on the propagation chain, the service the
+    object acts on ("chain"). That follows the ground truth literally: in 5 flagd scenarios
+    the first hop is flagd-service, so root is flagd, while in the other 6 it is the service
+    the flag breaks (cart, ad, payment, load-generator, fraud-detection).
+  fault: the category of the fault entry for the root-cause entity (the dataset uses 10
+    categories, unevenly: Configuration Setting 11, Change 5, ...). mechanism and chain are
+    kept too.
+  rep: 1. inject: ground truth gives no fault time, so it is the first alert (below).
+  Unscored, in unscored.json: Scenario-38 (a HorizontalPodAutoscaler, no service on its
+  chain) and Scenario-11 (no alert at all, so no detection time). 33 scenarios are scored.
+
+Export (scripts/eval/itbench_export.py; case ids c-<sha256(scenario name)[:10]>).
+  A case directory holds alerts.json, deployments.jsonl, incidents.json, logs.jsonl,
+  metrics.csv, traces.jsonl and .ograph/config.toml (catalog, window_s 1800). No file name,
+  title or field names the scenario, its fault or its root.
+  Catalog: scripts/eval/fixtures/otel-demo/catalog-info.yaml, 21 components, 36 edges, each
+    cited from the demo at tag 2.1.3 (scripts/eval/fixtures/README.md), installed as a
+    one-commit repository at data/fixtures/otel-demo.
+  metrics.csv: 30 s grid, 98 to 103 columns. requests and latency_p95_ms per service from the
+    span-metric histogram (server and consumer spans); errors from calls_total, which in this
+    dataset holds only STATUS_CODE_ERROR series; cpu_cores, cpu_throttled and memory_bytes per
+    deployment from cAdvisor.
+  logs.jsonl, traces.jsonl: OTel rows flattened (31k to 240k log lines, 10k to 332k spans).
+  alerts.json: distinct firing alerts as an Alertmanager webhook, labels.service from
+    service_name, else kube-state-metrics' deployment/statefulset/hpa label, else the pod.
+    Left out: alerts on no demo workload (KubeSchedulerDown, namespace-wide KubeQuotaExceeded,
+    PendingPodsDetected, CrashLoopBackOffPodsDetected) and the severity "none" meta-alerts
+    (Watchdog, InfoInhibitor).
+  deployments.jsonl: Kubernetes ScalingReplicaSet events that move a deployment onto a new
+    ReplicaSet after its first one.
+  Not exported: k8s_objects_raw.tsv and the other Kubernetes events (no ograph source).
+  Incident: "Storefront degraded", SEV2, on frontend-proxy, the entry the load generator
+    calls. Opened at the first alert of severity warning or above (its activeAt) that started
+    once the metrics begin. In Scenario-20, 24, 102 and 105 the alert snapshots start two hours
+    before every other file and hold alerts of that earlier period, so they are skipped.
+  A second export, --open snapshot-end (data/itbench-cases-end), opens the same incident at
+  the last metric point, so the whole snapshot lies before it, as for an ITBench agent.
+
+Checks by hand. `ograph harvest`: 0 facts quarantined and no DEGRADED or "left out" note in
+any of the 70 workspaces. Scenario-1: alerts 63, deployments 14, logs 68, metrics 81, traces 48
+proposed facts; ALERT, DEPLOYMENT, LOG_ERROR, LOG_NEW, METRIC_ANOMALY, TRACE_FAILED, TRACE_SLOW
+events present. `ograph before` and `ograph chains` list events on the services
+(Scenario-8: payment TRACE_SLOW ranks first). In Scenario-9 at snapshot end,
+`chains --rank propagation` ranks load-generator first through
+load-generator:LOG_ERROR -> frontend-proxy:ALERT over the catalog edge.
+
+Results (docs/evidence/precision/itbench-score.txt). 33 cases. A uniform guess over the 21
+catalog services scores AC@1 0.05, AC@3 0.14.
+
+  incident at the first alert (the brief's export; rcaeval_score as given)
+  | method           | AC@1 | AC@3 | Avg@5 |
+  | chain            | 0.06 | 0.12 | 0.10 |
+  | propagation      | 0.06 | 0.12 | 0.13 |
+  | zmax             | 0.00 | 0.00 | 0.00 |
+  | sparql_meanshift | 0.06 | 0.09 | 0.10 |
+
+  same stores, chains --set after_s=1800 (events up to 30 min after the alert also searched)
+  | chain            | 0.21 | 0.39 | 0.39 |
+  | propagation      | 0.18 | 0.36 | 0.38 |
+
+  incident at the snapshot end (--open snapshot-end)
+  | chain            | 0.12 | 0.33 | 0.38 |
+  | propagation      | 0.18 | 0.48 | 0.44 |
+  | zmax             | 0.00 | 0.00 | 0.00 |
+  | sparql_meanshift | 0.12 | 0.24 | 0.27 |
+
+  zmax ranks nothing in every case: it needs 30 points in the 5 minutes before inject, and a
+  30 s grid holds 10, of which at most 2 to 3 exist before the first alert.
+
+Per fault category, AC@1 AC@3 Avg@5 (first alert | snapshot end):
+  Change (5 cases)                   chain        0.00 0.00 0.00 | 0.20 0.60 0.56
+  Change (5 cases)                   propagation  0.00 0.00 0.00 | 0.40 0.60 0.56
+  Configuration (4 cases)            chain        0.25 0.25 0.25 | 0.00 0.50 0.40
+  Configuration (4 cases)            propagation  0.25 0.25 0.25 | 0.25 0.50 0.40
+  Configuration Setting (11 cases)   chain        0.09 0.18 0.15 | 0.18 0.18 0.24
+  Configuration Setting (11 cases)   propagation  0.09 0.18 0.22 | 0.18 0.45 0.44
+  Infrastructure (1 cases)           chain        0.00 0.00 0.00 | 0.00 0.00 0.40
+  Infrastructure (1 cases)           propagation  0.00 0.00 0.00 | 0.00 0.00 0.00
+  Latency (1 cases)                  chain        0.00 0.00 0.00 | 0.00 0.00 0.20
+  Latency (1 cases)                  propagation  0.00 0.00 0.00 | 0.00 1.00 0.80
+  Network (4 cases)                  chain        0.00 0.25 0.15 | 0.00 0.25 0.40
+  Network (4 cases)                  propagation  0.00 0.25 0.15 | 0.25 0.50 0.50
+  Other (1 cases)                    chain        0.00 0.00 0.00 | 0.00 1.00 0.80
+  Other (1 cases)                    propagation  0.00 0.00 0.00 | 0.00 1.00 0.80
+  Resource (3 cases)                 chain        0.00 0.00 0.00 | 0.33 0.67 0.73
+  Resource (3 cases)                 propagation  0.00 0.00 0.07 | 0.00 0.67 0.53
+  Resource Unavailable (2 cases)     chain        0.00 0.00 0.10 | 0.00 0.00 0.10
+  Resource Unavailable (2 cases)     propagation  0.00 0.00 0.10 | 0.00 0.00 0.00
+  custom (1 cases)                   chain        0.00 0.00 0.00 | 0.00 0.00 0.20
+  custom (1 cases)                   propagation  0.00 0.00 0.00 | 0.00 0.00 0.00
+
+Per scenario: rank-1 application and the label's position in the top 5 ("-": not in it).
+  scenario      label (rule)             fault                  | first alert: chain, propagation     | snapshot end: chain, propagation
+  Scenario-1    load-generator (entity)  Change                 | frontend (-)       product-catalog (-) | otel-collector (2) load-generator (1)
+  Scenario-2    cart (chain)             Configuration Setting  | frontend (-)       frontend (-)        | ad (5)             payment (2)
+  Scenario-4    flagd (chain)            Configuration Setting  | payment (-)        payment (-)         | frontend-proxy (-) recommendation (-)
+  Scenario-5    flagd (chain)            Configuration Setting  | frontend (-)       frontend (4)        | ad (-)             frontend (-)
+  Scenario-6    ad (chain)               Configuration Setting  | recommendation (-) recommendation (-)  | ad (1)             frontend (4)
+  Scenario-7    payment (chain)          Configuration Setting  | recommendation (-) recommendation (-)  | frontend-proxy (-) payment (1)
+  Scenario-8    payment (chain)          Configuration Setting  | payment (1)        payment (1)         | frontend-proxy (4) frontend-proxy (2)
+  Scenario-9    load-generator (chain)   Configuration Setting  | frontend (-)       frontend (-)        | load-generator (1) load-generator (1)
+  Scenario-12   flagd (chain)            Configuration Setting  | payment (-)        payment (-)         | frontend-proxy (-) payment (-)
+  Scenario-13   payment (chain)          Configuration Setting  | email (3)          email (3)           | frontend-proxy (-) frontend (2)
+  Scenario-14   flagd (chain)            Configuration Setting  | payment (-)        payment (-)         | ad (-)             frontend (-)
+  Scenario-15   flagd (chain)            Configuration Setting  | frontend (-)       payment (4)         | ad (-)             frontend (-)
+  Scenario-16   shipping (entity)        Change                 | (none) (-)         flagd (-)           | frontend (3)       frontend (2)
+  Scenario-17   product-catalog (chain)  Latency                | payment (-)        payment (-)         | frontend-proxy (5) frontend (2)
+  Scenario-18   checkout (chain)         Resource Unavailable   | currency (5)       currency (5)        | frontend (5)       frontend (-)
+  Scenario-19   quote (chain)            Resource Unavailable   | payment (-)        recommendation (-)  | frontend (-)       frontend (-)
+  Scenario-20   product-catalog (entity) Change                 | payment (-)        payment (-)         | frontend-proxy (-) currency (-)
+  Scenario-21   valkey-cart (chain)      Resource               | quote (-)          quote (-)           | frontend-proxy (4) frontend (4)
+  Scenario-22   ad (chain)               Resource               | payment (-)        payment (5)         | ad (1)             frontend (3)
+  Scenario-23   checkout (entity)        Change                 | payment (-)        payment (-)         | frontend (4)       frontend (-)
+  Scenario-24   checkout (entity)        Configuration          | frontend (-)       frontend (-)        | frontend-proxy (5) recommendation (-)
+  Scenario-25   recommendation (chain)   Other                  | quote (-)          quote (-)           | ad (2)             frontend (2)
+  Scenario-29   ad (chain)               Change                 | frontend (-)       frontend (-)        | ad (1)             ad (1)
+  Scenario-31   frontend (chain)         Configuration          | frontend (1)       frontend (1)        | frontend-proxy (2) image-provider (3)
+  Scenario-33   ad (entity)              Configuration          | frontend (-)       frontend (-)        | frontend-proxy (3) ad (1)
+  Scenario-34   valkey-cart (entity)     Configuration          | frontend (-)       currency (-)        | cart (-)           cart (-)
+  Scenario-35   ad (chain)               Resource               | frontend (-)       frontend (-)        | frontend-proxy (2) frontend (3)
+  Scenario-80   checkout (chain)         Network                | frontend (-)       frontend (-)        | ad (4)             frontend (4)
+  Scenario-81   shipping (chain)         Network                | frontend (3)       frontend (3)        | frontend (4)       frontend (3)
+  Scenario-83   email (chain)            Network                | frontend (-)       recommendation (-)  | frontend-proxy (2) email (1)
+  Scenario-91   fraud-detection (chain)  Network                | frontend (-)       email (-)           | recommendation (-) ad (-)
+  Scenario-102  ad (chain)               custom                 | frontend (-)       frontend (-)        | frontend (5)       frontend (-)
+  Scenario-105  product-catalog (entity) Infrastructure         | frontend (-)       frontend (-)        | frontend (4)       frontend (-)
+
+What limits the score.
+  1. The incident opens before the fault in many scenarios. Every snapshot starts with
+     RequestErrorRate "above 0" alerts on frontend-proxy and its neighbours, which fire from
+     the demo's background errors. In 13 of 33 scenarios the root service's own rollout (the
+     injection, for the Change and env-var faults, or the restart after a flag) comes 7 to 25
+     minutes after the first alert. The first-alert export then searches a window that holds
+     no fault. That is why the snapshot-end export scores higher; neither uses the answer.
+  2. Little telemetry before the first alert: metrics and logs begin 0 to 24 minutes before
+     it (median 6.4, over the 33 scored), traces 8 to 32. The metric detector needs 150 s of history and a
+     360 s baseline on a 30 s grid, so the first minutes hold no metric episode.
+  3. Traces are truncated: 24 of 35 scenarios hold a round number of spans (10,000 to 320,000),
+     and in 7 of the 33 scored the spans end before the first alert.
+  4. No source for Kubernetes state. Pod phases and reasons (ImagePullBackOff, CrashLoopBackOff,
+     FailedScheduling, OOMKilled), ConfigMap, NetworkPolicy, ResourceQuota and HPA objects,
+     chaos-mesh objects and warning events are in k8s_objects_raw.tsv and k8s_events_raw.tsv,
+     and they carry the signature of Scenario-23 (bad image), 31 (NetworkPolicy), 33 (node
+     selector), 102 (quota) and 38 (HPA). ograph reads none of them. A flagd-config change
+     could become a config_changes record, but the object dumps would need diffing; not done.
+  5. Faults with no telemetry of their own: flagd is the label in 5 scenarios, and flagd's
+     only event is a rollout at 8 to 44 minutes before the alert that every one of the 35
+     scenarios has (the harness's flag setup), so it carries no signal and falls under
+     min_confidence. load-generator (2 labels) is upstream of the entry service, reached only
+     through the catalog edge frontend-proxy -> load-generator.
+  6. Namespace-wide alerts (KubeQuotaExceeded, PendingPodsDetected, CrashLoopBackOffPodsDetected)
+     name no workload, so they are left out; ograph has no namespace entity to put them on.
+  7. Small sample: 33 cases, one rep, categories of 1 to 11 cases. One case moves AC@1 by 0.03.
+
+Product gaps found (not worked around in Rust).
+  - The alerts source reads labels.service, app or job and startsAt. Prometheus' /api/v1/alerts
+    shape (data.alerts, activeAt, state) is not read, and in it labels.service is the scrape
+    target (prometheus-kube-prometheus-kubelet, prometheus-kube-state-metrics), so a raw feed
+    would put pod and kube-state-metrics alerts on the exporter. The exporter rewrites them.
+  - No source for Kubernetes events or objects (item 4).
+  - The metrics source takes a precomputed CSV; Prometheus histograms (p95) and per-series
+    counters had to be reduced in the exporter.
+
+Reproduce.
+  python3 scripts/eval/itbench_export.py --data data/itbench/snapshots/sre/v0.2-B96DF826-4BB2-4B62-97AB-6D84254C53D7 --out data/itbench-cases
+  python3 scripts/eval/mirror_cases.py --cases data/itbench-cases --out target/itbench-base
+  python3 scripts/eval/rcaeval_score.py --bin target/base/ograph --cases target/itbench-base --modes chain,propagation --out target/itbench-base.json
+  ... --reuse --set after_s=1800 --out target/itbench-after.json
+  (snapshot end: export with --open snapshot-end to data/itbench-cases-end, mirror to
+  target/itbench-end, score to target/itbench-end.json)

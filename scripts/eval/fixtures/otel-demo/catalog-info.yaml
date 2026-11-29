@@ -1,0 +1,237 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend-proxy
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+    - component:frontend
+    - component:image-provider
+    - component:load-generator
+    - component:otel-collector
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:ad
+    - component:cart
+    - component:checkout
+    - component:currency
+    - component:flagd
+    - component:product-catalog
+    - component:recommendation
+    - component:shipping
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkout
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:cart
+    - component:currency
+    - component:email
+    - component:flagd
+    - component:kafka
+    - component:payment
+    - component:product-catalog
+    - component:shipping
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cart
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+    - component:valkey-cart
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendation
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+    - component:product-catalog
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shipping
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:quote
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: accounting
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:kafka
+    - component:postgresql
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: fraud-detection
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+    - component:kafka
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ad
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: email
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payment
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: product-catalog
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: load-generator
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+  dependsOn:
+    - component:flagd
+    - component:frontend-proxy
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currency
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: quote
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: image-provider
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: flagd
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: kafka
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: postgresql
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: valkey-cart
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: otel-collector
+spec:
+  type: service
+  owner: otel-demo
+  system: otel-demo
