@@ -1,0 +1,43 @@
+Chain confidence and rank-1 margin: what the numbers ograph prints tell an investigator.
+Written and committed before the measurement runs (2026-11-29).
+
+Why. Two reference projects suggested these checks. The ontology-driven-observability notebook
+found its chains scoring above 0.9 were right 6% of the time, so it called confidence "an
+ordering, not a probability". The same notebook, and agent runs here, suggest that when rank 1
+leads clearly an agent should report it rather than reason past it (agents that left rank 1 were
+wrong every time, docs/EVIDENCE.md lane F). Neither has been measured on ograph.
+
+This measures; it changes no code that ranks. Its decisions are about wording and about whether
+a follow-up lane is worth gating.
+
+Data, split before any number exists:
+  dev   RCAEval RE2-OB rep 1 (30 cases), distractor suite --seed 2026 --per-type 7 (35)
+  held  RCAEval RE2-OB reps 2-3 (60 cases), distractor suite --seed 31415 --per-type 30 (150)
+Binary: this branch, release build, configuration as each case ships.
+
+Per case: a fresh `ograph harvest`, then `ograph chains INC --json --top 5`.
+  correct   apps[0].app is the labelled root
+  conf      apps[0].chain.confidence (apps[0].score when it has no chain)
+  margin    apps[0].score - apps[1].score, or apps[0].score with one application. With
+            own_degradation an application can rank above one that scores more, so a margin can
+            be negative; it is kept as it is.
+  A case where no application ranks counts as wrong and has no conf or margin.
+
+C. Calibration. Reliability table of conf in bins [0,.6) [.6,.7) [.7,.8) [.8,.9) [.9,.95) [.95,1].
+   Brier score of conf as P(correct) on held, against the Brier score of a constant equal to dev
+   AC@1.
+   - Brier(conf) >= Brier(constant): conf says nothing about being right beyond the base rate.
+     REFERENCE and the skill then call it a ranking score, not a probability.
+   - Otherwise conf orders cases by how often rank 1 is right; it is called a probability only if
+     every held bin with at least 10 cases has a hit rate within 0.10 of its mean conf.
+
+M. Margin. Grid of tau: 0, .01, .02, .05, .10, .15, .20, .30. On dev, tau is the smallest grid
+   value whose cases with margin >= tau number at least 10 and have AC@1 >= 0.98. On held, with
+   that tau: coverage (share of cases at or above it), AC@1 at or above it, AC@1 below it.
+   The margin separates if, on held, AC@1 at or above tau >= 0.97, AC@1 below tau is at least
+   0.15 lower, and coverage >= 0.5.
+   - Separates: propose a follow-up lane that exposes margin in chains and in the skill's
+     guidance, gated by an agent A/B like lane T. Nothing ships from this file.
+   - Does not separate: no margin field; recorded as a negative result.
+
+Script: scripts/eval/chain_calibration.py. Results are appended below this line, unedited above.
