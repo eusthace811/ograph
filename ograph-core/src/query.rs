@@ -1699,11 +1699,11 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
         };
         match ogrep::about(repo, text, top) {
             Ok(about) => {
-                // `--about` ranks prose too, so the incident's own postmortem can come back here.
-                let (withheld, kept): (Vec<_>, Vec<_>) = about.files.into_iter().partition(|f| later(&repo.join(&f.path)));
                 // ogrep's confidence says whether its first file stands clear; when that file is
                 // withheld, it says nothing of the first one listed.
-                let confidence = if withheld.is_empty() { about.confidence } else { None };
+                let confidence = if about.files.first().is_some_and(|f| later(&repo.join(&f.path))) { None } else { about.confidence };
+                // `--about` ranks prose too, so the incident's own postmortem can come back here.
+                let (withheld, kept): (Vec<_>, Vec<_>) = about.files.into_iter().partition(|f| later(&repo.join(&f.path)));
                 if let Some(f) = kept.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
                     first = Some((f.score, confidence));
                 }

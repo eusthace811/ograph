@@ -329,18 +329,12 @@ pub struct Writeup {
 /// `ogrep --similar-incidents TEXT . --json`: write-ups under postmortem-like paths, best first.
 pub fn similar_incidents(dir: &Path, text: &str) -> Result<Vec<Writeup>, Failure> {
     let out = stdout(dir, "--similar-incidents", &["--similar-incidents", text, ".", "--json"], None, false)?;
-    let mut found: Vec<Writeup> = records(&out, Some("incident"));
-    // Unlike `--about`, these paths are from the top of the git repository, not from `dir`.
+    let found: Vec<Writeup> = records(&out, Some("incident"));
+    // Unlike `--about`, these come from the whole git repository, with paths from its top. Those
+    // outside `dir` belong to no code source here.
     let prefix = Command::new("git").arg("-C").arg(dir).args(["rev-parse", "--show-prefix"]).output().ok().filter(|o| o.status.success());
     let prefix = prefix.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
-    if !prefix.is_empty() {
-        for w in &mut found {
-            if let Some(p) = w.path.strip_prefix(&prefix) {
-                w.path = p.to_owned();
-            }
-        }
-    }
-    Ok(found)
+    Ok(found.into_iter().filter_map(|w| Some(Writeup { path: w.path.strip_prefix(&prefix)?.to_owned(), ..w })).collect())
 }
 
 #[derive(Clone, Debug, PartialEq)]
