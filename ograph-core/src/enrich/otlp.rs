@@ -156,10 +156,12 @@ fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, Flat)>> {
         Err(_) => return Ok(None),
     };
     let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
+    // A first request still being written fails the file rather than reading as flat lines. Its
+    // key may be on a later line when the request is pretty-printed.
+    let head = text.get(..text.len().min(4096)).unwrap_or(text);
     let [spans, logs] = match super::json_fields(first, ["resourceSpans", "resourceLogs"]) {
         Ok(fields) => fields,
-        // A first request still being written fails the file rather than reading as flat lines.
-        Err(e) if first.contains("\"resourceSpans\"") || first.contains("\"resourceLogs\"") => return Err(e),
+        Err(e) if head.contains("\"resourceSpans\"") || head.contains("\"resourceLogs\"") => return Err(e),
         Err(_) => return Ok(None),
     };
     if spans.is_none() && logs.is_none() {
@@ -300,6 +302,8 @@ mod tests {
         assert!(logs(r#"{"resourceLogs": 7}"#).is_err());
         assert!(logs(r#"{"resourceLogs": [{"reso"#).is_err());
         assert!(logs(&format!("[{req}, {{\"resou")).is_err());
+        let pretty = serde_json::to_string_pretty(&req).unwrap();
+        assert!(logs(&pretty[..pretty.len() / 2]).is_err());
     }
 
     #[test]

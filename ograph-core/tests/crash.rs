@@ -33,7 +33,9 @@ fn a_store_whose_creator_was_killed_opens() {
             watched.push(".new");
         }
         let deadline = std::time::Instant::now() + Duration::from_secs(60);
-        while std::fs::metadata(&watched).map_or(true, |m| m.len() == 0) {
+        let has_length = |p: &std::ffi::OsStr| std::fs::metadata(p).is_ok_and(|m| m.len() > 0);
+        // The `.new` file lives only until the rename, so a poll that misses it stops at the store.
+        while !has_length(&watched) && !has_length(path.as_os_str()) {
             if let Some(status) = child.try_wait().unwrap() {
                 panic!("round {round}: the child exited ({status}) before it made {}", path.display());
             }
