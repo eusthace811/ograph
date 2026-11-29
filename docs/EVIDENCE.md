@@ -1225,3 +1225,15 @@ The gate was committed before the run (0c9a77d). Each case was copied with every
 ## Bundle arm: chains and before in one prompt, no tools (`bundle-arm.txt`)
 
 The gate was committed before the arm's code and the run (a9365b3). The new `bundle` arm of `scripts/eval/agent_rca_eval.py` makes one `claude -p` call with no tools, given the output of `ograph chains INC --json --top 5` and `ograph before INC --json`. With claude-haiku-5-5 on 95 cases (RCAEval held-out 60, distractor dev 35), bundle scored 72/95, mcp 77/95 and chains rank 1 87/95. Bundle was better than mcp on 2 cases and worse on 7 (p = 0.18), at $0.0021 a run against $0.0036, so it is not recommended and the skill does not change. Both model arms lose to rank 1 the same way: when they leave it they are wrong 38 times in 46, mostly by taking the earliest weak anomaly on the path for the origin, and both take the planted application on the sparse distractors. The tool loop is not the problem; when to leave rank 1 is.
+
+## Rank-1 guidance: when to leave `chains` rank 1 (`rank1-guidance.txt`)
+
+The gate was committed before the held-out run (033d51e). One paragraph, written on dev data only (RCAEval rep 1 and the distractor suite at seed 2026), now follows "A chain is a hypothesis. Say so." in the mcp instructions, the skill and the `investigate` prompt. It says to report rank 1 unless a fact the ranking does not use contradicts it (a verdict, a chat message or operator action, a change no ranked chain contains), and names what is not such a fact: an earlier or stronger event, a rank-1 chain with no links, another order under `--rank propagation`, a `chronic` event, an application whose only event is one metric anomaly. The investigation reference no longer says that the earliest strong events on the deepest dependency are usually the root.
+
+| Held-out, Haiku, mcp arm, 2 runs per case | Parent (c7469e3) | Candidate (41b3a9e) | chains |
+|---|---|---|---|
+| RCAEval reps 2-3 (60) | 96/120 | 112/120 | 112/120 |
+| Distractors, seed 31415 (150) | 239/300 | 272/300 | 286/300 |
+| Pooled | 0.798 | 0.914 | 0.948 |
+
+Candidate better on 37 cases, worse on 5 (p = 4.4e-07); no distractor type worse by more than 1.5 cases (precedent); sparse 3.5 to 18 of 30. Verdict: PASS, shipped. Four of the five losses are cases where rank 1 is wrong and Parent sometimes left it for the label, so the paragraph trades recovery on rank-1 misses for far fewer wrong departures. Says hypothesis fell from 402/420 to 375/420. The skill arm was not measured. Model spend $3.59.

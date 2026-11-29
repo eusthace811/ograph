@@ -21,8 +21,8 @@ id:inc/inc-5377 on checkout at 2026-11-22T22:26:40Z; scope: checkout(0) auth-ser
 - `sev` is a 0 to 1 score from the source's label: SEV1 1.00, SEV2 0.75, SEV3 0.50, SEV4 0.25
   (`why` shows the label). Deployments and config changes are SEV4 by default: their weight
   comes from timing, not severity.
-- The earliest strong events on the deepest dependency are usually the root, the later ones on
-  callers are symptoms. Changes (DEPLOYMENT, CONFIG_CHANGE) just before a symptom are leads.
+- Changes (DEPLOYMENT, CONFIG_CHANGE) just before a symptom are leads. Which application is
+  the root is for `chains` to say (section 2), not the earliest or strongest event here.
 - An episode that began before the window and was still under way counts too.
 - `chronic: ...` under an event (`chronic` in `--json`) means its series (same application,
   signal and metric or log template) fired at least twice in the correlation window before the
@@ -55,6 +55,13 @@ ograph chains INC-5377
 
 - One line per candidate application, best first, with its best chain: events linked along
   dependency edges, in time order, ending at the incident.
+- Report rank 1 as the strongest candidate unless a fact the ranking does not use contradicts
+  it: a verdict, a chat message or operator action, or a change that no ranked chain contains.
+  Quote that fact when you leave rank 1. The ranking already weighed time, severity and
+  dependencies, so these are not such facts: an event earlier or stronger than rank 1's, a
+  rank-1 chain with no links (its root links straight to the incident), another order under
+  `--rank propagation`. Nor is a `chronic` event, or an application whose only event is one
+  metric anomaly.
 - Scores follow Netflix's published rule: known causal pairs carry 0.9, others
   `time_proximity * 0.6 + severity * 0.4`; chains under 0.6 are dropped.
 - Under each chain, one line per link: its score and why. A chain's confidence is the

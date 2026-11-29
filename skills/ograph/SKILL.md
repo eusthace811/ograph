@@ -136,6 +136,13 @@ Inside SPARQL, escape a `/` in a prefixed name, and the dots of a version (`id:a
    them: their anomalies followed its own.
 2. A chain is a hypothesis. Say "the strongest candidate is" with its evidence, never
    "the cause is", unless a verdict accepted it. Its score ranks it; it is not a probability.
+   Report rank 1 as the strongest candidate unless a fact the ranking does not use contradicts
+   it: a verdict, a chat message or operator action, or a change that no ranked chain contains.
+   Quote that fact when you leave rank 1. The ranking already weighed time, severity and
+   dependencies, so these are not such facts: an event earlier or stronger than rank 1's, a
+   rank-1 chain with no links (its root links straight to the incident), another order under
+   `--rank propagation`. Nor is a `chronic` event, or an application whose only event is one
+   metric anomaly.
 3. Check `similar` before proposing a fix: a mitigation that worked before is the best lead.
 4. Run `blast` on the suspected cause to say who else is affected.
 5. Run `why` on any fact you cite, and name its source record so a person can open it.

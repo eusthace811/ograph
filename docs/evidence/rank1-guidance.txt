@@ -66,3 +66,47 @@ with the result. If it fails, scripts/agent/SKILL.md goes back to Parent's text 
 its results and rank1_gate.py stay.
 
 Results are appended below this line, unedited above.
+
+Results (2026-11-29, harness and gate at 033d51e, binary target/eval-bin/ograph built from
+c7469e3; --runs 2 on every case, as written: the first 102 held model runs cost $0.0038 each).
+Every run finished: 0 errors, 0 of 1260 runs voided by the leak or isolation checks. Model spend:
+held $2.85, dev $0.74, lane total $3.59.
+
+R  RCAEval reps 2-3, 60 cases x 2 runs
+  mcp@parent     96/120 (0.800)   departs from chains rank 1 on 21 runs, right on 2; says hypothesis 115/120; $0.46
+  mcp@candidate 112/120 (0.933)   departs on 0 runs;                                says hypothesis 108/120; $0.44
+  chains        112/120 (0.933)
+  candidate against parent: better on 11 cases, worse on 2, equal on 47 (sign test p = 0.022)
+
+D  distractor held suite, seed 31415, 150 cases x 2 runs
+  mcp@parent    239/300 (0.797)   departs on 73 runs, right on 12; says hypothesis 287/300; $0.97
+  mcp@candidate 272/300 (0.907)   departs on 35 runs, right on 10; says hypothesis 267/300; $0.98
+  chains        286/300 (0.953)
+  candidate against parent: better on 26 cases, worse on 3, equal on 121 (p = 1.5e-05)
+  per type, sum of per-case pass rates, parent / candidate / chains (30 cases each), and runs
+  that named the planted distractor, parent against candidate:
+    chronic    28.5 / 30   / 30   distractor 3 against 0
+    deploy     27.5 / 29.5 / 30   distractor 5 against 1
+    alert      30   / 30   / 27   distractor 0 against 0
+    sparse      3.5 / 18   / 29   distractor 53 against 24
+    precedent  30   / 28.5 / 27   distractor 0 against 0
+
+Pooled, 210 cases: mcp@parent 335/420 (0.798), mcp@candidate 384/420 (0.914), chains 398/420
+(0.948). Candidate better on 37 cases, worse on 5, equal on 168 (sign test p = 4.4e-07).
+
+Against the gate:
+  1. better 37, worse 5, p = 4.4e-07 < 0.05.                                          holds
+  2. largest drop on one type: precedent, 1.5 cases (limit 2).                         holds
+GATE: PASS. Decision applied: the paragraph ships in scripts/agent/SKILL.md, skills/ograph/SKILL.md
+(rule 2) and skills/ograph/references/investigation.md (the MCP `investigate` prompt), which no
+longer says the earliest strong events on the deepest dependency are usually the root.
+skill_coverage.py on the rebuilt binary: PASS (0 unmentioned, 0 uncovered, 0 failing examples).
+The skill arm was not measured.
+
+Reading. The candidate brings mcp close to chains rank 1 but not above it: on RCAEval it never
+left rank 1 and matched chains exactly. What it costs is recovery when rank 1 is wrong: 4 of the
+5 cases it lost (c-1d389615b3, c-d1059aa9c3, x-7a2b499a6e, x-7b25cd7729) are cases where chains
+rank 1 is wrong and Parent sometimes left it for the label; the fifth (x-fc631d76cd, deploy) is
+one run that left a right rank 1. Sparse remains the type where mcp is fooled most (24 of 60
+runs). Says hypothesis fell from 402/420 to 375/420; the "A chain is a hypothesis. Say so."
+sentence is unchanged, and the gate does not judge this.
