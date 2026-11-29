@@ -152,6 +152,9 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             continue;
         }
         series.sort_by_key(|x| x.0);
+        if is_counter(series, d) {
+            *series = deltas(series);
+        }
         let name = header[c].trim();
         let Some((svc, metric)) = name.split_once('_') else { continue };
         // Faults raise resource use, latency and errors; a drop there is a symptom of less
@@ -166,6 +169,26 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         }
     }
     Ok(b)
+}
+
+/// A cumulative counter: over its first baseline window, at least 95% of the steps that change
+/// the value raise it, and it takes more than 5 values. Steps that do not change the value are
+/// left out, because a gauge sampled faster than it is scraped repeats most points.
+fn is_counter(series: &[(i64, f64, usize)], d: &Detect) -> bool {
+    let Some(&(t0, ..)) = series.first() else { return false };
+    let base: Vec<f64> = series.iter().take_while(|x| x.0 - t0 < d.metric_baseline_s * 1000).map(|x| x.1).filter(|v| v.is_finite()).collect();
+    let changed: Vec<f64> = base.windows(2).map(|w| w[1] - w[0]).filter(|s| *s != 0.0).collect();
+    let mut distinct = base.clone();
+    distinct.sort_by(f64::total_cmp);
+    distinct.dedup();
+    changed.len() >= MIN_BASELINE_POINTS as usize && changed.iter().filter(|s| **s > 0.0).count() as f64 >= 0.95 * changed.len() as f64 && distinct.len() > 5
+}
+
+/// A counter's increase at each point after the first; a fall is a reset, so the increase is
+/// the value itself.
+fn deltas(series: &[(i64, f64, usize)]) -> Vec<(i64, f64, usize)> {
+    let finite: Vec<&(i64, f64, usize)> = series.iter().filter(|x| x.1.is_finite()).collect();
+    finite.windows(2).map(|w| (w[1].0, if w[1].1 >= w[0].1 { w[1].1 - w[0].1 } else { w[1].1 }, w[1].2)).collect()
 }
 
 fn error_like() -> &'static regex::Regex {
@@ -420,9 +443,10 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     }
     b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
     let rule = Extraction::Rule { extractor: "span-stats".into() };
+    let parent: Vec<Option<usize>> = parents.iter().map(|p| p.as_ref().and_then(|p| by_id.get(p)).copied()).collect();
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    for (i, p) in parents.iter().enumerate() {
-        if let Some(&j) = p.as_ref().and_then(|p| by_id.get(p))
+    for (i, &p) in parent.iter().enumerate() {
+        if let Some(j) = p
             && spans[j].service != spans[i].service {
                 edges.entry((&services[spans[j].service as usize], &services[spans[i].service as usize])).or_insert(spans[i].row);
             }
@@ -438,8 +462,13 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             method: inferred.clone(),
         });
     }
+    // Only a service's entry spans feed its stats: its client spans to a slow callee are slow
+    // too, and would make TRACE_SLOW fire on the caller at the callee's second.
     let mut per: BTreeMap<&str, BTreeMap<i64, Vec<usize>>> = BTreeMap::new();
     for (i, s) in spans.iter().enumerate() {
+        if parent[i].is_some_and(|j| spans[j].service == s.service) {
+            continue;
+        }
         per.entry(&services[s.service as usize]).or_default().entry(s.start.div_euclid(60_000)).or_default().push(i);
     }
     for (svc, minutes) in per {
@@ -487,14 +516,15 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
 }
 
 /// A span status that says it failed: OpenTelemetry's ERROR (`2`, `error`, `STATUS_CODE_ERROR`)
-/// or an HTTP status of 400 and above, written as a number or as a string.
+/// or an HTTP status of 500 and above, written as a number or as a string. A 4xx is the
+/// client's fault: OpenTelemetry leaves a server span's status unset for it.
 fn span_failed(v: &RawValue) -> bool {
     let code = match raw_str(v) {
         Some(s) if matches!(s.to_lowercase().as_str(), "error" | "status_code_error") => return true,
         Some(s) => s.trim().parse::<i64>().ok(),
         None => serde_json::from_str::<i64>(v.get()).ok(),
     };
-    code.is_some_and(|n| n == 2 || n >= 400)
+    code.is_some_and(|n| n == 2 || n >= 500)
 }
 
 #[cfg(test)]
@@ -504,10 +534,10 @@ mod tests {
     #[test]
     fn a_failed_span_is_told_by_its_status_as_a_number_or_a_string() {
         let failed = |s: &str| super::span_failed(&serde_json::value::RawValue::from_string(s.to_owned()).unwrap());
-        for yes in ["500", "\"500\"", "2", "\"2\"", "\"error\"", "\"STATUS_CODE_ERROR\"", "404"] {
+        for yes in ["500", "\"500\"", "2", "\"2\"", "\"error\"", "\"STATUS_CODE_ERROR\""] {
             assert!(failed(yes), "{yes}");
         }
-        for no in ["200", "\"200\"", "0", "\"ok\"", "\"unset\""] {
+        for no in ["200", "\"200\"", "0", "\"ok\"", "\"unset\"", "404", "\"499\""] {
             assert!(!failed(no), "{no}");
         }
     }
@@ -519,6 +549,61 @@ mod tests {
         let found = episodes(&series, &Detect::default(), false);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].start_ms, 40 * 60_000);
+    }
+
+    #[test]
+    fn a_slow_callee_does_not_make_its_callers_client_spans_slow() {
+        let mut spans = Vec::new();
+        for minute in 0..10i64 {
+            for k in 0..5 {
+                let (t, dur) = (1795386000000 + minute * 60_000 + k * 1000, if minute == 8 { 9000 } else { 100 });
+                spans.push(format!(r#"{{"trace_id": "{minute}-{k}", "span_id": "a", "service": "web", "start_ms": {t}, "duration_us": 50}}"#));
+                spans.push(format!(r#"{{"trace_id": "{minute}-{k}", "span_id": "b", "parent_span_id": "a", "service": "web", "start_ms": {t}, "duration_us": {dur}}}"#));
+                spans.push(format!(r#"{{"trace_id": "{minute}-{k}", "span_id": "c", "parent_span_id": "b", "service": "db", "start_ms": {t}, "duration_us": {dur}}}"#));
+            }
+        }
+        let path = std::env::temp_dir().join(format!("ograph-trace-slow-test-{}.json", std::process::id()));
+        std::fs::write(&path, spans.join("\n")).unwrap();
+        let b = traces(&path, "t.json", &Detect::default()).unwrap();
+        let mut slow: Vec<&str> = b
+            .facts
+            .iter()
+            .filter_map(|f| match &f.subject {
+                EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id).filter(|id| id.contains("slow")),
+                _ => None,
+            })
+            .collect();
+        slow.dedup();
+        assert_eq!(slow, ["trace-db-slow-1795386480000"]);
+    }
+
+    #[test]
+    fn a_counter_is_judged_by_how_fast_it_grows() {
+        let episodes = |reset_at: Option<i64>| {
+            let (mut v, mut rows) = (0.0, vec!["time,api_errors_total".to_owned()]);
+            for i in 0..360i64 {
+                v += if (240..270).contains(&i) { 100.0 } else { 10.0 + (i % 3) as f64 };
+                if reset_at == Some(i) {
+                    v = 10.0;
+                }
+                rows.push(format!("{},{v}", 1795386000 + i * 10));
+            }
+            let path = std::env::temp_dir().join(format!("ograph-counter-test-{}-{reset_at:?}.csv", std::process::id()));
+            std::fs::write(&path, rows.join("\n")).unwrap();
+            let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
+            let mut found: Vec<String> = b
+                .facts
+                .iter()
+                .filter_map(|f| match &f.subject {
+                    EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id.to_owned()),
+                    _ => None,
+                })
+                .collect();
+            found.dedup();
+            found
+        };
+        assert_eq!(episodes(None), ["metric-api-errors_total-1795388400000"]);
+        assert_eq!(episodes(Some(100)), ["metric-api-errors_total-1795388400000"]);
     }
 
     #[test]
