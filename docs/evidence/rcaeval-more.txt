@@ -1,0 +1,134 @@
+RCAEval beyond Online Boutique: does chain ranking generalize to Train Ticket and Sock Shop?
+Written and committed before any of these suites is scored (2026-11-29).
+
+Why. The headline (chain AC@1 0.93) rests on the 90 RE2-OB cases from one application, and
+every default (scale floor, 30-minute window, proximity from an episode's end, own_degradation)
+was chosen while looking at them. This scores two other applications of the same benchmark with
+nothing changed, so it tests the defaults, not a fit to them.
+
+Data (Hugging Face copy phamquiluan/RCAEval, every file's sha256 checked against the LFS oid of
+the tree API; labels from cases.parquet, sha256 ec0008c9...d271):
+  RE2-TT  Train Ticket, 90 cases: ts-auth/order/route/train/travel-service x cpu, mem, disk,
+          socket, delay, loss x 3 reps. Metrics (68 components), logs (89 of 90 cases;
+          re2tt_ts-auth-service_cpu_1 has none), traces for all 90 (27 traced services).
+          1966 MB.
+  RE2-SS  Sock Shop, 90 cases: carts, catalogue, orders, payment, user x the same 6 faults x 3
+          reps. Metrics (15 components) and logs; Sock Shop is not traced. 101 MB.
+  RE3-OB  Online Boutique code-level faults F1-F5, 30 cases (adservice 9, cartservice 3,
+          currencyservice 3, emailservice 15). Metrics, logs, traces. 138 MB. Reported, not gated:
+          no published baseline exists for it, and its fault classes differ from RE2.
+  RE2-OB  The existing 90 cases, re-exported with the generalized script and rescored on the
+          same binary, as the reference for criterion 1.
+
+Export: scripts/eval/rcaeval_export.py, now keyed by suite. Label hiding is unchanged: each case
+is written under c-<sha256(case name)[:10]>, the labels go to labels.json only the scorer
+reads, and ograph is told nothing about the fault. The incident opens on the suite's entry
+service 300 s after the injection: frontend (OB), ts-ui-dashboard (TT, the nginx gateway),
+front-end (SS). Catalogs come from each application's public source, not from the telemetry
+(scripts/eval/fixtures/*/README.md cites them). TT and SS have no ownership rows; OB keeps its.
+
+Binary: this branch on reference-review-fixes (e10f65a), release build, configuration as each
+case ships. No setting, weight, window or code that ranks changes in this lane. One run per
+suite; harvest and chains are deterministic.
+
+Method: python3 scripts/eval/rcaeval_score.py --bin target/release/ograph --cases <suite dir>
+--jobs 6 --out <file>. Reports AC@1, AC@3 and Avg@5 for chain and propagation ranking and for
+the z-max baseline (metrics only, told the injection time: an oracle window), overall, per
+fault and per rep split. Every case of TT and SS is held out (none was ever looked at).
+
+Published baselines (service level, average over the 90 cases; AC@1 / AC@3 / Avg@5):
+  RE2-TT, RCAEval paper (Pham et al., WWW'25 Companion, arXiv 2412.17015v5) Table 6, which the
+  TORAI paper's Table 4 repeats for these rows:
+    metric BARO 0.67 / 0.82 / 0.80, metric CIRCA 0.32 / 0.47 / 0.46, metric RCD 0.09 / 0.13 / 0.13
+    TraceRCA 0.66 / 0.79 / 0.77, multi-source BARO 0.69 / 0.82 / 0.81,
+    multi-source RCD 0.10 / 0.64 / 0.54, PDiagnose 0.48 / 0.70 / 0.67
+    TORAI (TORAI Table 4, metrics+logs+traces) 0.77 / 0.92 / 0.89
+  RE2-SS. The RCAEval paper reports only RE2-TT. Sock Shop numbers come from the TORAI paper
+  (Pham, Ha, Zhang, Zhang, FSE 2026, docs/torai-paper.pdf in the RCAEval repository), Table 3,
+  whose Sock Shop dataset is the same 90 cases (5 services x 6 faults x 3 reps):
+    metric BARO 0.07 / 0.96 / 0.76, metric CIRCA 0.74 / 0.92 / 0.90, metric RCD 0.38 / 0.63 / 0.57
+    metric+log BARO 0.07 / 0.96 / 0.76, metric+log RCD 0.39 / 0.73 / 0.66
+    TORAI (metrics+logs) 0.84 / 0.96 / 0.94
+
+Pass rule, fixed now. For each of RE2-TT and RE2-SS, chain ranking "generalizes" on that suite
+if both hold:
+  1. chain AC@1 on the suite >= chain AC@1 on RE2-OB from this same run, minus 0.10.
+  2. chain AC@1 on the suite > the published metric BARO AC@1 for it (TT 0.67, SS 0.07).
+Reported beside it, not gating: whether chain AC@1 also reaches the best published non-TORAI
+method (TT multi-source BARO 0.69, SS metric CIRCA 0.74) and TORAI (TT 0.77, SS 0.84).
+Verdict: GENERALIZES if both suites pass, PARTIAL if one does, DOES NOT GENERALIZE if neither.
+The verdict changes no code. It decides what the README may claim: only a suite that passes is
+described as "the default holds"; every measured number goes into the results table either way.
+A suite that fails gets its misses tabulated with scripts/eval/rcaeval_diag.py (causes, and the
+winner's relation to the true service) and the top causes recorded below as findings, unfixed.
+
+Results are appended below this line, unedited above.
+
+RESULT (2026-11-29): PARTIAL. RE2-SS passes, RE2-TT fails both criteria. No code changed.
+Binary: target/release/ograph built at 286546a (e10f65a plus the export and fixtures, which
+rank nothing). The RE2-OB re-export is byte-identical to the earlier one (labels, metrics, logs,
+traces, incidents, ownership; config differs only in the fixture path), and it scores as before.
+Per-case rankings: rcaeval-more/<suite>.json; full tables: rcaeval-more/<suite>-score.txt.
+
+Overall, all cases (AC@1 / AC@3 / Avg@5):
+  | suite  | n  | chain              | propagation        | zmax (oracle)      |
+  | RE2-OB | 90 | 0.93 / 0.99 / 0.98 | 0.83 / 0.94 / 0.94 | 0.84 / 0.97 / 0.94 |
+  | RE2-SS | 90 | 0.84 / 0.98 / 0.95 | 0.68 / 0.96 / 0.90 | 0.82 / 0.99 / 0.95 |
+  | RE2-TT | 90 | 0.61 / 0.84 / 0.82 | 0.43 / 0.77 / 0.73 | 0.61 / 0.82 / 0.80 |
+  | RE3-OB | 30 | 0.77 / 0.97 / 0.93 | 0.77 / 0.97 / 0.93 | 0.73 / 1.00 / 0.91 |
+  Chain rank-1 counts: RE2-OB 84/90, RE2-SS 76/90, RE2-TT 55/90, RE3-OB 23/30.
+
+Per fault, chain AC@1 / AC@3 / Avg@5 (zmax AC@1 in brackets):
+  | fault  | RE2-SS                    | RE2-TT                    |
+  | cpu    | 0.87 / 1.00 / 0.95 [1.00] | 0.67 / 0.87 / 0.87 [0.47] |
+  | mem    | 0.93 / 1.00 / 0.99 [0.93] | 0.73 / 0.93 / 0.92 [0.80] |
+  | disk   | 0.93 / 0.93 / 0.96 [0.93] | 0.93 / 1.00 / 0.99 [1.00] |
+  | socket | 0.93 / 1.00 / 0.99 [0.93] | 0.47 / 0.87 / 0.79 [0.47] |
+  | delay  | 0.60 / 0.93 / 0.85 [0.80] | 0.47 / 0.73 / 0.71 [0.60] |
+  | loss   | 0.80 / 1.00 / 0.96 [0.33] | 0.40 / 0.67 / 0.64 [0.33] |
+  Propagation per fault is in the score files. RE3-OB chain AC@1: f1 0.56 (9), f2 1.00 (3),
+  f3 0.67 (6), f4 1.00 (6), f5 0.83 (6).
+
+Rep splits (chain AC@1): RE2-SS rep 1 0.83, reps 2-3 0.85; RE2-TT rep 1 0.53, reps 2-3 0.65.
+
+Criteria (RE2-OB chain AC@1 in this run 0.933, so criterion 1 needs >= 0.833):
+  RE2-SS  1. 0.844 >= 0.833                                                         PASS
+          2. 0.844 > published metric BARO 0.07                                     PASS
+          context: above metric CIRCA 0.74; level with TORAI (metrics+logs) 0.84.
+          Criterion 1 has two cases of slack: 75/90 = 0.833 would still pass, 74/90 would not.
+  RE2-TT  1. 0.611 >= 0.833                                                         FAIL
+          2. 0.611 > published metric BARO 0.67                                     FAIL
+          context: below multi-source BARO 0.69, TraceRCA 0.66 and TORAI 0.77; above
+          PDiagnose 0.48, metric CIRCA 0.32 and RCD 0.09/0.10. Chain AC@3 0.84 and Avg@5 0.82
+          are above every published TT row except TORAI (0.92 / 0.89).
+Verdict: PARTIAL. The README may say the default holds on Sock Shop, not on Train Ticket.
+
+Findings on RE2-TT (scripts/eval/rcaeval_diag.py, rcaeval-more/re2tt-diag.txt; not fixed here):
+  35 misses: near_tie 13, outranked 9, late 5, pre_fault 4, no_chain 4.
+  1. Two root services hold 23 of the 35 misses: ts-auth-service 6/18 and ts-train-service
+     7/18 (order 15/18, route 16/18, travel 11/18). The oracle z-max gets auth 7/18 too, and
+     the true service's peak event on 9 of its 12 misses is a latency-50 rise of 8 to 136 (the
+     rest are diskio), so on auth the
+     fault barely shows in its own metrics. This part is in the data, not in the ranking.
+  2. The entry service is a gateway. ts-ui-dashboard depends on 38 services (frontend on OB
+     depends on 7), so every anomalous service is one catalog hop from the incident, its link
+     scores time 1.00 and severity 1.00, and many applications tie at score 1.000. Example
+     c-602eb7dcc9 (loss on ts-train-service): ts-admin-travel-service and ts-train-service
+     both score 1.000 with one-link chains of equal breadth, so the earlier onset decides:
+     the admin service's chain root is at +14 s after the injection, the train service's at
+     +27 s. 15 of 35 misses lose at a score gap of 0.0000.
+  3. ts-admin-travel-service wins 11 of the 35 misses, 8 of them at gap 0.0000. It calls
+     ts-travel-service and ts-travel2-service, which call ts-train-service and
+     ts-route-service, so it is an upstream symptom whose latency-90 can cross its band
+     before the faulty service's own series does.
+  4. Winner relation by catalog reachability: 17 transitive callers of the true service (an
+     upstream symptom), 5 callees, 13 with no path between them.
+  5. Propagation ranking is 0.43, well below chain (0.61), on the larger graph.
+
+Findings on RE2-SS (rcaeval-more/re2ss-diag.txt): 14 misses: near_tie 6 (gap 0.0000 in 5),
+  pre_fault 4, late 3, outranked 1. Faults on orders (13/18) and user (12/18) account for 11;
+  orders, the caller of user, payment and carts, wins 5. Delay is the weakest fault (0.60).
+
+Findings on RE3-OB (rcaeval-more/re3ob-diag.txt): 7 misses, and frontend, the entry service
+  and a transitive caller of every root, wins all 7 on its own error metric (outranked 6,
+  near_tie 1). f1 (incorrect parameter values) is the weakest fault at 5/9.

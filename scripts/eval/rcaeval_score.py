@@ -110,7 +110,7 @@ def main():
     print(f"{len(results)} cases in {wall:.0f} s; {len(errors)} errors {errors[:3]}")
     hs = sorted(r["harvest_s"] for r in results.values() if "harvest_s" in r)
     if hs: print(f"harvest per case: median {statistics.median(hs):.2f} s, max {max(hs):.2f} s")
-    table(lambda l: True, "All RE2-OB")
+    table(lambda l: True, "All " + "+".join(sorted({l.get("suite", "RE2-OB") for l in labels.values()})))
     table(lambda l: l["rep"] == 1, "Tuning split (rep 1)")
     table(lambda l: l["rep"] != 1, "Held-out split (reps 2-3)")
     for f in sorted({l["fault"] for l in labels.values()}):

@@ -1,0 +1,25 @@
+| case | fault | rep | root | root pos | winner | relation | cause | root first (s after inject) | winning root (s after inject) | root peak | winner peak | score gap |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| c-15700773fd | delay | 3 | orders | 2 | carts | callee | near_tie | 20 | 26 | latency-90:4641 | latency-90:132 | -0.0229 |
+| c-1fd5c34686 | delay | 3 | payment | 2 | orders | caller | near_tie | 17 | 17 | latency-90:3641 | latency-90:417 | 0.0000 |
+| c-2c481ec2ae | disk | 1 | orders | 4 | rabbitmq | unrelated | near_tie | 18 | 211 | error:14476000 | diskio:59310744280 | 0.0091 |
+| c-49b5cf388b | delay | 2 | orders | 2 | payment | callee | late | 25 | 10 | latency-50:3073 | latency-90:4905 | 0.0000 |
+| c-6ed16da568 | delay | 2 | user | 3 | orders | caller | near_tie | 15 | 15 | latency-50:11985 | latency-90:1952 | 0.0000 |
+| c-7b2f8b1175 | loss | 3 | user | 2 | orders | caller | near_tie | 15 | 15 | error:67000 | error:133000 | 0.0000 |
+| c-884762d3c4 | cpu | 2 | user | 3 | carts | unrelated | pre_fault | 5 | -570 | latency-90:718 | latency-50:5 | 0.0000 |
+| c-a84a90545d | mem | 2 | user | 2 | user-db | callee | pre_fault | 8 | -340 | mem:8563 | - | -0.0162 |
+| c-bad7972e0e | delay | 2 | carts | 3 | orders | caller | late | 13 | 11 | latency-50:6395 | latency-90:1952 | 0.0000 |
+| c-d11d978e66 | loss | 2 | user | 2 | orders | caller | near_tie | 23 | 23 | latency-50:31709 | latency-90:9637 | 0.0000 |
+| c-e6b806cb19 | loss | 1 | catalogue | 2 | front-end | caller | pre_fault | 17 | -239 | latency-90:75638 | error:3667000 | 0.0000 |
+| c-eb5e486acd | cpu | 1 | user | 3 | catalogue | unrelated | pre_fault | 11 | -570 | latency-90:941 | - | 0.0000 |
+| c-ebb72cb3ab | delay | 1 | orders | 5 | payment | callee | late | 36 | 21 | cpu:14 | latency-90:1813 | 0.2978 |
+| c-f488223089 | socket | 1 | orders | 2 | user | callee | outranked | 8 | 23 | cpu:65 | latency-90:84 | 0.0279 |
+
+14 misses: near_tie 6, pre_fault 4, late 3, outranked 1
+  cpu: pre_fault 2
+  delay: near_tie 3, late 3
+  disk: near_tie 1
+  loss: near_tie 2, pre_fault 1
+  mem: pre_fault 1
+  socket: outranked 1
+winner relation: caller 6, callee 5, unrelated 3
