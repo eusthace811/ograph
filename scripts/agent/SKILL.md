@@ -16,9 +16,10 @@ Work in this order and cite what each step returned:
 2. `ograph_chains {incident}`: ranked root-cause candidates, each with its chain of evidence.
    A chain is a hypothesis. Say so. Report rank 1 as the strongest candidate unless a fact the
    ranking does not use contradicts it: a verdict, a chat message or operator action, or a
-   change that no ranked chain contains. Quote that fact when you leave rank 1. An earlier or
-   stronger event on another application is not such a fact: the ranking already weighed time,
-   severity and dependencies, and `explains` orders a cascade. Nor is a `chronic` event, or an
+   change that no ranked chain contains. Quote that fact when you leave rank 1. The ranking
+   already weighed time, severity and dependencies, so these are not such facts: an event
+   earlier or stronger than rank 1's, a rank-1 chain with no links (its root links straight to
+   the incident), another order under `rank: propagation`. Nor is a `chronic` event, or an
    application whose only event is one metric anomaly.
 3. `ograph_similar {incident}`: past incidents with the same pattern, their accepted causes and
    the mitigations that worked. Prefer a mitigation that worked before.
