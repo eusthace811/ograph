@@ -1,0 +1,44 @@
+SREGym: live fault-injection problems on a local kind cluster, exported into ograph workspaces
+and scored on the baseline build target/base/ograph (main 56d20fc, not rebuilt). 2026-11-29.
+This lane adds a benchmark only; it changes no Rust product code.
+
+Source. SREGym (https://github.com/SREGym/SREGym, the successor of AIOpsLab), commit
+334a2b261a2f83d6eb84ea767363d6d449bd3d7d (2026-11-26), submodule SREGym-applications at
+647cd5584632460c260019f85ab008b64a799ad3. The registry at that commit holds no no_op problem: the
+"noop" stage (the agent sees the healthy, deployed application before any fault and must say
+nothing is wrong) was removed from the conductor in 38c5c4a2 (2025-11-13), after the no_op
+problems were deleted from the registry in a7d3d8da and efc486a4 (2025-06-11). This lane
+rebuilds that stage: a no-fault case is the same deployment, workload and windows with
+inject_fault() not called.
+
+Gate (written before any case is run or scored).
+  Built: scripts/eval/sregym_export.py, which drives SREGym's own Conductor (deploy_app, the
+  default workload, inject_fault, recover through its cleanup) for each chosen problem on the
+  smallest application it supports here (Hotel Reservation), pulls the telemetry SREGym's
+  agent tools read (Prometheus, Jaeger, Loki, Kubernetes events), and writes one ograph
+  workspace per case under data/sregym-cases/ with an opaque id c-<sha256(run key)[:10]> and a
+  neutral incident title; labels.json (fault cases) and noop.json (no-fault cases) are read
+  only by the scorer. scripts/eval/fixtures/hotel-reservation/catalog-info.yaml is the catalog,
+  each edge cited from the application's source.
+  Checks:
+    1. At least 5 cases run end to end, at least one of them no-fault; each workspace
+       harvests with 0 quarantined facts and no DEGRADED note.
+    2. No file, field or title in a case directory names the problem, its fault or its root.
+    3. Score target/base/ograph: `chains INC --json --top 5` (chain and propagation ranks),
+       rank 1 and position of the label in the top 5, per case, against a uniform guess over
+       the catalog. For a no-fault case: does rank 1 still claim a cause, and with what
+       confidence (the chain's `confidence`, reported as is).
+  Pass rule: the lane records a measurement, not a product change, so it passes when checks 1
+  and 2 hold and every number in RESULT comes from the scorer output below. If the cluster or
+  SREGym cannot run on this machine after about 90 minutes, the lane records what failed
+  (commands, errors, resources) here instead, and that is the outcome.
+  No published SREGym number is quoted unless cited exactly.
+
+Machine. Apple silicon (arm64), Docker Desktop 29.9.3 with 12 CPUs and 7.75 GiB of memory
+(unchanged; SREGym-Lite documents 8 vCPU and 16 GB as its minimum). kind v0.33.0, helm
+v4.3.2, uv 0.13.7, installed into a scratch bin directory from their GitHub and get.helm.sh
+releases, each checked against its published sha256. The cluster is SREGym's
+kind/setup_kind_cluster.sh (Calico v3.29.3, SREGym's kind node image) with one control plane
+and one worker instead of three workers, to fit the memory, and SREGYM_PROFILE=svelte (no
+Alertmanager, Pushgateway, OpenSearch, Grafana or OpenEBS NDM). The cluster is deleted at the
+end.
