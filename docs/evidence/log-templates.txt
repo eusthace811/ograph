@@ -82,3 +82,29 @@ cite-check calls the judged chain "stale: no longer produced; a verdict still na
 `uses` counts 1 verdict. A template that never generalised keeps the id it had before the change
 (its first line is its final text), so a store harvested before it loses only the verdicts on
 chains rooted in a generalised template, once.
+
+RESULT, change 2 (2026-11-29): FAIL on 2a; reverted from the product code.
+Judged against change 1 (4ca7678). Patch kept out of the tree; the census tool stays.
+  2a. ograph-bench template_census over data/rcaeval-cases, templates before -> after:
+        adservice 184 -> 184, cartservice 368 -> 368, checkoutservice 288 -> 288,
+        currencyservice 188 -> 188, emailservice 101 -> 101, frontend 1003 -> 1003,
+        paymentservice 183 -> 183, productcatalogservice 15 -> 15,
+        recommendationservice 528 -> 528, redis 365 -> 365, shippingservice 185 -> 185,
+        TOTAL 3408 -> 3408. Nothing falls.                                              FAIL
+  2b. RCAEval chain AC@1 overall 84/90 -> 84/90, held-out 56/60 -> 56/60; 0 flips.      pass
+  2c. Distractors dev 31/35, held 143/150 unchanged; similar 82/89 and 59/60 unchanged.  pass
+  2d. Demo: all four incidents' apps and scores identical; INC-5377 rank 1 ledger-db.   pass
+  2e. cargo test --workspace --release: all pass.                                        pass
+Why nothing falls. Drain already merges a line whose only difference is one partly numeric token
+whenever the other tokens are at least half the line: `GET /api/users/42/orders 200` and
+`... /43/ ...` share 2 of 3 positions and join as `GET <*> <*>`. Masking digit runs merges only
+lines of one such token, or of several, and RCAEval has none. What it changes is the text of 205
+of the 3408 templates, and it over-masks there:
+  redis           1:M <*> Jan ...                       -> <*>:M <*> Jan ...
+  recommendation  demo_pb2.Empty()                      -> demo_pb<*>.Empty()
+  recommendation  productcatalogservice:3550            -> productcatalogservice:<*>
+  recommendation  retrying in 1s.                       -> retrying in <*>s.
+  cartservice     Microsoft.Hosting.Lifetime[0]          -> Microsoft.Hosting.Lifetime[<*>]
+  checkoutservice productCatalogSvcConn:0xc0005a6400     -> productCatalogSvcConn:<*>xc<*>a<*>
+The last is a pointer inside a struct dump: digit runs cut hex into fragments that still differ
+from line to line, so it stays three templates either way.
