@@ -1,0 +1,114 @@
+136 cases in 24 s; 0 errors []
+harvest per case: median 0.78 s, max 4.00 s
+
+All OpenRCA-bank (136 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.20 | 0.53 | 0.51 |
+| propagation | 0.12 | 0.41 | 0.41 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.24 | 0.49 | 0.48 |
+
+Tuning split (rep 1) (136 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.20 | 0.53 | 0.51 |
+| propagation | 0.12 | 0.41 | 0.41 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.24 | 0.49 | 0.48 |
+
+Held-out split (reps 2-3) (0 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault JVM Out of Memory (OOM) Heap (7 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.29 | 0.57 | 0.60 |
+| propagation | 0.29 | 0.57 | 0.63 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.71 | 0.71 | 0.74 |
+
+Fault high CPU usage (33 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.18 | 0.55 | 0.55 |
+| propagation | 0.12 | 0.36 | 0.42 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.09 | 0.18 | 0.21 |
+
+Fault high JVM CPU load (3 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.67 | 0.53 |
+| propagation | 0.00 | 0.67 | 0.53 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.67 | 0.67 | 0.67 |
+
+Fault high disk I/O read usage (19 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.37 | 0.84 | 0.77 |
+| propagation | 0.05 | 0.53 | 0.45 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.68 | 0.89 | 0.84 |
+
+Fault high disk space usage (5 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.20 | 0.20 |
+| propagation | 0.00 | 0.20 | 0.24 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.60 | 0.80 | 0.76 |
+
+Fault high memory usage (10 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.30 | 0.50 | 0.56 |
+| propagation | 0.20 | 0.50 | 0.44 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.20 | 0.50 | 0.54 |
+
+Fault network latency (27 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.15 | 0.30 | 0.32 |
+| propagation | 0.04 | 0.26 | 0.24 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.11 | 0.37 | 0.40 |
+
+Fault network packet loss (32 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.16 | 0.56 | 0.49 |
+| propagation | 0.22 | 0.47 | 0.46 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.06 | 0.53 | 0.46 |
+
+Cases with traces (136 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.20 | 0.53 | 0.51 |
+| propagation | 0.12 | 0.41 | 0.41 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.24 | 0.49 | 0.48 |
+
+chain: 136 cases; component 0.20, onset within 60 s 0.14, both 0.10; rank-1 root minus label: median -1260 s, within 300 s 0.26, after the label 0.10; no chain 0
+propagation: 136 cases; component 0.12, onset within 60 s 0.11, both 0.07; rank-1 root minus label: median -930 s, within 300 s 0.24, after the label 0.08; no chain 0
+136 cases: 136 pass, 0 fail; labelled components not in the catalog: none

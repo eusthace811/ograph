@@ -1,0 +1,87 @@
+51 cases in 59 s; 0 errors []
+harvest per case: median 0.63 s, max 1.55 s
+
+All OpenRCA-telecom (51 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.04 | 0.06 | 0.07 |
+| propagation | 0.04 | 0.16 | 0.17 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.18 | 0.25 | 0.27 |
+
+Tuning split (rep 1) (51 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.04 | 0.06 | 0.07 |
+| propagation | 0.04 | 0.16 | 0.17 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.18 | 0.25 | 0.27 |
+
+Held-out split (reps 2-3) (0 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault CPU fault (19 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.01 |
+| propagation | 0.00 | 0.11 | 0.14 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.05 | 0.05 | 0.07 |
+
+Fault db close (5 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.40 | 0.40 | 0.40 |
+| propagation | 0.20 | 0.40 | 0.36 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault db connection limit (7 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.14 | 0.09 |
+| propagation | 0.00 | 0.14 | 0.17 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.06 |
+
+Fault network delay (13 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.02 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.46 | 0.62 | 0.63 |
+
+Fault network loss (7 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.11 |
+| propagation | 0.14 | 0.43 | 0.43 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.29 | 0.57 | 0.57 |
+
+Cases with traces (51 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.04 | 0.06 | 0.07 |
+| propagation | 0.04 | 0.16 | 0.17 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.18 | 0.25 | 0.27 |
+
+chain: 51 cases; component 0.04, onset within 60 s 0.04, both 0.00; rank-1 root minus label: median -1269 s, within 300 s 0.27, after the label 0.22; no chain 0
+propagation: 51 cases; component 0.04, onset within 60 s 0.12, both 0.00; rank-1 root minus label: median -449 s, within 300 s 0.47, after the label 0.35; no chain 0
+51 cases: 51 pass, 0 fail; labelled components not in the catalog: none

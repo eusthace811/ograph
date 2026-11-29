@@ -1,0 +1,15 @@
+group, cases, then AC@1 AC@3 Avg@5 per method (chain, propagation, sparql_meanshift)
+another failure in [t-1800, t+300]: no           107 | 0.18 0.52 0.50 | 0.11 0.40 0.39 | 0.25 0.50 0.50
+another failure in [t-1800, t+300]: yes           29 | 0.28 0.55 0.57 | 0.17 0.45 0.46 | 0.21 0.41 0.40
+kind IG (pod)                                     17 | 0.12 0.41 0.45 | 0.06 0.24 0.29 | 0.35 0.47 0.46
+kind MG (pod)                                     34 | 0.32 0.65 0.57 | 0.12 0.56 0.51 | 0.35 0.59 0.57
+kind Mysql (pod)                                   6 | 0.50 0.67 0.60 | 0.00 0.00 0.13 | 0.17 0.17 0.30
+kind Redis (pod)                                   9 | 0.22 0.56 0.62 | 0.00 0.33 0.42 | 0.22 0.33 0.33
+kind Tomcat (pod)                                 52 | 0.13 0.58 0.55 | 0.23 0.54 0.50 | 0.15 0.48 0.47
+kind apache (pod)                                 18 | 0.11 0.22 0.27 | 0.00 0.11 0.13 | 0.22 0.50 0.46
+level pod                                        136 | 0.20 0.53 0.51 | 0.12 0.41 0.41 | 0.24 0.49 0.48
+chain rank-1 applications: [('MG01', 34), ('MG02', 30), ('Tomcat04', 12), ('Mysql02', 10), ('Tomcat03', 8), ('Tomcat02', 8), ('Redis01', 7), ('Tomcat01', 7)]
+chain rank-1 root event kinds: [('METRIC_ANOMALY', 133), ('TRACE_SLOW', 3)]
+propagation rank-1 applications: [('MG01', 22), ('Tomcat04', 21), ('MG02', 19), ('Tomcat01', 18), ('Tomcat03', 17), ('Tomcat02', 14), ('dockerA2', 5), ('dockerB2', 4)]
+propagation rank-1 root event kinds: [('METRIC_ANOMALY', 119), ('TRACE_SLOW', 17)]
+cases with another failure in [t-1800, t+300]: 29; chain rank 1 is one of those other failures' components in 7

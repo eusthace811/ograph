@@ -28,3 +28,194 @@ Pass rule. This lane adds a benchmark and a baseline measurement, not a candidat
 checks 1 and 2 hold on every exported case, every number is reproducible from the commands
 under Reproduce, and the systems not done are named. A product gap found is written down, not
 fixed in Rust here.
+
+RESULT (2026-11-29). PASS. All four systems were exported and scored, and checks 1 and 2 hold on
+all 335 cases. No system was left out. Nothing in ograph-core or ograph-cli changed.
+
+Data.
+  Source named by github.com/microsoft/OpenRCA (commit 2a481ae, README "Quick Start" and
+  dataset/README.md): Google Drive folder 1wGiEnu4OkWrjPxfx5ZTROnU37-5UDoPM, holding Bank.zip
+  (2.6 G), Market.zip (2.7 G), Telecom.zip (2.9 G) and AppTelecomDeploymentList.xlsx. Licence:
+  the repository is MIT. Neither the repository nor the Drive folder states a separate licence
+  for the data. Drive refused every download ("Quota exceeded"), so the bytes come from Hugging
+  Face mirrors. The Drive folder publishes no checksums. The mirrors were checked as follows.
+    Bank.zip, Market.zip, AppTelecomDeploymentList.xlsx: PolarBear2026/OpenRCA at revision
+      d7622b16. Its README says these three came from the official Drive folder. Each zip's
+      sha256 equals its LFS oid. Bank.zip:
+      0dafa2a45f48b6078deae8e2e88791c13946a51003524efa728449a5cff34743. Market.zip:
+      9506d898045ad0e8928318289677c6cab09d3a238f9840d5eec3845fa6b4cd06. The sizes match the
+      sizes Drive's download page shows, in GiB.
+    Telecom: PolarBear's Telecom.tar.gz, sha256
+      b3b1826c403e323b7c7ca352e69e0d47a1a60ef992c65706437e597f2a2c1d83, equal to its LFS oid. By its README
+      it is a copy of cdreetz/OpenRCA's Telecom folder, not Drive's zip.
+    Every extracted file was then checked against cdreetz/OpenRCA's per-file hashes
+      (scripts/eval/openrca_verify.py). Bank: 30 LFS files and 12 small files. Telecom: 45 and
+      47. Market: 28 and 8. There were 0 mismatches and 0 missing files. So the Drive-sourced
+      Bank and Market zips hold the same bytes as the cdreetz mirror, which ties its Telecom copy
+      to the same release.
+  Files: data/openrca/ (gitignored), with dl/ for the archives and raw/ for Bank, Telecom,
+  Market/cloudbed-1 and Market/cloudbed-2.
+
+Timestamps (check 2). OpenRCA's README FAQ: "All faults are recorded in the UTC+8 timezone".
+  Every agent prompt also says to use UTC+8. Checked three ways:
+  (1) In every row of every record.csv (335), the epoch `timestamp` equals the `datetime` read as
+      UTC+8. The exporter refuses a row where it does not.
+  (2) In all 29 telemetry day folders, the first and last metric_container.csv rows fall on the
+      folder's date in UTC+8. In UTC, folder 2021_03_05 would start on 2021-03-04 at 16:00.
+  (3) A Bank GC log line with epoch 1614873618 prints 2021-03-05T00:00:18.992+0800.
+  The exporter works in epoch seconds throughout. UTC+8 only picks the day folder.
+  Bank's trace_span.csv timestamps are milliseconds, except on 2021_03_23 to 2021_03_25, where
+  they are seconds. This was found when those cases came out with no spans. The exporter now
+  scales them.
+
+Labels (labels.json, read only by the scorers).
+  root: record.csv's component as the catalog names it. Telecom writes `-` for `_`, so db_003 is
+    db-003. `component` keeps OpenRCA's spelling.
+  fault: the reason. level: pod, service or node. inject: the epoch time.
+  others: the other failures in [t - 1800, t + 300]. This is OpenRCA's multi-failure property:
+    such a failure lies inside the case's window. Bank 29 of 136 cases, Telecom 17 of 51,
+    cloudbed-1 42 of 70, cloudbed-2 49 of 78.
+  Cases: Bank 136 (all pod). Telecom 51 (20 node, 19 pod, 12 service). cloudbed-1 70 (26 node,
+  25 service, 19 pod). cloudbed-2 78 (25 node, 24 service, 29 pod). That is 335 in all, the
+  number OpenRCA states.
+
+Export (scripts/eval/openrca_export.py; case ids c-<sha256(system/row/time)[:10]>).
+  Windows: metrics cover [t - 2 h, t + 15 min], because series are sampled every 60 to 120 s and
+  ograph skips a series of fewer than 40 points. Logs and traces cover [t - 1 h, t + 15 min].
+  Traces keep 1 trace in 10, chosen by trace id, with whole traces kept. A Bank day holds about
+  24 million spans.
+  Incident: "Service degraded", SEV2, opened 300 s after the failure (rcaeval_export's
+  detect-lag), on `client`. Judgement call: OpenRCA's queries say only that a failure "was
+  detected in the system", so the incident is system-wide. `client` is a catalog component with
+  no telemetry. It depends on every component that nothing else calls (the trace roots, and the
+  components no trace or host edge reaches), so every component is in scope.
+  Not exported: Bank metric_app.csv, which is per synthetic transaction, not per component.
+  Market log_proxy.csv, the mesh's access log at 3 to 4 GB a day. Market metric_mesh.csv.
+  Telecom has no logs. The per-system field mapping is in the exporter's docstring.
+
+Catalogs (scripts/eval/fixtures/openrca-*/catalog-info.yaml; scripts/eval/fixtures/README.md).
+  They come from trace parent/child pairs (at least 10 spans per pair), never from the scored
+  windows where that could be avoided.
+  Bank: day 2021_03_05, which holds no failure. The windows of the last two 2021-03-04 failures
+    reach up to 15 minutes into it. 19 components, 40 edges: IG -> Tomcat -> MG <-> docker. No
+    trace names apache, Mysql or Redis, so they hang off `client` only.
+  Telecom: day 2020_04_20 (no failure; 04_20 to 04_23 hold none), plus the host of each Docker
+    and Redis component from AppTelecomDeploymentList.xlsx. 57 components, 82 edges.
+  Market: both days hold failures. Both are read without the spans within [t - 300 s, t + 1800 s]
+    of any failure, which drops 65% (cloudbed-1) and 77% (cloudbed-2) of the sampled spans. Pods
+    are grouped by service for the call edges. A service depends on its pods, and a pod on the
+    node that metric_container.csv names for it. 60 components and 104 edges each. The 14
+    service edges equal the online-boutique fixture's, which was written from the public source.
+    The one edge missing is cartservice -> redis, because no span is written for Redis.
+
+Check 1 (scripts/eval/openrca_check.py on the scored stores). All 335 cases harvest with 0 facts
+  quarantined and no degraded batch. No case holds a file other than the exported ones.
+  incidents.json and config.toml name no label component, reason or time. Every labelled
+  component is a catalog component. Two exporter defects were found and fixed before the final
+  run. Empty log files gave a degraded batch, and Telecom spans with no component gave
+  quarantined edges.
+
+Results (target/base/ograph). The scorer output is copied to docs/evidence/precision/openrca/.
+  Columns are AC@1, AC@3, Avg@5. A uniform guess over the catalog's components (client excluded)
+  scores Bank 0.06 / 0.17, Telecom 0.02 / 0.05, Market 0.02 / 0.05.
+
+  | system (cases)     | chain            | propagation      | sparql_meanshift | zmax |
+  | Bank (136)         | 0.20 0.53 0.51   | 0.12 0.41 0.41   | 0.24 0.49 0.48   | 0    |
+  | Telecom (51)       | 0.04 0.06 0.07   | 0.04 0.16 0.17   | 0.18 0.25 0.27   | 0    |
+  | cloudbed-1 (70)    | 0.03 0.19 0.17   | 0.04 0.11 0.15   | 0.21 0.24 0.26   | 0    |
+  | cloudbed-2 (78)    | 0.10 0.17 0.18   | 0.05 0.22 0.20   | 0.27 0.38 0.36   | 0    |
+
+  OpenRCA's criteria on the rank-1 chain (scripts/eval/openrca_onset.py):
+  - component: the exact name. This is chain AC@1, the same rule as OpenRCA's evaluate.py.
+  - onset: the chain's root event starts within 60 s of the labelled time (evaluate.py's time rule).
+  - both: component and onset together, which is OpenRCA's task_5.
+  | system     | mode        | component | onset 60 s | both | root minus label, median |
+  | Bank       | chain       | 0.20      | 0.14       | 0.10 | -1260 s |
+  | Bank       | propagation | 0.12      | 0.11       | 0.07 |  -930 s |
+  | Telecom    | chain       | 0.04      | 0.04       | 0.00 | -1269 s |
+  | Telecom    | propagation | 0.04      | 0.12       | 0.00 |  -449 s |
+  | cloudbed-1 | chain       | 0.03      | 0.07       | 0.01 | -2606 s |
+  | cloudbed-1 | propagation | 0.04      | 0.10       | 0.03 | -3288 s |
+  | cloudbed-2 | chain       | 0.10      | 0.05       | 0.00 | -4027 s |
+  | cloudbed-2 | propagation | 0.05      | 0.12       | 0.03 | -3701 s |
+
+  Published OpenRCA numbers. OpenRCA's leaderboard data (docs/src/data/modelData.ts at commit
+  2a481ae, dated 2025/1/23) gives these figures over all 335 queries of all systems and task types:
+  RCA-Agent with Claude 3.5 Sonnet "correct 11.34%, partial 17.31%"; with GPT-4o 8.96% and 17.91%;
+  with Gemini 1.5 Pro 2.69% and 6.87%. The paper's per-system table was not read, because
+  OpenReview served a verification page. So no per-system published number is quoted.
+  A closer comparison is computed here from OpenRCA's archived RCA-agent (Claude) predictions
+  (rca/archive/agent-*.csv; scripts/eval/openrca_archive.py; openrca/rca-agent-archive.txt). It is
+  not a published number. Component right: Bank 0.18, Telecom 0.10, cloudbed-1 0.07, cloudbed-2
+  0.06. Time within 60 s: 0.12, 0.08, 0.06, 0.06. Both: 0.09, 0.04, 0.03, 0.03. Every archived
+  answer states a component and a time whatever its task asked, so all of them are read.
+  How comparable: not directly. The agent gets a 30-minute range that holds the failure and the
+  number of failures, reads all telemetry, and answers one query. ograph gets an incident 5
+  minutes after the failure, so the fault lies in its 30-minute window, plus a trace-derived
+  catalog and 1 trace in 10. On component alone, ograph's chain rank 1 is at or above the
+  archived agent on Bank (0.20 against 0.18) and cloudbed-2 (0.10 against 0.06). It is below the
+  agent on Telecom (0.04 against 0.10) and cloudbed-1 (0.03 against 0.07). Each gap is a few
+  cases on 51 to 136. The metrics-only sparql_meanshift line beats both on every system.
+
+What limits the score.
+  1. Ties at the top, broken toward the earliest onset. The chain rank ties rank 1 with at least
+     one other application on exact score in 101 of 136 Bank cases, 44 of 51 Telecom, 63 of 70
+     cloudbed-1 and 75 of 78 cloudbed-2 (openrca/ties.txt). A median of 3 to 7 applications share
+     the top score. Among ties, `chains` prefers the wider chain, then the earlier onset
+     (correlate.rs). In OpenRCA the fault begins 5 minutes before the incident, while anomalies
+     of earlier failures and of background are already under way. So the earliest onset is the
+     wrong pick. Rank-1 roots start a median 21 to 67 minutes before the label, and only 6% to
+     27% start within 300 s of it. Measured on these stores, the label is among the tied top in
+     83 of 136 Bank cases, 13 of 51 Telecom, 29 of 70 cloudbed-1 and 42 of 78 cloudbed-2. If
+     ties went to the latest onset instead, chain AC@1 would be Bank 0.41, Telecom 0.02,
+     cloudbed-1 0.10 and cloudbed-2 0.17. That is post hoc, on the scored cases, and ignores the
+     `explains` reordering. It is a hypothesis for a lane with a gate on RCAEval and the
+     distractor suites, not a result.
+  2. A flat scope. `client` reaches most components in one hop, so the time and severity terms
+     saturate. Telecom's catalog puts 38 components directly under `client`.
+  3. Telemetry that names no failure. Bank's traces carry no status, so there is no TRACE_FAILED.
+     Its logs are access, GC and slow-query logs. Telecom has no logs. Network faults (Bank packet
+     loss 32 cases, latency 27) show mostly in trace latency, which TRACE_SLOW sees only through
+     p95 against its trailing median.
+  4. Components that no trace names hang off `client` with no dependency path: Bank apache,
+     Mysql and Redis (33 cases), and Telecom's databases other than db-003, db-007 and db-009,
+     and most os nodes. A chain through them is one link long and never `explains` anything.
+  5. Service-level labels (Telecom 12, Market 49). When all pods fail, ograph ranks whichever pod
+     or node shows the anomaly first. The service component holds only metric_service KPIs.
+     Market service labels score chain AC@1 0.00 (cloudbed-1) and 0.04 (cloudbed-2).
+  6. zmax ranks nothing. It needs 30 points in the 5 minutes before inject, and these series
+     hold about 5.
+  7. Night-time traffic. 28 Bank cases have fewer than 30,000 sampled spans, because the bank's
+     load is diurnal. The 2021-03-23 00:03 failure has only 19 metric rows, since no 03_22
+     folder exists.
+
+Product gaps found (written down, not fixed here).
+  - metrics: a column is split at its first underscore into service and metric. So a service
+    name holding `_` (Telecom's db_003, os_017) cannot be a metric prefix, and the exporter
+    renames it. The CSV reader also splits on every comma with no quoting, so a header cannot
+    hold one.
+  - No system-level incident. An incident needs one application, so a benchmark whose failures
+    are "in the system" needs a synthetic entry component, which flattens the scope (limit 2).
+  - No host entity. A pod running on a node is written as dependsOn, which is not the same
+    relation: a node fault reaches its pods, not the dependencies of the pods' callers.
+  - Ties (limit 1). The tie order is documented ("the earlier onset wins") and was chosen on
+    RCAEval. OpenRCA suggests it does not hold where background anomalies precede the fault.
+  - One root per incident. OpenRCA asks for several roots when failures overlap, while chains
+    rank applications for one incident. In 7 of Bank's 29 overlapping cases, chain rank 1 is the
+    component of one of the other failures.
+
+Reproduce (S is bank, telecom, market-cloudbed-1 or market-cloudbed-2; R its raw directory).
+  python3 scripts/eval/openrca_verify.py --root data/openrca/raw --system Bank   (Telecom, Market)
+  python3 scripts/eval/openrca_export.py catalog --data data/openrca/raw/Bank --system bank --days 2021_03_05
+  python3 scripts/eval/openrca_export.py catalog --data data/openrca/raw/Telecom --system telecom --days 2020_04_20
+  python3 scripts/eval/openrca_export.py catalog --data data/openrca/raw/Market/cloudbed-1 --system market-cloudbed-1 \
+      --days 2022_03_20,2022_03_21 --outside-failures --trace-sample 10      (and cloudbed-2)
+  python3 scripts/eval/openrca_export.py export --data data/openrca/raw/R --system S --out data/openrca-S-cases --jobs 3
+  python3 scripts/eval/mirror_cases.py --cases data/openrca-S-cases --out target/openrca-S
+  python3 scripts/eval/rcaeval_score.py --bin target/base/ograph --cases target/openrca-S --modes chain,propagation --out target/openrca-S.json
+  python3 scripts/eval/openrca_onset.py --bin target/base/ograph --cases target/openrca-S --out target/openrca-S-onset.json
+  python3 scripts/eval/openrca_check.py --bin target/base/ograph --cases target/openrca-S
+  python3 scripts/eval/openrca_ties.py --bin target/base/ograph --cases target/openrca-S
+  python3 scripts/eval/openrca_breakdown.py target/openrca-S.json target/openrca-S-onset.json
+  python3 scripts/eval/openrca_archive.py OpenRCA/rca/archive/agent-*.csv
+  Exporting and scoring all four systems took 8 minutes with the files in the page cache.
