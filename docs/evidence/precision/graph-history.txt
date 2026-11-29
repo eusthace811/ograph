@@ -72,3 +72,70 @@ Regression checks (common to all parts, on the combined build):
     failure, no warning.
   - Demo: chains INC --json and before INC --json for every incident, baseline against
     candidate, identical; INC-5377 ranks ledger-db first.
+
+RESULT, graph-history lane (2026-11-29): PASS on all three parts. Candidate 54df0d0 (release
+binary sha1 cfdfa33a), baseline target/base/ograph (56d20fc).
+
+Part 1, recurrence: PASS.
+  1a. scripts/eval/recurrence_gate.py. Dev (seed 2026): 7 precedent cases, 14 of 14 precedent
+      incidents had a chain rooted at the precedent's application and were accepted, 21 similar
+      entries with an accepted cause compared, 6 non-empty lists (8 changes), 0 differences.
+      Held (seed 31415): 30 cases, 60 of 60 accepted, 90 entries, 32 non-empty (34 changes),
+      0 differences. The changes are the suite's benign history (deployments 3 to 30 hours and
+      config changes 2 to 6 days before the incident), so no generator flag was needed.
+  1b. Demo: 3 of 3 precedents accepted; 1 similar entry with an accepted cause (INC-4120 for
+      INC-5377, cause ledger-db), changed_since = the max_connections config change on
+      ledger-db at 2026-11-22T22:18:40Z, 0 differences.
+  1c. similar_eval.py on data/rcaeval-cases: top-1 82/89 = 0.92 with both binaries, top 3 0.94,
+      per fault identical.
+
+Part 2, blast by observation: PASS.
+  2a/2b. scripts/eval/blast_gate.py on the stores of the fresh harvest, 920 cases:
+    | suite     | cases | dependents | affected | 2a diffs | callers (2b) | missing |
+    | re2ob     | 90    | 162        | 146      | 0        |              |         |
+    | re2ss     | 90    | 144        | 142      | 0        |              |         |
+    | re2tt     | 90    | 1098       | 1049     | 0        |              |         |
+    | re3ob     | 30    | 51         | 48       | 0        |              |         |
+    | re1ob     | 125   | 225        | 173      | 0        |              |         |
+    | re1ss     | 125   | 200        | 174      | 0        |              |         |
+    | re1tt     | 125   | 1525       | 896      | 0        |              |         |
+    | re3ss     | 30    | 33         | 33       | 0        |              |         |
+    | re3tt     | 30    | 300        | 275      | 0        |              |         |
+    | dist-dev  | 35    | 79         | 79       | 0        | 79           | 0       |
+    | dist-held | 150   | 305        | 305      | 0        | 305          | 0       |
+    No dependent lay outside before's scope (0 everywhere), so every dependent was compared.
+    Caveat: 2a compares two code paths over the same candidate events (before's scope and
+    blast's), not an independent reading of the raw files; it shows the split matches what
+    before shows an agent. 2b is the independent check, against the generator's labels.
+  2c. Demo: blast for all 10 applications, with no --at and with --at 2026-11-22T22:30:00Z,
+      20 outputs byte-identical to the baseline.
+
+Part 3, owner history: PASS.
+  3a. workspace test the_owner_at_an_incident_is_the_latest_dated_owner_by_then: checkout owned
+      by web from T-10d and platform from T-2d (the second row added in a later harvest),
+      ledger-db by storage undated, payments-api with two undated owners. why INC-0 (T-20d) no
+      owner, INC-1 (T-5d) web, INC-2 (T) platform; blast ledger-db at each incident gives owner
+      storage and checkout's owner as labelled; both undated payments-api owners quarantined
+      (MaxCount, as before the lane); blast --known-at between the two harvests says web for
+      INC-2. The test does not compile on the baseline (no owner field).
+  3b. Unchanged demo and suites: below.
+
+Regression checks: PASS.
+  - Fresh harvest of all 11 suites (precision_run.sh with --jobs 6): newly right 0, newly wrong
+    0 on every suite; 0 of 920 top-5 lists differ.
+  - cargo test --workspace --release: 204 passed, 0 failed. clippy --all-targets --release: no
+    warnings.
+  - Demo: chains and before --json for all 4 incidents byte-identical to the baseline;
+    INC-5377 ranks ledger-db first (0.944); 4 facts quarantined, as before.
+
+Judgement calls.
+  - No source wrote ops:ownedBy before this lane (docs/EVIDENCE.md says so too), and only the
+    catalog could create an ops:Team. The ownership file's team facts are written with the
+    catalog extraction method ("ownership"), so the file is the teams' catalog; applications
+    stay catalog-only. A dated row becomes an ops:Ownership node, so ownedBy's maxCount shape
+    is untouched.
+  - Without --at, the owner is the latest dated row (not the wall clock).
+  - No guard for an older ontology copy: only rows with a team field produce the new facts, and
+    no existing file has one, so an old workspace is not flooded.
+  - The MCP incident resource still calls blast without a time; the blast tool gains an
+    optional `at`. Agent behaviour was not measured.
