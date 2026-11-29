@@ -1,0 +1,38 @@
+//! A process killed while it creates a store leaves a store that opens.
+
+use ograph_core::store::Store;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+const CHILD: &str = "OGRAPH_CRASH_CHILD_STORE";
+
+/// The child creates one store; the parent kills it the moment the store's file has a length.
+/// Before stores were made beside their path, that was while redb was still writing the header.
+#[test]
+fn a_store_whose_creator_was_killed_opens() {
+    if let Ok(path) = std::env::var(CHILD) {
+        Store::open(Path::new(&path)).unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+    }
+    let root = std::env::temp_dir().join(format!("ograph-crash-test-{}", std::process::id()));
+    for round in 0..10 {
+        let dir = root.join(round.to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store.redb");
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "a_store_whose_creator_was_killed_opens", "--test-threads", "1"])
+            .env(CHILD, &path)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        while std::fs::metadata(&path).map_or(true, |m| m.len() == 0) {
+            std::thread::sleep(Duration::from_micros(50));
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
+        Store::open(&path).unwrap_or_else(|e| panic!("round {round}: {} does not open: {e}", path.display())).snapshot().unwrap();
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
