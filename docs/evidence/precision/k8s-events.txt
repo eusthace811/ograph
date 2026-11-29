@@ -82,3 +82,54 @@ Exporter: scripts/eval/itbench_export.py --k8s-events writes k8s-events.tsv (the
 less those naming chaos-mesh.org) and a k8s_events source. Without it the export is unchanged.
 Gate script: scripts/eval/k8s_events_gate.py (flips per part and opening, sign p, PASS/FAIL);
 scripts/eval/k8s_events_split.py keeps one part of a mirrored export for scoring.
+
+RESULT: FAIL. The product code (commit d5bcce9) is reverted on this branch; the exporter flag,
+the scripts, this file and the numbers stay.
+
+Held out (14 cases, scored once, build d5bcce9 frozen). Baseline target/base/ograph on the
+baseline exports; candidate on --k8s-events exports. Chain rank 1.
+  | opening      | base | cand | newly right | newly wrong | sign p | rank 1 moved | top 5 differ |
+  | first alert  | 1/14 | 1/14 | 0           | 0           | 1.00   | 0            | 3            |
+  | snapshot end | 2/14 | 3/14 | 1 (Sc-102)  | 0           | 1.00   | 1            | 2            |
+  Rule: >= 3 newly right and 0 newly wrong on each opening. Neither opening meets it.
+Dev (19 cases, read while building; not part of the rule):
+  | first alert  | 1/19 | 1/19 | 0           | 0           | 1.00   | 0            | 3            |
+  | snapshot end | 2/19 | 4/19 | 2 (Sc-23, Sc-105) | 0     | 0.50   | 2            | 3            |
+  All 33 at snapshot end: chain AC@1 0.12 -> 0.21 (3 newly right, 0 newly wrong, sign p 0.25).
+
+What limits it.
+  - First alert: zero by construction. In every case where the root's own warning exists
+    (dev 21, 23, 33, 105; held out 18, 20, 22, 24, 102) it starts 7 to 29 minutes after the
+    first alert, and with after_s = 0 correlation reads nothing after the incident. This is
+    item 1 of itbench.txt (the incident opens before the fault).
+  - Snapshot end: a warning on the root is present in 5 of 14 held-out cases. 22 was already
+    right and 102 flipped (FailedCreate on ad's ReplicaSet). In 18, 20 and 24 the root's SEV2
+    warning (BackOff, ErrImagePull) starts 2 to 12 minutes before the snapshot end and the
+    root ranks 3 to 5: saturated METRIC_ANOMALY and TRACE_SLOW chains on frontend-proxy and
+    frontend score 0.99, while a SEV2 warning's links reach about 0.9 on time and severity.
+    The ceiling on this held-out set was 4 newly right; reaching it needs a ranking change
+    (a known pair, or a SEV1 class), which this lane does not make.
+  - The setup warnings (FailedMount, otel-collector Unhealthy) moved no rank-1 answer; they
+    account for the top-5 differences at the first alert.
+
+Regression checks (candidate build d5bcce9, before the revert).
+  - precision_run.sh, fresh harvest, every suite against target/prec/base (flips.py):
+    re2ob 84/90, re2ss 76/90, re2tt 55/90, re3ob 23/30, re1ob 104/125, re1ss 115/125,
+    re1tt 77/125, re3ss 24/30, re3tt 20/30, dist-dev 31/35, dist-held 143/150: each equal to
+    the baseline, 0 newly right, 0 newly wrong, 0 top-5 lists differ.
+  - cargo test --workspace --release: all pass (163 core unit tests with 4 new ones);
+    cargo clippy --workspace --all-targets --release: no warnings.
+  - Demo: chains and before --json for all 4 incidents identical between the base and
+    candidate binaries; INC-5377 ranks ledger-db first.
+  - An ontology copy without evt:KubernetesWarning: 0 facts proposed, 0 quarantined, one
+    DEGRADED note (unit test).
+  - ITBench harvests with the source: 0 facts quarantined.
+
+Reproduce.
+  python3 scripts/eval/itbench_export.py --data data/itbench/snapshots/sre/v0.2-B96DF826-4BB2-4B62-97AB-6D84254C53D7 --out target/itbench-k8s-cases --k8s-events
+  (and --open snapshot-end --out target/itbench-k8s-cases-end)
+  mirror_cases.py each export (and data/itbench-cases, data/itbench-cases-end) into
+  target/itb-*-held, k8s_events_split.py --part held, rcaeval_score.py --modes chain (base binary
+  on the baseline mirrors, a build of d5bcce9 on the k8s mirrors), then
+  k8s_events_gate.py --labels target/itb-k8s-held/labels.json --pair first-alert BASE NEW --pair snapshot-end BASE NEW
+  Without d5bcce9's source, the --k8s-events export's config names a kind the build refuses.

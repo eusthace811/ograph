@@ -9,7 +9,6 @@ pub mod discussions;
 pub mod docs;
 pub mod drain;
 pub mod errors;
-pub mod kube;
 pub mod ogrep;
 pub mod otlp;
 pub mod records;
@@ -49,9 +48,6 @@ pub enum Source {
         since: String,
     },
     Alerts { path: PathBuf },
-    /// `kubectl get events -o json`, a watch stream, or a tab-separated export with a `Body`
-    /// column: warnings on the catalog's workloads.
-    K8sEvents { path: PathBuf },
     /// `classify` asks the model for the fault class of each incident title these files state.
     Incidents {
         path: PathBuf,
@@ -96,7 +92,6 @@ impl Source {
             Source::ConfigChanges { .. } => "config",
             Source::Code { .. } => "code",
             Source::Alerts { .. } => "alerts",
-            Source::K8sEvents { .. } => "k8s_events",
             Source::Incidents { .. } => "incidents",
             Source::Logs { .. } => "logs",
             Source::Metrics { .. } => "metrics",
@@ -116,7 +111,6 @@ impl Source {
             | Source::ConfigChanges { path }
             | Source::Code { path, .. }
             | Source::Alerts { path }
-            | Source::K8sEvents { path }
             | Source::Incidents { path, .. }
             | Source::Logs { path }
             | Source::Metrics { path }
@@ -269,7 +263,6 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
             }),
             Source::ConfigChanges { .. } => records::config_changes(&file, &key),
             Source::Alerts { .. } => records::alerts(&file, &key),
-            Source::K8sEvents { .. } => kube::harvest(&file, &key, ctx),
             Source::News { .. } => records::news(&file, &key),
             Source::Logs { .. } => signals::logs(&file, &key, ctx).map(|(b, fired)| {
                 bursts.push((out.len(), fired));
@@ -411,7 +404,6 @@ pub const WRITES: &[(&str, &str)] = &[
     (evt::DEPLOYMENT, "DEPLOYMENT"),
     (evt::CONFIG_CHANGE, "CONFIG_CHANGE"),
     (evt::ALERT, "ALERT"),
-    (evt::KUBERNETES_WARNING, "K8S_WARNING"),
     (crate::vocab::inc::INCIDENT, "INCIDENT"),
     (evt::LOG_ERROR, "LOG_ERROR"),
     (evt::LOG_ERROR, "LOG_NEW"),
