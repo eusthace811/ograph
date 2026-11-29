@@ -141,7 +141,8 @@ fn service(r: &Resource) -> Option<String> {
 /// The requests of an OTLP file, or nothing when its first record holds neither resourceSpans
 /// nor resourceLogs.
 fn requests(text: &str) -> serde_json::Result<Option<Vec<Request>>> {
-    let records = super::json_record_texts(text)?;
+    // Text that only looks like JSON, such as `[10:00:00] ERROR ...`, is not OTLP.
+    let Ok(records) = super::json_record_texts(text) else { return Ok(None) };
     let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
     let Ok([spans, logs]) = super::json_fields(first, ["resourceSpans", "resourceLogs"]) else { return Ok(None) };
     if spans.is_none() && logs.is_none() {
@@ -302,6 +303,7 @@ mod tests {
     fn flat_lines_are_not_otlp() {
         assert!(spans(r#"{"trace_id": "t", "service": "pay", "start_ms": 1795386000000}"#).unwrap().is_none());
         assert!(logs("2026-11-20T10:00:00Z ERROR pool exhausted\n").unwrap().is_none());
+        assert!(logs("[2026-11-20 10:00:00] ERROR pool exhausted\n").unwrap().is_none());
     }
 
     #[test]
