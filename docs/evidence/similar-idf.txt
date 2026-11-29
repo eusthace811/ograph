@@ -38,3 +38,36 @@ Pass: ship the chosen form, document it in docs/REFERENCE.md. Fail: revert the p
 keep this file, its results and the eval script change.
 
 Results are appended below this line, unedited above.
+
+Results (2026-11-29, base a876928 plus the gate commit; release builds; one run each, no model,
+deterministic). Baseline reproduced: overall 82/89, tune 23/29, held out 59/60.
+
+Form choice, tuning split (rep 1) only:
+  A  ln(1 + N/df)   tune top-1 23/29, top 3 0.86
+  B  ln(N/df)       tune top-1 18/29, top 3 0.79
+  Chosen: A.
+
+Form A, reported once:
+  overall top-1 80/89 = 0.90 (baseline 82/89); top 3 0.94 (0.94)
+  tune (rep 1) 23/29 (23/29); held out (reps 2-3) 57/60 = 0.95 (59/60), top 3 0.98 (1.00)
+  per fault top-1: cpu 11, delay 14, disk 14, loss 11, mem 15, socket 15
+    (baseline: cpu 11, delay 13, disk 14, loss 14, mem 15, socket 15)
+  flips against baseline: 1 miss -> hit, 3 hit -> miss; exact two-sided sign test p = 0.625
+    miss -> hit  c-3a0764b124 (rep 2)
+    hit -> miss  c-17329102bc (rep 2) root recommendationservice, top-1 cause productcatalogservice
+                 c-6f03d011b8 (rep 2) root productcatalogservice, top-1 cause recommendationservice
+                 c-90376d73d9 (rep 3) root checkoutservice, top-1 cause emailservice
+  For the record, form B against baseline: 1 miss -> hit, 13 hit -> miss (p = 0.002). B also
+  matches nothing while only one past incident exists, since every pair then weighs ln(1) = 0.
+
+Rule 1 (held out >= 59/60): FAIL, 57/60. Rule 2 (overall >= 83/89): FAIL, 80/89.
+Rules 3 and 4 were not run: the change is reverted either way.
+
+Decision: FAIL. The IDF code is reverted from ograph-core/src/query.rs; this file and the --rows
+option of scripts/eval/similar_eval.py stay.
+
+Why, inferred and not measured: the shared frontend pairs are not what separates matches on
+RCAEval. The root service's own pair is held by about one incident in five, so IDF raises it,
+but it raises more the rare pairs an incident has by chance, and those pick the wrong neighbour.
+The losses are mostly between services that anomalise together (recommendationservice and
+productcatalogservice), where a rare side effect now outweighs the root.
