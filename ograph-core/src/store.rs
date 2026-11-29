@@ -101,10 +101,11 @@ impl Store {
             b.set_cache_size(cache_mb << 20).set_concurrency_mode(redb::ConcurrencyMode::MultiWriter);
             b
         };
-        if !path.exists() {
-            create(path, |tmp| builder().create(tmp).map(drop).map_err(Into::into))?;
-        }
-        let db = builder().create(path)?;
+        let made = if path.exists() { None } else { create(path, |tmp| Ok(builder().create(tmp)?))? };
+        let db = match made {
+            Some(db) => db,
+            None => builder().create(path)?,
+        };
         let store = Self { db: Db::Write(db), path: path.to_owned() };
         // Only a new file, or one from before the history tables, lacks a table, so a read
         // command opens without a commit and its fsync.
@@ -193,12 +194,14 @@ impl Store {
 /// Creates the store file whole. redb writes a new file's header in steps, so a process killed
 /// while it created `path` in place left a file that no open accepts, harvest included. The file
 /// is made beside `path` and renamed in, under the write lock, so a concurrent open neither sees
-/// it half made nor replaces one another process made first.
-fn create(path: &Path, init: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+/// it half made nor replaces one another process made first. The handle that made it is kept:
+/// redb lays out a file it reopens unlike one it created, and a reopened new store loaded
+/// 11% slower in `store_bench`. `None` when another process made the file first.
+fn create<T>(path: &Path, init: impl FnOnce(&Path) -> Result<T>) -> Result<Option<T>> {
     let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("lock"))?;
     lock.lock()?;
     if path.exists() {
-        return Ok(());
+        return Ok(None);
     }
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".new");
@@ -207,9 +210,9 @@ fn create(path: &Path, init: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
         _ => {}
     }
-    init(&tmp)?;
+    let made = init(&tmp)?;
     std::fs::rename(&tmp, path)?;
-    Ok(())
+    Ok(Some(made))
 }
 
 fn open_n<'t, K: redb::Key + 'static, V: redb::Value + 'static, const N: usize>(
@@ -1018,6 +1021,41 @@ mod tests {
         assert_eq!(snap.stats().unwrap().iter().find(|t| t.0 == "time").unwrap().1, 0);
         drop((snap, store));
         let _ = std::fs::remove_file(path);
+    }
+
+    /// Building a new store beside its path and renaming it in must leave the file redb makes in
+    /// place. Reopening the renamed file instead laid it out otherwise (here 528384 bytes against
+    /// 561152), and a 3.5M-quad `store_bench` load took 11% longer.
+    #[test]
+    fn a_store_made_beside_its_path_is_the_store_made_in_place() {
+        let load = |store: &Store| {
+            store
+                .transact(|tx| {
+                    let g = tx.intern(&NamedNode::new_unchecked("https://ograph.dev/g/test").into())?;
+                    let mut quads = Vec::new();
+                    for k in 0..1000 {
+                        let e = tx.intern(&NamedNode::new_unchecked(format!("https://ograph.dev/id/ev/{k}")).into())?;
+                        quads.push([e, tx.at, term::time_id(1_700_000_000_000 + k as i64 * 1000), g]);
+                    }
+                    tx.insert(quads)
+                })
+                .unwrap();
+            std::fs::metadata(store.path()).unwrap().len()
+        };
+        let dir = std::env::temp_dir().join(format!("ograph-store-made-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (beside, in_place) = (dir.join("beside.redb"), dir.join("in-place.redb"));
+        let db = Database::builder()
+            .set_cache_size(1024 << 20)
+            .set_concurrency_mode(redb::ConcurrencyMode::MultiWriter)
+            .create(&in_place)
+            .unwrap();
+        let reference = Store { db: Db::Write(db), path: in_place };
+        reference.transact(|_| Ok(())).unwrap();
+        assert_eq!(load(&Store::open(&beside).unwrap()), load(&reference));
+        drop(reference);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     fn rows(snap: &Snapshot, table: &str) -> u64 {
