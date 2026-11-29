@@ -206,3 +206,11 @@ from 113 to 81. Lane S saw the same drop when its rank-1 text was added.
 The likely cause: "Report rank 1 as the strongest candidate" replaces the word "hypothesis" in
 the answer. This is an inference from wording; no transcript was read for it. If the word
 matters, a follow-up gate on the skill wording is the next step.
+
+Review note (2026-11-29), on the says-hypothesis drop: the metric's regex counts the word
+"hypothesis" and a few phrases. Read over the last 2,500 characters before each answer's ROOT
+line, a broader hedge pattern (that regex, or "strongest candidate", "not a verdict", "no verdict",
+"judgement", "likely", "probably", "suspect") matches about equally on both texts: skill arm
+56 and 134 (candidate) against 57 and 133 (parent) on RCAEval and distractors; mcp arm 118 and 293
+against 118 and 294. "the cause is" or "was caused by" appears no more often with the candidate
+(skill 106 against 106, mcp 290 against 308). So answers still hedge; they hedge without the word.
