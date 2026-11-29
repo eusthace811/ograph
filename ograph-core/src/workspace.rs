@@ -1493,6 +1493,8 @@ pub(crate) mod tests {
         let (narrow, wide) = (before(600), before(1800));
         assert_eq!((narrow.events.len(), narrow.beyond_window.map(|w| (w.events, w.lookback))), (1, Some((1, "30m".to_owned()))));
         assert_eq!((wide.events.len(), wide.beyond_window.is_none()), (2, true));
+        let odd = crate::query::before(&snap, "INC-1", 600, 4, 1290).unwrap();
+        assert_eq!(odd.beyond_window.map(|w| w.lookback), Some("1290s".to_owned()));
     }
 
     #[test]

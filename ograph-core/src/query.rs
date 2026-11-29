@@ -128,7 +128,7 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         let shown: FxHashSet<Id> = cands.iter().map(|c| c.id).collect();
         let (_, _, wider) = correlate::candidates(s, &ids, i, &Settings { window_s: lookback_s, ..st.clone() })?;
         let events = wider.iter().filter(|c| !shown.contains(&c.id)).count();
-        (events > 0).then(|| BeyondWindow { events, lookback: format!("{}m", lookback_s / 60) })
+        (events > 0).then(|| BeyondWindow { events, lookback: if lookback_s % 60 == 0 { format!("{}m", lookback_s / 60) } else { format!("{lookback_s}s") } })
     } else {
         None
     };
