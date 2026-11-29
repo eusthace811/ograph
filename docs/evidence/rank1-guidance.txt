@@ -130,3 +130,41 @@ do so only in the init line.
 So the arm the gate measured read only scripts/agent/SKILL.md. What investigation.md now says
 reaches an MCP client whose user invokes the prompt, and agents that read the skill's reference
 file (the skill arm, not measured here). It is untested for both.
+
+================================================================================
+GATE 2, the skill arm, written before any of its runs (pilot included) (2026-11-29)
+================================================================================
+Why. The skill arm is the reader that sees the shipped skills/ograph/SKILL.md (rule 2) and
+references/investigation.md (new paragraph, dropped "earliest strong events on the deepest
+dependency are usually the root"). Gate 1 measured only the mcp arm.
+
+Arms (agent_rca_eval.py, --guidance parent=c7469e3,candidate=f877041): skill@parent (the skill
+before this lane), skill@candidate (the shipped skill), chains. The harness takes skills/ograph
+from each revision with git archive; nothing else differs between the arms. Runner claude,
+model claude-haiku-5-5, --runs 1, --run-budget 0.5, timeout 600 s, one binary for all arms: a
+release build of 1426683 (the code of f877041), copied to target/eval-bin-skill/ograph.
+
+Data, as in gate 1: R RCAEval reps 2-3 (60 cases); D the distractor held suite, seed 31415
+(150 cases, labels.json sha256 32568af9...). One --out per suite.
+
+Pilot and budget. Cap $8 for this gate by claude's total_cost_usd. Pilot: 3 RCAEval held cases
+(--sample 3, the harness's default seed) with both skill arms, in its own --out, not counted.
+With m = the pilot's mean cost per skill run:
+  - m x 420 (210 cases x 2 arms) <= $7: the full R and D.
+  - else m x 240 <= $7: R and a 60-case sample of D, 12 per distractor type, drawn before any
+    run as random.Random(2718).sample(sorted ids of the type, 12) for each type in a, b, c, d, e.
+  - else: R only, and the per-type criterion is NOT MEASURED.
+A usage-limit refusal stops model work; what did not finish is NOT MEASURED.
+
+Scoring: scripts/eval/rank1_gate.py --parent skill@parent --candidate skill@candidate, on the
+R and D outs (per case, scored runs only; leak and error runs dropped).
+PASS (candidate not worse), both of:
+  1. Pooled: cases newly wrong (candidate worse) <= cases newly right (candidate better). The
+     exact two-sided sign test is reported, not required.
+  2. Per distractor type: reported (parent, candidate, chains, runs naming the distractor).
+     Not a separate criterion; the coordinator asked for the changes to be reported.
+Decision. PASS: the skills/ograph changes stay. FAIL: find which part costs by reading the
+candidate's newly wrong transcripts (the new paragraph, or the dropped investigation.md
+sentence); restore the part that hurts, and rerun only on the cases that flipped if spend
+allows. If spend does not allow, revert both skills/ograph changes and keep
+scripts/agent/SKILL.md (the one gate 1 measured). The outcome is appended below.
