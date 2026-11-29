@@ -1674,7 +1674,9 @@ pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl
     let (_, t) = correlate::incident_anchor(s, &ids, lookup(s, incident)?)?;
     Ok(move |path: &Path| {
         let Ok(text) = crate::enrich::read_text(path) else { return false };
-        crate::enrich::discussions::incident_ids(&text).into_iter().any(|name| {
+        // A postmortem is often named after its incident and need not repeat the id inside.
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        crate::enrich::discussions::incident_ids(&text).into_iter().chain(crate::enrich::discussions::incident_ids(&name)).any(|name| {
             find(s, name).ok().flatten().and_then(|other| correlate::incident_anchor(s, &ids, other).ok()).is_some_and(|(_, at)| at >= t)
         })
     })
@@ -1697,17 +1699,16 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
         };
         match ogrep::about(repo, text, top) {
             Ok(about) => {
-                if let Some(f) = about.files.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
-                    first = Some((f.score, about.confidence.clone()));
-                }
                 // `--about` ranks prose too, so the incident's own postmortem can come back here.
-                for f in about.files {
-                    if later(&repo.join(&f.path)) {
-                        answer.writeups_withheld.push(within(&f.path));
-                    } else {
-                        answer.files.push(CodeFile { path: within(&f.path), score: f.score, line: f.line });
-                    }
+                let (withheld, kept): (Vec<_>, Vec<_>) = about.files.into_iter().partition(|f| later(&repo.join(&f.path)));
+                // ogrep's confidence says whether its first file stands clear; when that file is
+                // withheld, it says nothing of the first one listed.
+                let confidence = if withheld.is_empty() { about.confidence } else { None };
+                if let Some(f) = kept.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
+                    first = Some((f.score, confidence));
                 }
+                answer.writeups_withheld.extend(withheld.iter().map(|f| within(&f.path)));
+                answer.files.extend(kept.into_iter().map(|f| CodeFile { path: within(&f.path), score: f.score, line: f.line }));
             }
             Err(e) => {
                 // A missing repository has nothing more to say than that.
@@ -2031,6 +2032,23 @@ mod tests {
     #[test]
     fn a_lookback_that_is_not_whole_minutes_is_told_in_seconds() {
         assert_eq!((super::chronic_span(1800), super::chronic_span(1290)), ("in the 30 min before the incident".to_owned(), "in the 1290 s before the incident".to_owned()));
+    }
+
+    #[test]
+    fn a_write_up_named_after_this_or_a_later_incident_is_written_after_it() {
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 600)];
+        let root = fixture("written-after", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(",")))]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-11","service":"checkout","opened":{T}}},{{"id":"INC-12","service":"checkout","opened":{}}},{{"id":"INC-10","service":"checkout","opened":{}}}]"#, T + DAY, T - DAY)).unwrap();
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let later = super::written_after(&snap, "INC-11").unwrap();
+        let file = |name: &str| {
+            let p = root.join(name);
+            std::fs::write(&p, "# Postmortem: the ledger pool ran out\n").unwrap();
+            later(&p)
+        };
+        assert_eq!((file("INC-11.md"), file("INC-12-followup.md"), file("INC-10.md"), file("ledger-pool.md")), (true, true, false, false));
     }
 
     #[test]
