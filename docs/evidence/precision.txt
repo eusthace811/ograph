@@ -131,3 +131,39 @@ guidance text, two binaries: baseline (56d20fc) and candidate (this lane).
   control (RE2-TT rep 2 and RE2-OB rep 2, 60 normal cases, 120 runs; Train Ticket lists many
     applications with no logs or traces): the candidate passes no fewer than 3 runs below the
     baseline.
+
+Other ideas from the survey, checked against what ograph has (2026-11-29). Each was either
+already built, or has no data here that could show it helps; per the review bar, a change that
+cannot be measured does not ship.
+
+Already built:
+  - Wrong-blame scoring (kwatch mustNotBlame, HolmesGPT "Must NOT"): scripts/eval/misled_by.py
+    attributes every wrong agent answer to the tool call that first showed that application,
+    and the distractor suite labels each case's distractor application. The blind suite of the
+    coverage lane adds cases whose right answer is an application with no telemetry.
+  - Conflicts kept, not merged silently (cognee FactConflict): a rejected fact goes to
+    g:quarantine/<source>/<key> with its reason, `why NODE` lists quarantined proposals, and
+    incident fields follow the per-field merge policy (lane C1).
+  - Identity keys before fuzzy matching (graphiti dedup): the gateway resolves an exact name or
+    alias first; fuzzy matches below 0.93 or between siblings are quarantined as ambiguous.
+  - Impact of an ontology change (open-ontologies plan): `ontology diff` prints, per stored
+    graph, how many facts a harvest under the newer ontology would quarantine.
+  - "Showing N of M" (HolmesGPT tool hygiene): `chains` says how many more applications ranked,
+    `before` gives `beyond_window`, `sparql --limit` sets `truncated`, MCP sparql defaults to 200.
+
+Not built, no data to measure them:
+  - Rollback target from the store (Aurora remediation). No labelled case has a deployment as
+    its root: the distractor roots are latency, mem, cpu, errors, pool and disk faults (150 of
+    150), RCAEval has no deployments, and the demo has one deployment per service. On every
+    case a deploy-rooted chain is the planted distractor, so a rollback hint could only point an
+    agent the wrong way.
+  - Runbook link from an alert's runbook_url (opensre, HolmesGPT). No alerts file here carries
+    annotations, so the field would be empty on every case.
+  - Valid time and supersession for owners (graphiti, cognee). The ownership source has no
+    dates, and no case asks who owned an application at a past time. Today a second owner from
+    another source is quarantined with its reason, which is wrong-safe.
+  - Recurrence rules in `similar` (Aurora: has the precedent's fix shipped since). Mitigations
+    are free text; nothing links one to a deployment, so "shipped since" cannot be decided.
+  - `blast` grouped by what was observed (HolmesGPT). No labelled impact questions exist to
+    score it; `before`'s `unobserved` now says which dependents have no data.
+  - OpenRCA (about 80 GB) and SREGym (needs a live cluster): out of reach on this machine.
