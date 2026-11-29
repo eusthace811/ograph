@@ -1002,7 +1002,7 @@ pub fn why(s: &Snapshot, node: &str, lookback_s: Option<i64>) -> anyhow::Result<
         && let Some(mut sig) = correlate::event_signal(s, &ids, n)?
     {
         let at = sig.at_ms;
-        correlate::mark_chronic(s, &ids, at - lookback_s * 1000, at + lookback_s * 1000, &format!("within {} min of it", lookback_s / 60), [&mut sig])?;
+        correlate::mark_chronic(s, &ids, at - lookback_s * 1000, at + lookback_s * 1000, &format!("within {} of it", span(lookback_s, " min", " s")), [&mut sig])?;
         chronic = sig.chronic;
     }
     Ok(Provenance { node: vocab::compact(&me), facts, quarantined, verdicts, chronic })

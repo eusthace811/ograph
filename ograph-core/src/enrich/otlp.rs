@@ -142,9 +142,12 @@ fn service(r: &Resource) -> Option<String> {
     ["service.name", "host.name"].iter().find_map(|k| any_text(attr(&r.attributes, k)?).filter(|s| !s.trim().is_empty()))
 }
 
-/// The requests of an OTLP file that parse, with how many it holds and how many do not parse;
-/// nothing when its first record holds neither resourceSpans nor resourceLogs.
-fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, usize, usize)>> {
+/// The requests of an OTLP file that parse, and an empty `Flat` that counts them; nothing when
+/// its first record holds neither resourceSpans nor resourceLogs.
+fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, Flat)>> {
+    if !text.trim_start().starts_with(['[', '{']) {
+        return Ok(None);
+    }
     // Text that only looks like JSON, such as `[10:00:00] ERROR ...`, is not OTLP.
     let Ok(records) = super::json_record_texts(text) else { return Ok(None) };
     let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
@@ -158,8 +161,8 @@ fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, usize, usize
     if good.is_empty() {
         serde_json::from_str::<Request>(records[0])?;
     }
-    let bad = n - good.len();
-    Ok(Some((good, n, bad)))
+    let f = Flat { lines: String::new(), read: 0, skipped: 0, requests: n, bad_requests: n - good.len() };
+    Ok(Some((good, f)))
 }
 
 fn push(out: &mut String, line: Value) {
@@ -169,8 +172,7 @@ fn push(out: &mut String, line: Value) {
 
 /// Spans as `traces` lines.
 pub fn spans(text: &str) -> serde_json::Result<Option<Flat>> {
-    let Some((requests, n, bad)) = requests(text)? else { return Ok(None) };
-    let mut f = Flat { lines: String::new(), read: 0, skipped: 0, requests: n, bad_requests: bad };
+    let Some((requests, mut f)) = requests(text)? else { return Ok(None) };
     for rs in requests.iter().flat_map(|r| &r.resource_spans) {
         let svc = service(&rs.resource);
         for s in rs.scope_spans.iter().flat_map(|ss| &ss.spans) {
@@ -214,8 +216,7 @@ fn level(r: &LogRecord) -> Option<String> {
 /// Log records, and the exception events of spans, as `logs` lines. A record without a time
 /// of its own takes the time the collector observed it.
 pub fn logs(text: &str) -> serde_json::Result<Option<Flat>> {
-    let Some((requests, n, bad)) = requests(text)? else { return Ok(None) };
-    let mut f = Flat { lines: String::new(), read: 0, skipped: 0, requests: n, bad_requests: bad };
+    let Some((requests, mut f)) = requests(text)? else { return Ok(None) };
     let line = |f: &mut Flat, svc: &Option<String>, ts: Option<i64>, message: String, level: Option<String>| {
         f.read += 1;
         let (Some(svc), Some(ts)) = (svc, ts) else {
