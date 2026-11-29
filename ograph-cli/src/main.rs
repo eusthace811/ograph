@@ -476,7 +476,7 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     }
                     for t in &s.threads {
                         let label = [t.channel.as_deref(), t.category.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
-                        println!("         thread {} at {}{}", t.thread, t.at, if label.is_empty() { String::new() } else { format!(" ({label})") });
+                        println!("         thread {} at {}{}", t.thread, t.at.as_deref().unwrap_or("an unknown time"), if label.is_empty() { String::new() } else { format!(" ({label})") });
                     }
                 }
             });

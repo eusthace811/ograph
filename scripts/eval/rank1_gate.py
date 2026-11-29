@@ -74,7 +74,10 @@ def main(argv=None):
     pooled, worst = [], 0
     for out in a.out:
         rows = rows_of(out)
-        typed = labels if labels and all(r["case"].split("/")[1] in labels for r in rows) else None
+        known = [r["case"].split("/")[1] in labels for r in rows]
+        if labels and any(known) and not all(known):
+            raise SystemExit(f"{out}: {known.count(False)} of {len(rows)} cases are in no --labels suite, so the per-type check cannot run")
+        typed = labels if labels and all(known) else None
         b, w, worst_here, lines = compare(rows, a.parent, a.candidate, typed)
         worst = max(worst, worst_here)
         print(f"{out}\n" + "\n".join(lines) + "\n")

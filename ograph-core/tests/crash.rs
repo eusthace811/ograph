@@ -27,7 +27,12 @@ fn a_store_whose_creator_was_killed_opens() {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
         while std::fs::metadata(&path).map_or(true, |m| m.len() == 0) {
+            if let Some(status) = child.try_wait().unwrap() {
+                panic!("round {round}: the child exited ({status}) before it made {}", path.display());
+            }
+            assert!(std::time::Instant::now() < deadline, "round {round}: no store after 60 s");
             std::thread::sleep(Duration::from_micros(50));
         }
         child.kill().unwrap();

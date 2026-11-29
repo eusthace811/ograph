@@ -265,7 +265,8 @@ pub struct Similar {
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct ThreadRef {
     pub thread: String,
-    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub channel: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -284,9 +285,8 @@ fn threads_about(s: &Snapshot, incident: Id, before: Option<i64>) -> anyhow::Res
         if before.is_some_and(|b| at.is_none_or(|at| at >= b)) {
             continue;
         }
-        let at = at.unwrap_or(0);
-        let thread = ThreadRef { thread: vocab::compact(&literal(s, n).unwrap_or_default()), at: term::format_millis(at), channel: value(n, channel_p)?, category: value(n, category_p)? };
-        out.push((at, thread));
+        let thread = ThreadRef { thread: vocab::compact(&literal(s, n).unwrap_or_default()), at: at.map(term::format_millis), channel: value(n, channel_p)?, category: value(n, category_p)? };
+        out.push((at.unwrap_or(i64::MIN), thread));
     }
     out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.thread.cmp(&b.1.thread)));
     Ok(out.into_iter().map(|(_, t)| t).collect())
@@ -2039,8 +2039,8 @@ mod tests {
         harvest(&root, None);
         let ws = Workspace::open(&root).unwrap();
         let similar = super::similar(&ws.store.snapshot().unwrap(), "INC-12", &ws.config.correlation, 5, &mut Default::default()).unwrap();
-        let threads: Vec<(String, Option<String>)> = similar[0].threads.iter().map(|t| (t.at.clone(), t.channel.clone())).collect();
-        assert_eq!((similar[0].incident.as_str(), threads), ("id:inc/inc-11", vec![(crate::term::format_millis((T + 120) * 1000), Some("incidents".to_owned()))]));
+        let threads: Vec<(Option<String>, Option<String>)> = similar[0].threads.iter().map(|t| (t.at.clone(), t.channel.clone())).collect();
+        assert_eq!((similar[0].incident.as_str(), threads), ("id:inc/inc-11", vec![(Some(crate::term::format_millis((T + 120) * 1000)), Some("incidents".to_owned()))]));
     }
 
     #[test]

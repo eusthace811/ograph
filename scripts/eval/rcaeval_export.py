@@ -40,14 +40,17 @@ SUITES = {
 
 def install_fixture(name):
     dest = REPO / "data" / "fixtures" / name
-    if (dest / "catalog-info.yaml").exists():
+    src = REPO / "scripts" / "eval" / "fixtures" / name / "catalog-info.yaml"
+    git = ["git", "-C", str(dest), "-c", "user.name=f", "-c", "user.email=f@x"]
+    installed = dest / "catalog-info.yaml"
+    if installed.exists() and installed.read_bytes() == src.read_bytes() and (dest / ".git").exists() \
+            and subprocess.run(git + ["rev-parse", "-q", "--verify", "HEAD"], capture_output=True).returncode == 0:
         return dest
     dest.mkdir(parents=True, exist_ok=True)
-    shutil.copy(REPO / "scripts" / "eval" / "fixtures" / name / "catalog-info.yaml", dest)
-    git = ["git", "-C", str(dest), "-c", "user.name=f", "-c", "user.email=f@x"]
+    shutil.copy(src, dest)
     subprocess.run(["git", "init", "-q", str(dest)], check=True)
     subprocess.run(git + ["add", "catalog-info.yaml"], check=True)
-    subprocess.run(git + ["commit", "-q", "-m", "catalog"], check=True)
+    subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "catalog"], check=True)
     return dest
 
 def main():

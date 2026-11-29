@@ -53,8 +53,8 @@ def report(dev, held):
                 print(f"| {name} | [{lo:.2f}, {min(hi, 1):.2f}{']' if hi > 1 else ')'} | {len(b)} | {sum(r['conf'] for r in b) / len(b):.3f} | {ac1(b):.3f} |")
     scored = [r for r in held if "conf" in r]
     base = ac1(dev)
-    brier = sum((r["conf"] - r["correct"]) ** 2 for r in scored) / len(scored)
-    const = sum((base - r["correct"]) ** 2 for r in scored) / len(scored)
+    brier = sum((r["conf"] - r["correct"]) ** 2 for r in scored) / len(scored) if scored else float("nan")
+    const = sum((base - r["correct"]) ** 2 for r in scored) / len(scored) if scored else float("nan")
     print(f"\nheld Brier: confidence {brier:.4f}, constant {base:.3f} (dev AC@1) {const:.4f}; {len(held) - len(scored)} held cases ranked nothing")
     print("\nM. rank-1 margin\n\n| split | tau | at or above: n | AC@1 | below: n | AC@1 |\n|---|---|---|---|---|---|")
     for name, rows in (("dev", dev), ("held", held)):
@@ -68,7 +68,7 @@ def report(dev, held):
         return
     above = [r for r in held if r.get("margin", -1) >= tau]
     below = [r for r in held if r.get("margin", -1) < tau]
-    cov = len(above) / len(held)
+    cov = len(above) / len(held) if held else 0.0
     seps = ac1(above) >= 0.97 and (not below or ac1(below) <= ac1(above) - 0.15) and cov >= 0.5
     print(f"\ntau {tau:.2f} from dev; held: coverage {cov:.3f}, AC@1 at or above {ac1(above):.3f} ({len(above)}), below {ac1(below):.3f} ({len(below)}): {'SEPARATES' if seps else 'does not separate'}")
 

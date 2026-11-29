@@ -215,6 +215,10 @@ fn create<T>(path: &Path, init: impl FnOnce(&Path) -> Result<T>) -> Result<Optio
     }
     let made = init(&tmp)?;
     std::fs::rename(&tmp, path)?;
+    // Until the rename is on disk, a power loss leaves no `path`, and the next open would remove
+    // the `.new` file that the first commits went into.
+    #[cfg(unix)]
+    std::fs::File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?.sync_all()?;
     Ok(Some(made))
 }
 
