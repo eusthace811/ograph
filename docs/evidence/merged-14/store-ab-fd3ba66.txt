@@ -1,0 +1,68 @@
+store_bench --scale 1, 5 runs per build, the builds taking turns; median (min to max)
+
+| | old | new | new / old |
+|---|---|---|---|
+| load (s) | 12.200 (12.200 to 12.500) | 13.600 (11.200 to 15.400) | 1.11 |
+| on disk after compaction (MiB) | 658.400 (658.400 to 658.400) | 658.400 (658.400 to 658.400) | 1.00 |
+| open (ms) | 1.634 (1.599 to 2.011) | 1.574 (1.429 to 1.866) | 0.96 |
+| W1 SPARQL p50 (ms) | 10.619 (10.053 to 12.145) | 10.314 (10.190 to 10.826) | 0.97 |
+| W1 native p50 (ms) | 7.725 (7.671 to 11.152) | 7.740 (7.639 to 10.337) | 1.00 |
+| W2 SPARQL p50 (ms) | 0.162 (0.160 to 0.182) | 0.163 (0.162 to 0.170) | 1.01 |
+| W2 native p50 (ms) | 0.003 (0.003 to 0.004) | 0.003 (0.003 to 0.004) | 1.00 |
+| W3 SPARQL p50 (ms) | 17.737 (17.541 to 18.158) | 17.785 (17.675 to 18.475) | 1.00 |
+| W3 native p50 (ms) | 15.253 (15.055 to 15.343) | 15.069 (15.007 to 15.236) | 0.99 |
+| re-harvest, unchanged (ms) | 61.247 (59.748 to 62.918) | 62.719 (59.711 to 63.659) | 1.02 |
+| re-harvest, 3,276 changed (ms) | 158.612 (157.370 to 166.277) | 160.875 (157.615 to 163.269) | 1.01 |
+| re-harvest back (ms) | 359.530 (348.889 to 435.767) | 334.040 (327.606 to 345.169) | 0.93 |
+| mismatches | 0.000 (0.000 to 0.000) | 0.000 (0.000 to 0.000) | nan |
+
+last run of the new build:
+
+generated 3520099 quads in 638.811 ms (scale 1, 30 days of history)
+compaction: 1024.0 MiB -> 658.4 MiB in 423.230 ms
+
+| load (s) | quads/s | on disk (MiB) | bytes/quad | open (ms) | union triples |
+|---|---|---|---|---|---|
+| 13.5 | 261047 | 658.4 | 196 | 1.494 | 3520099 |
+
+| table | entries | stored MiB | overhead MiB |
+|---|---|---|---|
+| id2term | 1120065 | 42.6 | 5.1 |
+| hash2id | 1120065 | 25.6 | 11.2 |
+| time | 1100000 | 16.8 | 7.9 |
+| app_time | 1100000 | 25.2 | 11.9 |
+| graphs | 32 | 0.0 | 0.0 |
+| born | 32 | 0.0 | 0.0 |
+| added | 0 | 0.0 | 0.0 |
+| history | 0 | 0.0 | 0.0 |
+| uspo | 3520099 | 94.0 | 2.4 |
+| upos | 3520099 | 94.0 | 2.4 |
+| uosp | 3520099 | 94.0 | 2.4 |
+| gspo | 3520099 | 107.4 | 3.9 |
+| spog | 3520099 | 107.4 | 3.9 |
+
+oxigraph in-memory load: 2001.560 ms
+
+correctness: 0 mismatches over 41 queries (against Oxigraph and native)
+
+| workload | rows | SPARQL p50 (ms) | SPARQL max (ms) | native p50 (ms) | native max (ms) | Oxigraph p50 (ms) |
+|---|---|---|---|---|---|---|
+| W1 Bedrock incidents in us-east-1 | 1938 | 10.347 | 10.347 | 7.794 | 7.794 | 5.885 |
+| W2 10 min before incident (20) | 76 | 0.170 | 0.465 | 0.004 | 0.004 | 0.104 |
+| W3 blast radius, hub app | 19999 | 18.475 | 18.475 | 15.236 | 15.236 | 137.055 |
+| W3 blast radius (20 apps) | 42185 | 0.015 | 17.750 | 0.005 | 15.030 | 0.016 |
+
+re-harvest of one day graph (98268 quads), unchanged: removed 0, added 0 in 62.719 ms
+re-harvest with changed timestamps: removed 3276, added 3276 in 160.875 ms
+re-harvest back to the original: removed 3276, added 3276 in 344.616 ms
+
+history after the two replaces: 6552 rows in `history` (480 KiB), 3276 in `added` (136 KiB)
+view of the store between them: built in 4.283 ms, hides 3276 quads, restores 3276; 0 mismatches over 44 answers (native and SPARQL on the view against the native answers saved then)
+
+| workload on the view | native p50 (ms) | SPARQL p50 (ms) |
+|---|---|---|
+| W1 | 11.081 | 12.565 |
+| W2, one incident | 0.156 | 0.228 |
+| W3 blast radius, hub app | 17.614 | 17.359 |
+after the replaces: W2 native rows 76, SPARQL rows 76 (must equal the W2 rows above)
+

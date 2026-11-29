@@ -11,7 +11,7 @@ use ograph_core::vocab::{DATA, RDF_TYPE, evt, inc, ops};
 use ograph_core::sparql;
 use oxrdf::vocab::xsd;
 use oxrdf::{GraphName, Literal, NamedNode, Quad, Term};
-use std::path::PathBuf;
+use std::path::Path;
 
 const T0: i64 = 1_790_812_800_000;
 const MIN: i64 = 60_000;
@@ -160,7 +160,7 @@ fn ids(tx: &mut ograph_core::store::Tx<'_>, qs: &[Quad]) -> ograph_core::store::
 }
 
 /// Three dated inserts, then removals, a graph clear or a graph replace at 4000 ms.
-fn build(path: &PathBuf, w: &World, rng: &mut Rng) -> Store {
+fn build(path: &Path, w: &World, rng: &mut Rng) -> Store {
     let store = Store::open(path).unwrap();
     let mut parts: [Vec<Quad>; 3] = Default::default();
     for q in &w.quads {
