@@ -777,16 +777,12 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         r.precedent = past.iter().find(|p| p.app == root.app_name && p.signal == root.kind).cloned();
         r.score += st.precedent_weight * r.precedent.as_ref().map_or(0.0, |p| p.similarity);
     }
-    let callers_of_tied = if st.rank == RankMode::Chain && !st.ignore_dependencies { callers_of_tied(s, ids, st, t, &apps)? } else { FxHashSet::default() };
     match st.rank {
-        // Sustained, saturated anomalies tie on confidence. Among ties a caller of another tied
-        // application ranks below it: a fault spreads from callee to caller, and onsets seconds
-        // apart are within the sampling noise, so the caller's earlier start says little. Then the
-        // root whose chain reaches more applications explains more of the cascade, then the
-        // earlier onset wins.
+        // Sustained, saturated anomalies tie on confidence. Among ties the root whose chain
+        // reaches more applications explains more of the cascade, then the earlier onset wins.
         RankMode::Chain => apps.sort_by_key(|r| {
             let c = r.chain.as_ref();
-            (std::cmp::Reverse(quantize(r.score)), callers_of_tied.contains(&r.app), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or(i64::MAX, |c| c.root.at_ms), r.app.clone())
+            (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or(i64::MAX, |c| c.root.at_ms), r.app.clone())
         }),
         RankMode::Propagation => apps.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.first_ms.cmp(&b.first_ms)).then(a.app.cmp(&b.app))),
     }
@@ -879,27 +875,6 @@ fn link_scores(s: &Snapshot, ids: &Ids, st: &Settings, cands: &[Signal], path: &
 /// Confidence at the resolution ranking cares about, so float noise cannot break a tie.
 fn quantize(x: f64) -> i64 {
     (x * 1e9).round() as i64
-}
-
-/// The applications that depend, within `depth` hops at `t`, on another application of equal
-/// score.
-fn callers_of_tied(s: &Snapshot, ids: &Ids, st: &Settings, t: i64, apps: &[Ranked]) -> anyhow::Result<FxHashSet<String>> {
-    let mut by_score: FxHashMap<i64, Vec<(Id, &str)>> = FxHashMap::default();
-    for r in apps {
-        if let Some(c) = &r.chain {
-            by_score.entry(quantize(r.score)).or_default().push((c.root.app, &r.app));
-        }
-    }
-    let mut out = FxHashSet::default();
-    for group in by_score.values().filter(|g| g.len() > 1) {
-        for &(x, name) in group {
-            let below = downstream(s, ids, x, st.depth, Some(t))?;
-            if group.iter().any(|&(y, _)| y != x && below.contains_key(&y)) {
-                out.insert(name.to_owned());
-            }
-        }
-    }
-    Ok(out)
 }
 
 /// Distinct applications a chain passes through.
@@ -1027,16 +1002,6 @@ mod tests {
         super::explain(&mut apps, 0.1);
         let order: Vec<(&str, usize)> = apps.iter().map(|r| (r.app.as_str(), r.explains.len())).collect();
         assert_eq!(order, [("payments-api", 0), ("ledger-db", 0)]);
-    }
-
-    #[test]
-    fn a_caller_ranks_below_a_callee_it_ties_with() {
-        // payments-api alerts first, but it calls ledger-db, which alerts as strongly.
-        let alerts = format!("[{},{}]", alert("payments-api", "Latency", T - 700), alert("ledger-db", "PoolSaturated", T - 600));
-        let root = fixture("tied-callee", &[("alerts", "alerts.json", &alerts)]);
-        harvest(&root, None);
-        let order: Vec<String> = links(&root).into_iter().map(|(app, _, _)| app).collect();
-        assert_eq!(order, ["ledger-db 0.9000", "payments-api 0.9000"]);
     }
 
     #[test]
