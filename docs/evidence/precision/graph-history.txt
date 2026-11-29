@@ -1,0 +1,74 @@
+Graph-history lane: what changed since a precedent, blast by what was observed, owners over time.
+Written and committed before any candidate was measured (2026-11-29). Ideas from Aurora
+(recurrence), HolmesGPT (impact grouped by observation), graphiti and cognee (valid time).
+Three parts, each with its own checks and its own PASS or FAIL. A part that fails is reverted
+alone; the regression checks at the end run on the combined build of the parts that pass.
+
+Part 1. Recurrence in `similar`.
+  Built: each `similar` entry whose incident has an accepted cause carries `changed_since`: the
+  deployments (with `version`) and config changes (with `key`) the store holds on each accepted
+  cause's application, with `evt:at` from the past incident's `inc:resolvedAt` (or its opening
+  plus `window_s` when it has none) up to, not including, this incident's opening. Each entry
+  has app, signal (DEPLOYMENT or CONFIG_CHANGE), at, version or key, event. Oldest first.
+  Absent when the past incident has no accepted cause; an empty list when nothing changed.
+  Facts only: no inference about whether a fix shipped. Ranking does not read it.
+  Checks (scripts/eval/recurrence_gate.py):
+    1a. Distractor precedent cases (type e; dev seed 2026 and held seed 31415, 7 + 30 cases).
+        In each case, for each precedent incident, accept its best chain rooted at the
+        precedent's application (the label's distractor_app); then `similar INC --json`. For
+        every entry with an accepted cause, `changed_since` must equal what deployments.jsonl
+        and config.jsonl say for that application in that interval. Pass: 0 differences on
+        every case that has an accepted precedent, and at least one case has a non-empty list
+        (otherwise the check is vacuous and the generator gets a new flag, default off, so the
+        existing seeds stay byte-identical).
+    1b. Demo: accept the ledger-db, checkout and search-api chains of INC-4120, INC-4388 and
+        INC-4501 when correlation has one; then `similar` for every incident, same comparison
+        against deployments.jsonl and config.jsonl. Pass: 0 differences.
+    1c. scripts/eval/similar_eval.py on data/rcaeval-cases with the baseline binary and the
+        candidate. Pass: top-1 not lower.
+
+Part 2. `blast` grouped by what was observed.
+  Built: `blast APP --at INC`, where INC names an incident, adds `affected`: the dependents with
+  an event of their own in the incident's correlation window (the window `chains` uses, from
+  `window_s` before the opening to `after_s` after, operator actions left out), each with its
+  strongest event (signal, severity, at, event); and `topology_only`: the other dependents, with
+  their distance. `dependents` is unchanged. With `--at` a time, or no `--at`, the output is
+  unchanged.
+  Checks (scripts/eval/blast_gate.py), on every RCAEval suite and both distractor suites
+  (the stores precision_run.sh harvests):
+    2a. For the labelled root and the case's incident, the set of `affected` applications equals
+        the dependents of the root that `before INC --window 30m --depth 8 --json` lists with an
+        event other than OPERATOR_ACTION. Dependents outside before's scope cannot be compared
+        that way; they are counted and reported. Pass: 0 differences.
+    2b. Distractor suites: every application in the label's `callers` (the generator slows all
+        of them) is in `affected`. Pass: on every case.
+    2c. Demo: `blast APP --json` and `blast APP --at <dateTime> --json` for every application are
+        identical between the baseline and the candidate. Pass: identical.
+
+Part 3. Owner history.
+  Built: an ownership row may carry `team` (or `owner`) and an optional `since`. An undated row
+  gives `ops:ownedBy` as before the lane, under the same sh:maxCount 1 (a second undated owner is
+  quarantined). A dated row gives a node `ops:Ownership` with `ops:ownershipOf` (the
+  application), `ops:ownerTeam` (the team) and `ops:ownedSince`, like ops:Dependency's
+  validFrom, so dated rows never touch the maxCount shape. The owner of an application at T is
+  the team of its latest dated row with ownedSince <= T; with none, its undated owner. `blast`
+  gives `owner` (at `--at` when given, else now) for the application and each dependent; `why
+  INC` gives the owner of the incident's application at the incident's opening. `--known-at`
+  answers from the view as before. Rows without `team` or `owner` give exactly what they gave.
+  Checks:
+    3a. A labelled fixture test (ograph-core workspace tests): an application whose owner
+        changes twice, an undated one, incidents before, between and after the changes; blast
+        and why at each incident name the labelled owner, a second undated owner is quarantined,
+        and blast --known-at before the second change answers the owner known then. The test
+        must fail on the baseline code.
+    3b. The demo and every suite are unchanged (the regression checks below): no source has a
+        team field, so no fact changes.
+
+Regression checks (common to all parts, on the combined build):
+  - precision_run.sh equivalent with --jobs 6 into target/prec/cand, then flips.py per suite
+    against target/prec/base: newly wrong <= newly right on each, and how many top-5 lists
+    differ (expected 0, since no part changes ranking).
+  - cargo test --workspace --release and cargo clippy --workspace --all-targets --release: no
+    failure, no warning.
+  - Demo: chains INC --json and before INC --json for every incident, baseline against
+    candidate, identical; INC-5377 ranks ledger-db first.
