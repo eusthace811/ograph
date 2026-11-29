@@ -176,15 +176,28 @@ pub fn spans(text: &str) -> serde_json::Result<Option<Flat>> {
     Ok(Some(f))
 }
 
-/// OpenTelemetry's ERROR and FATAL: severityNumber 17-24, or a severityText that says so.
-fn error_like(r: &LogRecord) -> bool {
-    let number = match &r.severity_number {
-        Value::Number(n) => n.as_i64().is_some_and(|n| (17..=24).contains(&n)),
-        Value::String(s) => s.starts_with("SEVERITY_NUMBER_ERROR") || s.starts_with("SEVERITY_NUMBER_FATAL"),
-        _ => false,
+/// A record's level as a flat log line states it: its severityText, or the OpenTelemetry name
+/// of its severityNumber. The flat reader then judges it, so a WARN line is error-like in either
+/// format.
+fn level(r: &LogRecord) -> Option<String> {
+    let text = r.severity_text.trim();
+    if !text.is_empty() {
+        return Some(text.to_owned());
+    }
+    let n = match &r.severity_number {
+        Value::Number(n) => n.as_i64()?,
+        Value::String(s) => ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"].iter().position(|l| s.starts_with(&format!("SEVERITY_NUMBER_{l}")))? as i64 * 4 + 1,
+        _ => return None,
     };
-    let t = r.severity_text.trim().to_ascii_uppercase();
-    number || t.starts_with("ERROR") || t.starts_with("FATAL")
+    Some(match n {
+        1..=4 => "trace",
+        5..=8 => "debug",
+        9..=12 => "info",
+        13..=16 => "warn",
+        17..=20 => "error",
+        21..=24 => "fatal",
+        _ => return None,
+    }.to_owned())
 }
 
 /// Log records, and the exception events of spans, as `logs` lines. A record without a time
@@ -192,13 +205,12 @@ fn error_like(r: &LogRecord) -> bool {
 pub fn logs(text: &str) -> serde_json::Result<Option<Flat>> {
     let Some(requests) = requests(text)? else { return Ok(None) };
     let mut f = Flat { lines: String::new(), read: 0, skipped: 0 };
-    let line = |f: &mut Flat, svc: &Option<String>, ts: Option<i64>, message: String, error: bool| {
+    let line = |f: &mut Flat, svc: &Option<String>, ts: Option<i64>, message: String, level: Option<String>| {
         f.read += 1;
         let (Some(svc), Some(ts)) = (svc, ts) else {
             f.skipped += 1;
             return;
         };
-        let level = error.then_some("error");
         push(&mut f.lines, json!({"ts": ts, "service": svc, "message": message, "level": level}));
     };
     for r in &requests {
@@ -206,7 +218,7 @@ pub fn logs(text: &str) -> serde_json::Result<Option<Flat>> {
             let svc = service(&rl.resource);
             for rec in rl.scope_logs.iter().flat_map(|s| &s.log_records) {
                 let ts = millis(rec.time_unix_nano).or_else(|| millis(rec.observed_time_unix_nano));
-                line(&mut f, &svc, ts, any_text(&rec.body).unwrap_or_default(), error_like(rec));
+                line(&mut f, &svc, ts, any_text(&rec.body).unwrap_or_default(), level(rec));
             }
         }
         for rs in &r.resource_spans {
@@ -220,7 +232,7 @@ pub fn logs(text: &str) -> serde_json::Result<Option<Flat>> {
                     (Some(t), Some(m)) => format!("{t}: {m}"),
                     (t, m) => t.or(m).unwrap_or_else(|| e.name.clone()),
                 };
-                line(&mut f, &svc, millis(e.time_unix_nano), message, true);
+                line(&mut f, &svc, millis(e.time_unix_nano), message, Some("error".to_owned()));
             }
         }
     }
@@ -258,7 +270,7 @@ mod tests {
     }
 
     #[test]
-    fn a_log_without_a_time_takes_the_observed_time_and_error_and_fatal_are_error_like() {
+    fn a_log_without_a_time_takes_the_observed_time_and_its_level_is_named() {
         let rec = |time: &str, observed: &str, number: Value, text: &str, body: Value| json!({"timeUnixNano": time, "observedTimeUnixNano": observed, "severityNumber": number, "severityText": text, "body": body});
         let req = json!({"resourceLogs": [{"resource": resource(json!([{"key": "service.name", "value": {"intValue": "7"}}])), "scopeLogs": [{"logRecords": [
             rec("0", "1795386000500000000", json!(17), "", json!({"stringValue": "pool exhausted"})),
@@ -271,8 +283,8 @@ mod tests {
         assert_eq!((f.read, f.skipped), (5, 1));
         assert_eq!(lines(&f), [
             json!({"ts": 1795386000500i64, "service": "7", "message": "pool exhausted", "level": "error"}),
-            json!({"ts": 1795386001000i64, "service": "7", "message": "42", "level": "error"}),
-            json!({"ts": 1795386002000i64, "service": "7", "message": "true", "level": null}),
+            json!({"ts": 1795386001000i64, "service": "7", "message": "42", "level": "FATAL"}),
+            json!({"ts": 1795386002000i64, "service": "7", "message": "true", "level": "WARN"}),
             json!({"ts": 1795386003000i64, "service": "7", "message": "0.5", "level": "error"}),
         ]);
     }

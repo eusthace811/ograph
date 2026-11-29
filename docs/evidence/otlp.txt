@@ -82,3 +82,10 @@ an OTLP WARN record (severityNumber 13-16) is not error-like by severity, while 
 `"level": "warn"` is; the message's error words apply to both.
 
 Decision: all three hold. The reader ships, documented in docs/REFERENCE.md.
+
+Amended after the lane (2026-11-29), on review: the WARN difference above is gone. A log record
+now carries its own level to the flat reader (its severityText, or the OpenTelemetry name of its
+severityNumber: 13-16 warn, 17-20 error, 21-24 fatal), and the flat reader's one rule decides, so
+the same line is error-like or not in either format. RCAEval parity is unaffected: its logs carry
+no WARN records (rerun below).
+Rerun with the amended reader: otlp_parity.py compare: 90 cases, 0 differ.
