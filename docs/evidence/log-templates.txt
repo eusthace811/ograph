@@ -60,3 +60,25 @@ A change that fails its rule is reverted from the product code; this file, its r
 census tool stay.
 
 Results are appended below this line, unedited above.
+
+RESULT, change 1 (2026-11-29): PASS; it ships.
+Binaries: baseline at 8dcac0e (product code as a876928), change 1 on top of it; release builds.
+scripts/eval/log_templates_compare.py BASE NEW printed the comparison below.
+  1a. The test fails at the baseline (event id log-payments-eacb528bddea-... became
+      log-payments-f8ef4b6a5ee1-..., so the verdict sat on a chain no longer produced) and
+      passes with the change. A second test, workspace.rs
+      one_log_message_in_two_files_is_one_series_though_one_file_generalised_it, fails at the
+      baseline (neither event chronic) and passes (both chronic).                       PASS
+  1b. RCAEval chain AC@1 overall 84/90 -> 84/90, held-out 56/60 -> 56/60; 0 flips.      PASS
+  1c. chain_calibration: dev RCAEval 28/30 -> 28/30, dev distractors 31/35 -> 31/35,
+      held RCAEval 56/60 -> 56/60, held distractors 143/150 -> 143/150; 0 flips.        PASS
+  1d. similar top-1 82/89 -> 82/89, held-out 59/60 -> 59/60.                             PASS
+  1e. Demo INC-4120 ledger-db, INC-4388 checkout, INC-4501 search-api, INC-5377 ledger-db
+      rank 1 before and after; apps and scores identical for all four.                  PASS
+  1f. cargo test --workspace --release: all pass.                                        PASS
+cite-check and uses on the test's workspace after the second harvest: at the baseline,
+cite-check calls the judged chain "stale: no longer produced; a verdict still names it" and
+`uses logs.jsonl` counts 0 verdicts; with the change, cite-check finds it "present, rank 1" and
+`uses` counts 1 verdict. A template that never generalised keeps the id it had before the change
+(its first line is its final text), so a store harvested before it loses only the verdicts on
+chains rooted in a generalised template, once.

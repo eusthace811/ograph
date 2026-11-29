@@ -237,12 +237,12 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             }
         }
         for (idx, minutes) in buckets {
-            let text = drain.templates.get(idx).map(|t| t.text()).unwrap_or_default();
+            let (text, first_line) = drain.templates.get(idx).map(|t| (t.text(), t.first_line.as_str())).unwrap_or_default();
             let example = examples.get(idx).filter(|x| !x.trim().is_empty());
             // One LOG_ERROR event of a kind at `first`, and a burst to locate in the code.
             let mut emit = |(prefix, signal, m): (&str, &'static str, &Extraction), severity: &'static str, value: Option<f64>, count: usize, first: i64| {
                 let ev = b.record(format!("{key}@{first}"));
-                let s = known("ev", &format!("{prefix}/{}/{}/{first}", slug(&svc), &hex::encode(crate::gateway::sha2_hash(&text))[..12]));
+                let s = known("ev", &format!("{prefix}/{}/{}/{first}", slug(&svc), &hex::encode(crate::gateway::sha2_hash(first_line))[..12]));
                 let e = Event { class: evt::LOG_ERROR, on: &svc, at: first, signal, severity, value };
                 event(&mut b, &s, e, [(evt::TEMPLATE, lit(text.chars().take(300).collect::<String>())), (evt::COUNT, lit(Literal::from(count as i64)))], &ev, m);
                 if let Some(example) = example {
