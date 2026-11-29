@@ -411,9 +411,10 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     }
     b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
     let rule = Extraction::Rule { extractor: "span-stats".into() };
+    let parent: Vec<Option<usize>> = parents.iter().map(|p| p.as_ref().and_then(|p| by_id.get(p)).copied()).collect();
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    for (i, p) in parents.iter().enumerate() {
-        if let Some(&j) = p.as_ref().and_then(|p| by_id.get(p))
+    for (i, &p) in parent.iter().enumerate() {
+        if let Some(j) = p
             && spans[j].service != spans[i].service {
                 edges.entry((&services[spans[j].service as usize], &services[spans[i].service as usize])).or_insert(spans[i].row);
             }
@@ -429,8 +430,13 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             method: inferred.clone(),
         });
     }
+    // Only a service's entry spans feed its stats: its client spans to a slow callee are slow
+    // too, and would make TRACE_SLOW fire on the caller at the callee's second.
     let mut per: BTreeMap<&str, BTreeMap<i64, Vec<usize>>> = BTreeMap::new();
     for (i, s) in spans.iter().enumerate() {
+        if parent[i].is_some_and(|j| spans[j].service == s.service) {
+            continue;
+        }
         per.entry(&services[s.service as usize]).or_default().entry(s.start.div_euclid(60_000)).or_default().push(i);
     }
     for (svc, minutes) in per {
@@ -511,6 +517,32 @@ mod tests {
         let found = episodes(&series, &Detect::default(), false);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].start_ms, 40 * 60_000);
+    }
+
+    #[test]
+    fn a_slow_callee_does_not_make_its_callers_client_spans_slow() {
+        let mut spans = Vec::new();
+        for minute in 0..10i64 {
+            for k in 0..5 {
+                let (t, dur) = (1795386000000 + minute * 60_000 + k * 1000, if minute == 8 { 9000 } else { 100 });
+                spans.push(format!(r#"{{"trace_id": "{minute}-{k}", "span_id": "a", "service": "web", "start_ms": {t}, "duration_us": 50}}"#));
+                spans.push(format!(r#"{{"trace_id": "{minute}-{k}", "span_id": "b", "parent_span_id": "a", "service": "web", "start_ms": {t}, "duration_us": {dur}}}"#));
+                spans.push(format!(r#"{{"trace_id": "{minute}-{k}", "span_id": "c", "parent_span_id": "b", "service": "db", "start_ms": {t}, "duration_us": {dur}}}"#));
+            }
+        }
+        let path = std::env::temp_dir().join(format!("ograph-trace-slow-test-{}.json", std::process::id()));
+        std::fs::write(&path, spans.join("\n")).unwrap();
+        let b = traces(&path, "t.json", &Detect::default()).unwrap();
+        let mut slow: Vec<&str> = b
+            .facts
+            .iter()
+            .filter_map(|f| match &f.subject {
+                EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id).filter(|id| id.contains("slow")),
+                _ => None,
+            })
+            .collect();
+        slow.dedup();
+        assert_eq!(slow, ["trace-db-slow-1795386480000"]);
     }
 
     #[test]
