@@ -1,0 +1,66 @@
+Placebo incidents: how often `ograph chains` names a confident cause when nothing broke.
+Written and committed before the measurement runs (2026-11-29).
+
+Why. The ontology-driven-observability reference ran its correlator at moments with no incident
+("same hour, other weeks") and found plausible culprits on hand nearly as often as at real
+incidents, so it concluded that a chain is a lead, not a verdict. ograph has no such number.
+Every chain number published so far (docs/evidence/chain-calibration.txt) is measured at a real
+incident, where some application did break.
+
+This measures; it changes no code that ranks. Its only possible product change is one factual
+sentence in docs/REFERENCE.md's `chains` row and in skills/ograph/references/investigation.md.
+
+Data: the 90 RCAEval RE2-OB cases (data/rcaeval-cases, all reps) and the distractor dev suite
+(`examples/distractors/generate.py --seed 2026 --per-type 7`, 35 cases). The held distractor
+suite (seed 31415) is not used: this gate tunes nothing, so it needs no held split.
+Binary: this branch, release build, configuration as each case ships.
+
+Time spans, checked before writing this gate. Every RCAEval case has telemetry from 720 s
+before the injection (labels `inject`) and opens its incident 300 s after it. The distractor
+cases have 2280 to 2520 s of telemetry before the onset (`inject`) and open 240 to 420 s after it.
+The correlation window is 1800 s before the incident opens, and `after_s` is 0, so events that
+start after the incident opens never count.
+
+Placebo copies. For each case, a copy under data/placebo/<suite>/<case>/ (the case directory
+itself is never written) where:
+  - every telemetry row and every dated record at or after `inject` is removed: metrics rows,
+    log lines, spans (by start), deployments, config changes and alerts (by their time);
+    past incidents that opened before `inject` stay; the case's own incident is removed.
+    Truncating, not only placing the incident early, keeps a pre-injection episode from taking
+    its end or its severity from the fault that follows it.
+  - incidents.json gains one placebo incident per moment, in its own workspace: same `service`,
+    `title`, `severity` and `status` as the real incident, id `<real id>-P<offset>`, `opened` =
+    inject - offset. One placebo incident per workspace, so no placebo is another's past.
+Placebo moments: offsets 60, 180, 300 and 420 s before `inject`, for every case (4 per case:
+360 RCAEval moments, 140 distractor moments). RCAEval has only 720 s of fault-free data, so 420
+s is the deepest offset that still leaves the metric detectors (150 s of history) 300 s to fire;
+the distractor suite uses the same offsets so the two suites compare. The four windows of one
+case overlap (each runs from the start of the data), so they are not independent: results are
+given per offset and per case (a case counts once if any of its moments is confident).
+
+Real moments: the unmodified case (data/rcaeval-cases, data/distractors-2026), freshly
+harvested, chains for its own incident.
+
+Per moment: a fresh `ograph harvest`, then `ograph chains INC --json --top 5`.
+  ranked     apps is not empty
+  confident  apps[0] has a chain and its confidence >= 0.6 (the default min_confidence)
+  named      apps[0].app, its chain's root kind, whether the root carries `chronic`, and (for
+             information) whether apps[0].app is the case's labelled root
+Checks that must hold, or the run is void and is rerun after the harness is fixed:
+  - Real moments reproduce the published rank-1 AC@1: RCAEval 84/90 (rep 1 28/30, reps 2-3
+    56/60), distractor dev 31/35 (docs/evidence/chain-calibration.txt).
+  - No event in any placebo answer (root or link) starts at or after `inject`.
+
+Statistic: F = share of placebo moments with a confident chain, per suite, over all 4 offsets.
+Also reported, without a rule: F per offset, the share of cases with any confident moment, the
+rank-1 confidence of confident placebo moments against real ones, and the named applications and
+signals.
+
+Decision.
+  - F >= 0.20 on either suite: the false-chain rate is high. Add one factual sentence with the
+    measured rate to the `chains` row of docs/REFERENCE.md and to the chains section of
+    skills/ograph/references/investigation.md. The report proposes, without implementing, what
+    ograph itself should say about it.
+  - F < 0.20 on both suites: no doc change; the number is recorded here and in docs/EVIDENCE.md.
+
+Script: scripts/eval/placebo.py. Results are appended below this line, unedited above.
