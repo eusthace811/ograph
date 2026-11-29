@@ -1661,7 +1661,7 @@ pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl
     let ids = Ids::new(s)?;
     let (_, t) = correlate::incident_anchor(s, &ids, lookup(s, incident)?)?;
     Ok(move |path: &Path| {
-        let Ok(text) = std::fs::read_to_string(path) else { return false };
+        let Ok(text) = crate::enrich::read_text(path) else { return false };
         crate::enrich::discussions::incident_ids(&text).into_iter().any(|name| {
             find(s, name).ok().flatten().and_then(|other| correlate::incident_anchor(s, &ids, other).ok()).is_some_and(|(_, at)| at >= t)
         })

@@ -131,9 +131,7 @@ impl Store {
     /// harvest or verdict holds it from its snapshot to its commit, so it never commits facts
     /// checked against a snapshot another writer has since changed.
     pub fn write_lock(&self) -> std::io::Result<std::fs::File> {
-        let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(self.path.with_extension("lock"))?;
-        f.lock()?;
-        Ok(f)
+        write_lock_at(&self.path)
     }
 
     /// Every commit is durable: redb refuses non-durable commits on a file shared between
@@ -191,6 +189,12 @@ impl Store {
     }
 }
 
+fn write_lock_at(path: &Path) -> std::io::Result<std::fs::File> {
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("lock"))?;
+    f.lock()?;
+    Ok(f)
+}
+
 /// Creates the store file whole. redb writes a new file's header in steps, so a process killed
 /// while it created `path` in place left a file that no open accepts, harvest included. The file
 /// is made beside `path` and renamed in, under the write lock, so a concurrent open neither sees
@@ -198,8 +202,7 @@ impl Store {
 /// redb lays out a file it reopens unlike one it created, and a reopened new store loaded
 /// 11% slower in `store_bench`. `None` when another process made the file first.
 fn create<T>(path: &Path, init: impl FnOnce(&Path) -> Result<T>) -> Result<Option<T>> {
-    let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("lock"))?;
-    lock.lock()?;
+    let _lock = write_lock_at(path)?;
     if path.exists() {
         return Ok(None);
     }

@@ -169,9 +169,8 @@ pub fn spans(text: &str) -> serde_json::Result<Option<Flat>> {
                 continue;
             };
             let dur_us = s.end_time_unix_nano.saturating_sub(s.start_time_unix_nano) as f64 / 1000.0;
-            let parent = (!s.parent_span_id.is_empty()).then_some(&s.parent_span_id);
             let id = |s: &String| (!s.is_empty()).then(|| s.clone());
-            push(&mut f.lines, json!({"trace_id": id(&s.trace_id), "span_id": id(&s.span_id), "parent_span_id": parent, "service": svc, "start_ms": start_ms, "duration_us": dur_us, "status": s.status.code}));
+            push(&mut f.lines, json!({"trace_id": id(&s.trace_id), "span_id": id(&s.span_id), "parent_span_id": id(&s.parent_span_id), "service": svc, "start_ms": start_ms, "duration_us": dur_us, "status": s.status.code}));
         }
     }
     Ok(Some(f))

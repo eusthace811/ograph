@@ -449,10 +449,9 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     }
     b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
     let rule = Extraction::Rule { extractor: "span-stats".into() };
-    let parent: Vec<Option<usize>> = parents.iter().map(|p| p.as_ref().and_then(|p| by_id.get(p)).copied()).collect();
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-    for (i, &p) in parent.iter().enumerate() {
-        if let Some(j) = p
+    for (i, p) in parents.iter().enumerate() {
+        if let Some(&j) = p.as_ref().and_then(|p| by_id.get(p))
             && spans[j].service != spans[i].service {
                 edges.entry((&services[spans[j].service as usize], &services[spans[i].service as usize])).or_insert(spans[i].row);
             }
