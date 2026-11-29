@@ -270,3 +270,18 @@ the room for a new hint is small and its cost is measured.
 
 RCAEval's own blind agent harness (rcaeval-agent export) was not adopted: agent_rca_eval.py
 already runs blind copies with opaque ids and voids any run that sees a label.
+
+Second round, after review asked that every survey idea be built (2026-11-29). Five lanes ran
+in their own worktrees from this branch; each wrote its gate before measuring and its own
+record under precision/:
+  graph-history.txt       recurrence in similar (changed_since), blast --at INC by what was
+                          observed, dated owners: PASS, merged
+  alerts-remediation.txt  Prometheus alert format, runbook links, rollback_to: PASS, merged
+                          (rollback_to was checked on 2 chains only; on the distractors 11
+                          chains at ranks 3 to 5, all planted deploys, carry a known version)
+  k8s-events.txt          Kubernetes events source: FAIL on held-out ITBench (1 right, 0 wrong,
+                          the rule needed 3); product code reverted, record merged
+  openrca.txt, sregym.txt benchmarks, no product code
+The merged build (graph-history + alerts-remediation + D3), fresh harvest of every suite:
+newly right 0, newly wrong 0 on all 11, top 5 identical on 920 of 920; cargo test 208 passed;
+clippy clean.
