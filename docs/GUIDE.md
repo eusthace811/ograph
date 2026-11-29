@@ -284,6 +284,10 @@ full harvest or incidents have chains but no verdict, and nothing otherwise.
 `before`, `chains`, `blast`, `similar`, `code`, `suspects`, `why`, `uses`, `news`, `sparql`,
 `resolve`, `cite_check` and `verdict`. They pass on the `chronic` and `explains` marks. The resources are `ograph://ontology`, `ograph://incidents` and
 `ograph://incident/{id}`, and the prompt `investigate` carries the investigation order.
+Every tool except `verdict` is marked read-only (`readOnlyHint`), so a client can approve them all
+and keep asking only for `verdict`. In Claude Code, for example, list `mcp__ograph__before`,
+`mcp__ograph__chains` and the other read tools under `permissions.allow` in `.claude/settings.json`,
+and leave `mcp__ograph__verdict` out, so recording a verdict still asks.
 
 **pi.** `python3 scripts/agent/install.py --bin "$(which ograph)" --root /path/to/workspace --out ~/.pi/agent/extensions/ograph.ts`.
 

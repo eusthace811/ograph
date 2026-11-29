@@ -233,6 +233,34 @@ pub struct Similar {
     pub title: Option<String>,
     /// Roots people rejected on that incident: what it was found not to be.
     pub ruled_out: Vec<RuledOut>,
+    /// The chat threads that name that incident, oldest first: where its cause was discussed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub threads: Vec<ThreadRef>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ThreadRef {
+    pub thread: String,
+    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+}
+
+/// The threads `disc:about` an incident, oldest first.
+fn threads_about(s: &Snapshot, incident: Id) -> anyhow::Result<Vec<ThreadRef>> {
+    let Some(about) = s.iri(disc::ABOUT)? else { return Ok(vec![]) };
+    let (at_p, channel_p, category_p) = (s.iri(disc::AT)?, s.iri(disc::CHANNEL)?, s.iri(disc::CATEGORY)?);
+    let value = |n: Id, p: Option<Id>| -> anyhow::Result<Option<String>> { Ok(match p { Some(p) => s.object(n, p)?.and_then(|v| literal(s, v)), None => None }) };
+    let mut out: Vec<(i64, ThreadRef)> = Vec::new();
+    for n in s.subjects(about, incident)? {
+        let at = match at_p { Some(p) => s.object(n, p)?.and_then(term::millis).unwrap_or(0), None => 0 };
+        let thread = ThreadRef { thread: vocab::compact(&literal(s, n).unwrap_or_default()), at: term::format_millis(at), channel: value(n, channel_p)?, category: value(n, category_p)? };
+        out.push((at, thread));
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.thread.cmp(&b.1.thread)));
+    Ok(out.into_iter().map(|(_, t)| t).collect())
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -451,6 +479,7 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
             mitigations: mit_p.map(|p| s.objects(other, p)).transpose()?.unwrap_or_default().into_iter().filter_map(|v| literal(s, v)).chain(actions_in(s, &ids, other, app, at, st)?).collect(),
             title: title_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(|v| literal(s, v)),
             ruled_out,
+            threads: threads_about(s, other)?,
         });
     }
     Ok(out)
@@ -1931,6 +1960,19 @@ mod tests {
         st(&mut settings);
         let a = super::chains(&snap, &ids, super::lookup(&snap, incident).unwrap(), &settings, &mut Default::default()).unwrap();
         a.apps.into_iter().map(|r| (r.app, format!("{:.3}", r.score), r.precedent)).collect()
+    }
+
+    #[test]
+    fn similar_lists_the_threads_that_name_a_past_incident() {
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 600), alert("ledger-db", "PoolSaturated", T + DAY - 600)];
+        let chat = format!(r#"[{{"ts":"{}.000100","channel":"incidents","text":"INC-11: ledger-db pool is saturated"}},{{"ts":"{}.000200","channel":"ops","text":"unrelated deploy note"}}]"#, T + 120, T + 180);
+        let root = fixture("similar-threads", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(","))), ("discussions", "chat.json", &chat)]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-11","service":"checkout","opened":{T}}},{{"id":"INC-12","service":"checkout","opened":{}}}]"#, T + DAY)).unwrap();
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let similar = super::similar(&ws.store.snapshot().unwrap(), "INC-12", &ws.config.correlation, 5, &mut Default::default()).unwrap();
+        let threads: Vec<(String, Option<String>)> = similar[0].threads.iter().map(|t| (t.at.clone(), t.channel.clone())).collect();
+        assert_eq!((similar[0].incident.as_str(), threads), ("id:inc/inc-11", vec![(crate::term::format_millis((T + 120) * 1000), Some("incidents".to_owned()))]));
     }
 
     #[test]

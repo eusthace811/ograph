@@ -471,6 +471,10 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     for r in &s.ruled_out {
                         println!("         ruled out: {}:{} ({})", r.app, r.signal, r.evidence.join("; "));
                     }
+                    for t in &s.threads {
+                        let label = [t.channel.as_deref(), t.category.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+                        println!("         thread {} at {}{}", t.thread, t.at, if label.is_empty() { String::new() } else { format!(" ({label})") });
+                    }
                 }
             });
             Ok(found)
