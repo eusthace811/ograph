@@ -132,7 +132,7 @@ The first sources read files and exports, which keeps runs offline and repeatabl
 |---|---|---|
 | Catalog and dependencies | Backstage `catalog-info.yaml`, Compose, Kubernetes, Prometheus rules | `ogrep --entities --json` already extracts these with declared or inferred provenance |
 | Logs | Log files | Drain templates, `--new-since` and `--template-to-code` from ogrep, plus the `drain3` crate |
-| Traces, metrics, logs | OTLP JSON | `opentelemetry-proto` with `with-serde` |
+| Traces and logs | OTLP JSON | Flattened with serde_json into the flat `traces` and `logs` lines, so the detectors are shared (docs/evidence/otlp.txt). No `opentelemetry-proto`; OTLP metrics are not read |
 | Incidents and alerts | PagerDuty, incident.io or ServiceNow exports, Alertmanager | New |
 | Deployments and commits | Git tags, CI or CD exports, `ogrep --timeline` | Partly in ogrep |
 | Discussions | Slack or Teams JSON exports | New, with the LLM step |

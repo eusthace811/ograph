@@ -85,6 +85,16 @@ pub struct Before {
     pub events: Vec<BeforeEvent>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub withheld: Vec<correlate::Withheld>,
+    /// Events the correlation window holds that this shorter window leaves out: `chains` can
+    /// rank a root that `before` does not list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beyond_window: Option<BeyondWindow>,
+}
+
+#[derive(Serialize)]
+pub struct BeyondWindow {
+    pub events: usize,
+    pub lookback: String,
 }
 
 #[derive(Serialize)]
@@ -101,9 +111,14 @@ pub struct BeforeEvent {
     pub chronic: Option<String>,
 }
 
+/// `seconds` in whole minutes when it is whole minutes, else in seconds.
+fn span(seconds: i64, min: &str, s: &str) -> String {
+    if seconds % 60 == 0 { format!("{}{min}", seconds / 60) } else { format!("{seconds}{s}") }
+}
+
 /// What a chronic mark says of the lookback before an incident.
 pub fn chronic_span(lookback_s: i64) -> String {
-    format!("in the {} min before the incident", lookback_s / 60)
+    format!("in the {} before the incident", span(lookback_s, " min", " s"))
 }
 
 /// Q1: which recent events could explain this incident. Events whose series fired again and
@@ -114,6 +129,14 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
     let st = Settings { window_s, depth, ..Settings::default() };
     let (app, t, mut cands) = correlate::candidates(s, &ids, i, &st)?;
     correlate::mark_chronic(s, &ids, t - lookback_s * 1000, t, &chronic_span(lookback_s), cands.iter_mut())?;
+    let beyond_window = if lookback_s > window_s {
+        let shown: FxHashSet<Id> = cands.iter().map(|c| c.id).collect();
+        let (_, _, wider) = correlate::candidates(s, &ids, i, &Settings { window_s: lookback_s, ..st.clone() })?;
+        let events = wider.iter().filter(|c| !shown.contains(&c.id)).count();
+        (events > 0).then(|| BeyondWindow { events, lookback: span(lookback_s, "m", "s") })
+    } else {
+        None
+    };
     let src = s.iri(evt::SOURCE_RECORD)?;
     let mut scope: Vec<(String, usize)> = correlate::downstream(s, &ids, app, depth, Some(t))?.into_iter().map(|(a, d)| (app_name(s, &ids, a), d)).collect();
     scope.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
@@ -123,6 +146,7 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         at: term::format_millis(t),
         scope,
         withheld: correlate::withheld(s, &ids, app, depth, t)?,
+        beyond_window,
         events: cands
             .iter()
             .rev()
@@ -233,6 +257,39 @@ pub struct Similar {
     pub title: Option<String>,
     /// Roots people rejected on that incident: what it was found not to be.
     pub ruled_out: Vec<RuledOut>,
+    /// The chat threads that name that incident, oldest first: where its cause was discussed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub threads: Vec<ThreadRef>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ThreadRef {
+    pub thread: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+}
+
+/// The threads `disc:about` an incident, oldest first; with `before` (Unix ms), only those known
+/// to have started before it.
+fn threads_about(s: &Snapshot, incident: Id, before: Option<i64>) -> anyhow::Result<Vec<ThreadRef>> {
+    let Some(about) = s.iri(disc::ABOUT)? else { return Ok(vec![]) };
+    let (at_p, channel_p, category_p) = (s.iri(disc::AT)?, s.iri(disc::CHANNEL)?, s.iri(disc::CATEGORY)?);
+    let value = |n: Id, p: Option<Id>| -> anyhow::Result<Option<String>> { Ok(match p { Some(p) => s.object(n, p)?.and_then(|v| literal(s, v)), None => None }) };
+    let mut out: Vec<(i64, ThreadRef)> = Vec::new();
+    for n in s.subjects(about, incident)? {
+        let at = match at_p { Some(p) => s.object(n, p)?.and_then(term::millis), None => None };
+        if before.is_some_and(|b| at.is_none_or(|at| at >= b)) {
+            continue;
+        }
+        let thread = ThreadRef { thread: vocab::compact(&literal(s, n).unwrap_or_default()), at: at.map(term::format_millis), channel: value(n, channel_p)?, category: value(n, category_p)? };
+        out.push((at.unwrap_or(i64::MIN), thread));
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.thread.cmp(&b.1.thread)));
+    Ok(out.into_iter().map(|(_, t)| t).collect())
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -435,6 +492,8 @@ fn resembling(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, sigs: &mut Signatur
 pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: &mut Signatures) -> anyhow::Result<Vec<Similar>> {
     let ids = Ids::new(s)?;
     let i = lookup(s, incident)?;
+    // A thread started once this incident opened may already discuss it.
+    let before = if st.past_any_time { None } else { Some(correlate::incident_anchor(s, &ids, i)?.1) };
     let (cause_p, mit_p, title_p) = (s.iri(inc::CAUSE)?, s.iri(inc::MITIGATION)?, s.iri(inc::TITLE)?);
     let mut out = Vec::new();
     for (other, similarity, app, at) in resembling(s, &ids, i, st, sigs)?.into_iter().take(limit) {
@@ -451,6 +510,7 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
             mitigations: mit_p.map(|p| s.objects(other, p)).transpose()?.unwrap_or_default().into_iter().filter_map(|v| literal(s, v)).chain(actions_in(s, &ids, other, app, at, st)?).collect(),
             title: title_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(|v| literal(s, v)),
             ruled_out,
+            threads: threads_about(s, other, before)?,
         });
     }
     Ok(out)
@@ -944,7 +1004,7 @@ pub fn why(s: &Snapshot, node: &str, lookback_s: Option<i64>) -> anyhow::Result<
         && let Some(mut sig) = correlate::event_signal(s, &ids, n)?
     {
         let at = sig.at_ms;
-        correlate::mark_chronic(s, &ids, at - lookback_s * 1000, at + lookback_s * 1000, &format!("within {} min of it", lookback_s / 60), [&mut sig])?;
+        correlate::mark_chronic(s, &ids, at - lookback_s * 1000, at + lookback_s * 1000, &format!("within {} of it", span(lookback_s, " min", " s")), [&mut sig])?;
         chronic = sig.chronic;
     }
     Ok(Provenance { node: vocab::compact(&me), facts, quarantined, verdicts, chronic })
@@ -1471,6 +1531,10 @@ pub struct Code {
     pub files_confidence: Option<String>,
     /// Past incident write-ups in the code repositories that share words with this one.
     pub writeups: Vec<Writeup>,
+    /// Write-ups left out because they name this incident or one that opened after it, so they
+    /// were written after it began.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub writeups_withheld: Vec<String>,
     pub degraded: Vec<String>,
 }
 
@@ -1598,14 +1662,31 @@ pub fn code(s: &Snapshot, incident: &str, st: &Settings) -> anyhow::Result<(Code
         }
     }
     let words = words.join(" ").replace("<*>", " ").split_whitespace().collect::<Vec<_>>().join(" ");
-    let answer = Code { incident: vocab::compact(&literal(s, i).unwrap_or_default()), app: app_name(s, &ids, app), at: term::format_millis(t), locations, commits, deployments, files: vec![], files_confidence: None, writeups: vec![], degraded: vec![] };
+    let answer = Code { incident: vocab::compact(&literal(s, i).unwrap_or_default()), app: app_name(s, &ids, app), at: term::format_millis(t), locations, commits, deployments, files: vec![], files_confidence: None, writeups: vec![], writeups_withheld: vec![], degraded: vec![] };
     Ok((answer, words))
+}
+
+/// Whether a write-up was written after `incident` began: it names that incident, or one the
+/// store holds that opened at or after it. A write-up has no date of its own, and an incident's
+/// own postmortem or a later one would tell an investigation the answer.
+pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl Fn(&Path, &str) -> bool + 's> {
+    let ids = Ids::new(s)?;
+    let (_, t) = correlate::incident_anchor(s, &ids, lookup(s, incident)?)?;
+    Ok(move |repo: &Path, path: &str| {
+        let Ok(text) = crate::enrich::read_text(&repo.join(path)) else { return false };
+        // A postmortem is often filed under its incident (`INC-12.md`, `INC-12/README.md`) and
+        // need not repeat the id inside. Only the path within the code source counts.
+        crate::enrich::discussions::incident_ids(&text).into_iter().chain(crate::enrich::discussions::incident_ids(path)).any(|name| {
+            find(s, name).ok().flatten().and_then(|other| correlate::incident_anchor(s, &ids, other).ok()).is_some_and(|(_, at)| at >= t)
+        })
+    })
 }
 
 /// The ogrep half of `ograph code`: the files and the past write-ups `text` is about, from
 /// every code repository, merged by score. A repository ogrep cannot answer for is named in
-/// `degraded` and the others still count.
-pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf], top: usize) {
+/// `degraded` and the others still count. A write-up `later` accepts, given its repository and
+/// its path in it, is withheld.
+pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf], top: usize, later: &dyn Fn(&Path, &str) -> bool) {
     if text.is_empty() || top == 0 {
         return;
     }
@@ -1619,10 +1700,16 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
         };
         match ogrep::about(repo, text, top) {
             Ok(about) => {
-                if let Some(f) = about.files.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
-                    first = Some((f.score, about.confidence.clone()));
+                // ogrep's confidence says whether its first file stands clear; when that file is
+                // withheld, it says nothing of the first one listed.
+                let confidence = if about.files.first().is_some_and(|f| later(repo, &f.path)) { None } else { about.confidence };
+                // `--about` ranks prose too, so the incident's own postmortem can come back here.
+                let (withheld, kept): (Vec<_>, Vec<_>) = about.files.into_iter().partition(|f| later(repo, &f.path));
+                if let Some(f) = kept.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
+                    first = Some((f.score, confidence));
                 }
-                answer.files.extend(about.files.into_iter().map(|f| CodeFile { path: within(&f.path), score: f.score, line: f.line }));
+                answer.writeups_withheld.extend(withheld.iter().map(|f| within(&f.path)));
+                answer.files.extend(kept.into_iter().map(|f| CodeFile { path: within(&f.path), score: f.score, line: f.line }));
             }
             Err(e) => {
                 // A missing repository has nothing more to say than that.
@@ -1636,7 +1723,15 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
             }
         }
         match ogrep::similar_incidents(repo, text) {
-            Ok(found) => answer.writeups.extend(found.into_iter().map(|w| Writeup { path: within(&w.path), score: w.score, terms: w.terms })),
+            Ok(found) => {
+                for w in found {
+                    if later(repo, &w.path) {
+                        answer.writeups_withheld.push(within(&w.path));
+                    } else {
+                        answer.writeups.push(Writeup { path: within(&w.path), score: w.score, terms: w.terms });
+                    }
+                }
+            }
             Err(e) => {
                 if failed(e) {
                     break;
@@ -1648,6 +1743,8 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
     answer.files.truncate(top);
     answer.writeups.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.path.cmp(&b.path)));
     answer.writeups.truncate(top);
+    answer.writeups_withheld.sort();
+    answer.writeups_withheld.dedup();
     for score in answer.files.iter_mut().map(|f| &mut f.score).chain(answer.writeups.iter_mut().map(|w| &mut w.score)) {
         *score = round2(*score);
     }
@@ -1931,6 +2028,50 @@ mod tests {
         st(&mut settings);
         let a = super::chains(&snap, &ids, super::lookup(&snap, incident).unwrap(), &settings, &mut Default::default()).unwrap();
         a.apps.into_iter().map(|r| (r.app, format!("{:.3}", r.score), r.precedent)).collect()
+    }
+
+    #[test]
+    fn a_lookback_that_is_not_whole_minutes_is_told_in_seconds() {
+        assert_eq!((super::chronic_span(1800), super::chronic_span(1290)), ("in the 30 min before the incident".to_owned(), "in the 1290 s before the incident".to_owned()));
+    }
+
+    #[test]
+    fn a_write_up_named_after_this_or_a_later_incident_is_written_after_it() {
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 600)];
+        let root = fixture("written-after", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(",")))]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-11","service":"checkout","opened":{T}}},{{"id":"INC-12","service":"checkout","opened":{}}},{{"id":"INC-10","service":"checkout","opened":{}}}]"#, T + DAY, T - DAY)).unwrap();
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let later = super::written_after(&snap, "INC-11").unwrap();
+        let file = |name: &str| {
+            let p = root.join(name);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "# Postmortem: the ledger pool ran out\n").unwrap();
+            later(&root, name)
+        };
+        assert_eq!((file("INC-11.md"), file("INC-12-followup.md"), file("incidents/INC-12/README.md")), (true, true, true));
+        assert_eq!((file("INC-10.md"), file("ledger-pool.md")), (false, false));
+        // A directory above the code source that names an incident does not count.
+        assert!(!later(&root.join("incidents/INC-12"), "README.md"));
+    }
+
+    #[test]
+    fn similar_lists_the_threads_that_name_a_past_incident() {
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 600), alert("ledger-db", "PoolSaturated", T + DAY - 600)];
+        let chat = format!(
+            r#"[{{"ts":"{}.000100","channel":"incidents","text":"INC-11: ledger-db pool is saturated"}},{{"ts":"{}.000200","channel":"ops","text":"unrelated deploy note"}},{{"ts":"{}.000300","channel":"incidents","text":"INC-12 looks like INC-11 again"}}]"#,
+            T + 120,
+            T + 180,
+            T + DAY + 300
+        );
+        let root = fixture("similar-threads", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(","))), ("discussions", "chat.json", &chat)]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-11","service":"checkout","opened":{T}}},{{"id":"INC-12","service":"checkout","opened":{}}}]"#, T + DAY)).unwrap();
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let similar = super::similar(&ws.store.snapshot().unwrap(), "INC-12", &ws.config.correlation, 5, &mut Default::default()).unwrap();
+        let threads: Vec<(Option<String>, Option<String>)> = similar[0].threads.iter().map(|t| (t.at.clone(), t.channel.clone())).collect();
+        assert_eq!((similar[0].incident.as_str(), threads), ("id:inc/inc-11", vec![(Some(crate::term::format_millis((T + 120) * 1000)), Some("incidents".to_owned()))]));
     }
 
     #[test]

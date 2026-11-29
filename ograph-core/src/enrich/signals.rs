@@ -125,9 +125,17 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let header: Vec<&str> = lines.next().ok_or_else(|| anyhow::anyhow!("empty CSV"))?.split(',').collect();
     let tcol = header.iter().position(|h| matches!(h.trim(), "time" | "timestamp" | "ts")).ok_or_else(|| anyhow::anyhow!("no time column"))?;
     let mut cols: Vec<Vec<(i64, f64, usize)>> = vec![Vec::new(); header.len()];
+    let (mut rows, mut skipped) = (0, 0);
     for (row, line) in lines.enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        rows += 1;
         let cells: Vec<&str> = line.split(',').collect();
-        let Some(t) = cells.get(tcol).and_then(|c| parse_time_str(c.trim())) else { continue };
+        let Some(t) = cells.get(tcol).and_then(|c| parse_time_str(c.trim())) else {
+            skipped += 1;
+            continue;
+        };
         for (c, cell) in cells.iter().enumerate() {
             if c != tcol
                 && let Some(col) = cols.get_mut(c)
@@ -137,6 +145,7 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             }
         }
     }
+    b.skipped(skipped, rows, "rows", &format!("no time ograph can read in column {}", header[tcol].trim()));
     let m = Extraction::Rule { extractor: "robust-z".into() };
     for (c, series) in cols.iter_mut().enumerate() {
         if c == tcol || series.len() < 40 {
@@ -144,6 +153,9 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         }
         series.sort_by_key(|x| x.0);
         let name = header[c].trim();
+        if is_counter(name, series, d) {
+            *series = deltas(series);
+        }
         let Some((svc, metric)) = name.split_once('_') else { continue };
         // Faults raise resource use, latency and errors; a drop there is a symptom of less
         // traffic. Only throughput-like series count in both directions.
@@ -159,6 +171,33 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     Ok(b)
 }
 
+/// A cumulative counter: its name ends in `_total`, `_count`, `_sum` or `_bucket`, and over its first
+/// baseline window at least 95% of the steps that change the value raise it, and it takes more
+/// than 5 values. Steps that do not change the value are left out, because a gauge sampled
+/// faster than it is scraped repeats most points. The name is required because a gauge can
+/// also rise at nearly every step, and as deltas a lasting jump in it is one point, not an
+/// episode.
+fn is_counter(name: &str, series: &[(i64, f64, usize)], d: &Detect) -> bool {
+    let name = name.to_ascii_lowercase();
+    if !["_total", "_count", "_sum", "_bucket"].iter().any(|s| name.ends_with(s)) {
+        return false;
+    }
+    let Some(&(t0, ..)) = series.first() else { return false };
+    let base: Vec<f64> = series.iter().take_while(|x| x.0 - t0 < d.metric_baseline_s * 1000).map(|x| x.1).filter(|v| v.is_finite()).collect();
+    let changed: Vec<f64> = base.windows(2).map(|w| w[1] - w[0]).filter(|s| *s != 0.0).collect();
+    let mut distinct = base.clone();
+    distinct.sort_by(f64::total_cmp);
+    distinct.dedup();
+    changed.len() >= MIN_BASELINE_POINTS as usize && changed.iter().filter(|s| **s > 0.0).count() as f64 >= 0.95 * changed.len() as f64 && distinct.len() > 5
+}
+
+/// A counter's increase at each point after the first; a fall is a reset, so the increase is
+/// the value itself.
+fn deltas(series: &[(i64, f64, usize)]) -> Vec<(i64, f64, usize)> {
+    let finite: Vec<&(i64, f64, usize)> = series.iter().filter(|x| x.1.is_finite()).collect();
+    finite.windows(2).map(|w| (w[1].0, if w[1].1 >= w[0].1 { w[1].1 - w[0].1 } else { w[1].1 }, w[1].2)).collect()
+}
+
 fn error_like() -> &'static regex::Regex {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     RE.get_or_init(|| regex::Regex::new(r"(?i)\b(error|exception|fail(ed|ure|s)?|timeout|timed out|refused|unavailable|deadline|panic|critical|fatal|unreachable|reset)\b").unwrap())
@@ -172,12 +211,23 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     let locate = !ctx.code.is_empty();
     let mut b = Batch::new("logs", key, "drain-burst-v1");
     let text = super::read_text(path)?;
+    let otlp = super::otlp::logs(&text)?;
+    if let Some(f) = &otlp {
+        b.skipped(f.bad_requests, f.requests, "OTLP export requests", "not valid OTLP/JSON");
+        b.skipped(f.skipped, f.read, "OTLP log records", "no service.name or host.name resource attribute, or no timeUnixNano or observedTimeUnixNano");
+    }
+    let text = otlp.as_ref().map_or(text.as_str(), |f| f.lines.as_str());
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     // Per service: one Drain, per line its (time ms, template index, error-like), and when
     // bursts are located in code, the first raw message of each template.
     type Lines = Vec<(i64, usize, bool)>;
     let mut per: BTreeMap<String, (Drain, Lines, Vec<String>)> = BTreeMap::new();
+    let (mut read, mut timed) = (0, 0);
     for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        read += 1;
         // Borrowed where the line allows: a message is copied only to be kept.
         let (svc, t, msg, level): (Cow<str>, i64, Cow<str>, Option<Cow<str>>) = if line.trim_start().starts_with('{') {
             let Ok(f) = json_fields(line, ["ts", "timestamp", "time", "service", "container_name", "app", "message", "msg", "log", "level", "severity"]) else { continue };
@@ -187,6 +237,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             let (Some(t), rest) = super::drain::leading_timestamp(line) else { continue };
             (Cow::Borrowed(&stem), t * 1000, Cow::Borrowed(rest), None)
         };
+        timed += 1;
         let errorish = level.is_some_and(|l| ["error", "err", "fatal", "critical", "warn", "warning"].iter().any(|k| l.eq_ignore_ascii_case(k))) || error_like().is_match(&msg);
         let entry = per.entry(svc.into_owned()).or_default();
         let Some(idx) = entry.0.add(&msg) else { continue };
@@ -199,6 +250,11 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
                 entry.2[idx] = msg.into_owned();
             }
         }
+    }
+    // Lines without a time of their own, such as stack frames, are expected; a file with none
+    // at all is in a format ograph does not read.
+    if timed == 0 {
+        b.skipped(read, read, "lines", "none starts with a time ograph can read, or is JSON with ts, timestamp or time");
     }
     let (m, new_m) = (Extraction::Rule { extractor: "drain-burst".into() }, Extraction::Rule { extractor: "drain-new-message".into() });
     let (log_burst, new_message) = (("log", "LOG_ERROR", &m), ("log-new", "LOG_NEW", &new_m));
@@ -217,12 +273,12 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             }
         }
         for (idx, minutes) in buckets {
-            let text = drain.templates.get(idx).map(|t| t.text()).unwrap_or_default();
+            let (text, first_line) = drain.templates.get(idx).map(|t| (t.text(), t.first_line.as_str())).unwrap_or_default();
             let example = examples.get(idx).filter(|x| !x.trim().is_empty());
             // One LOG_ERROR event of a kind at `first`, and a burst to locate in the code.
             let mut emit = |(prefix, signal, m): (&str, &'static str, &Extraction), severity: &'static str, value: Option<f64>, count: usize, first: i64| {
                 let ev = b.record(format!("{key}@{first}"));
-                let s = known("ev", &format!("{prefix}/{}/{}/{first}", slug(&svc), &hex::encode(crate::gateway::sha2_hash(&text))[..12]));
+                let s = known("ev", &format!("{prefix}/{}/{}/{first}", slug(&svc), &hex::encode(crate::gateway::sha2_hash(first_line))[..12]));
                 let e = Event { class: evt::LOG_ERROR, on: &svc, at: first, signal, severity, value };
                 event(&mut b, &s, e, [(evt::TEMPLATE, lit(text.chars().take(300).collect::<String>())), (evt::COUNT, lit(Literal::from(count as i64)))], &ev, m);
                 if let Some(example) = example {
@@ -337,6 +393,16 @@ fn first_str<'a>(fields: &[Option<&'a RawValue>]) -> Option<Cow<'a, str>> {
     fields.iter().flatten().find_map(|v| raw_str(v))
 }
 
+/// One service's spans in one minute. An episode's evidence is the first span that shows it, so
+/// its record leads to a trace that failed or was slow, not to whatever ran first.
+struct Minute {
+    spans: usize,
+    errors: usize,
+    p95: f64,
+    failed_row: usize,
+    slow_row: usize,
+}
+
 struct Span {
     service: u32,
     start: i64,
@@ -351,16 +417,26 @@ struct Span {
 pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let mut b = Batch::new("traces", key, "span-stats-v1");
     let text = super::read_text(path)?;
-    let records = json_record_texts(&text)?;
+    let otlp = super::otlp::spans(&text)?;
+    if let Some(f) = &otlp {
+        b.skipped(f.bad_requests, f.requests, "OTLP export requests", "not valid OTLP/JSON");
+        b.skipped(f.skipped, f.read, "spans", "no service.name or host.name resource attribute, or no startTimeUnixNano");
+    }
+    let records = json_record_texts(otlp.as_ref().map_or(text.as_str(), |f| f.lines.as_str()))?;
     let mut services: Vec<Cow<str>> = Vec::new();
     let mut service_ids: FxHashMap<Cow<str>, u32> = FxHashMap::default();
     let mut spans = Vec::with_capacity(records.len());
     let mut by_id: FxHashMap<(Option<Cow<str>>, Cow<str>), usize> = FxHashMap::with_capacity_and_hasher(records.len(), Default::default());
     let mut parents = Vec::with_capacity(records.len());
     let keys = ["service", "serviceName", "start_ms", "startTimeMillis", "duration_us", "duration", "status", "statusCode", "span_id", "spanID", "parent_span_id", "parentSpanID", "trace_id", "traceID"];
+    let read = records.len();
+    let mut skipped = 0;
     for (i, record) in records.into_iter().enumerate() {
         let f = json_fields(record, keys)?;
-        let (Some(svc), Some(start)) = (first_str(&f[0..2]), f[2..4].iter().flatten().find_map(|v| raw_time(v))) else { continue };
+        let (Some(svc), Some(start)) = (first_str(&f[0..2]), f[2..4].iter().flatten().find_map(|v| raw_time(v))) else {
+            skipped += 1;
+            continue;
+        };
         let dur = f[4..6].iter().flatten().find_map(|v| raw_f64(v).or_else(|| raw_str(v)?.parse().ok())).unwrap_or(0.0);
         let error = f[6].or(f[7]).is_some_and(span_failed);
         let trace = first_str(&f[12..14]);
@@ -374,6 +450,7 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         });
         spans.push(Span { service, start, dur_us: dur, error, row: i + 1 });
     }
+    b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
     let rule = Extraction::Rule { extractor: "span-stats".into() };
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for (i, p) in parents.iter().enumerate() {
@@ -398,28 +475,30 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         per.entry(&services[s.service as usize]).or_default().entry(s.start.div_euclid(60_000)).or_default().push(i);
     }
     for (svc, minutes) in per {
-        let stats: BTreeMap<i64, (usize, usize, f64, usize)> = minutes
+        let stats: BTreeMap<i64, Minute> = minutes
             .iter()
             .map(|(&m, idx)| {
                 let mut durs: Vec<f64> = idx.iter().map(|&i| spans[i].dur_us).collect();
                 durs.sort_by(f64::total_cmp);
                 let p95 = durs[((durs.len() - 1) as f64 * 0.95) as usize];
-                let first = idx.iter().map(|&i| spans[i].row).min().unwrap_or(0);
-                (m, (idx.len(), idx.iter().filter(|&&i| spans[i].error).count(), p95, first))
+                let first_row = |keep: &dyn Fn(&Span) -> bool| idx.iter().map(|&i| &spans[i]).filter(|s| keep(s)).map(|s| s.row).min();
+                let failed_row = first_row(&|s| s.error).unwrap_or(0);
+                let slow_row = first_row(&|s| s.dur_us >= p95).unwrap_or(0);
+                (m, Minute { spans: idx.len(), errors: idx.iter().filter(|&&i| spans[i].error).count(), p95, failed_row, slow_row })
             })
             .collect();
         let mut fired = [i64::MIN, i64::MIN];
-        for (&m, &(n, errs, p95, row)) in &stats {
-            let prior: Vec<&(usize, usize, f64, usize)> = (1..=5).filter_map(|k| stats.get(&(m - k))).collect();
+        for (&m, now) in &stats {
+            let prior: Vec<&Minute> = (1..=5).filter_map(|k| stats.get(&(m - k))).collect();
             if prior.len() < 3 {
                 continue;
             }
-            let base_err = prior.iter().map(|x| x.1 as f64 / x.0.max(1) as f64).sum::<f64>() / prior.len() as f64;
-            let mut base_p95: Vec<f64> = prior.iter().map(|x| x.2).collect();
+            let base_err = prior.iter().map(|x| x.errors as f64 / x.spans.max(1) as f64).sum::<f64>() / prior.len() as f64;
+            let mut base_p95: Vec<f64> = prior.iter().map(|x| x.p95).collect();
             let base_p95 = median(&mut base_p95).max(1.0);
-            let rate = errs as f64 / n.max(1) as f64;
+            let rate = now.errors as f64 / now.spans.max(1) as f64;
             let t = minutes[&m].iter().map(|&i| spans[i].start).min().unwrap_or(m * 60_000);
-            let mut emit = |b: &mut Batch, kind: &str, class: &str, signal: &str, score: f64, k: usize| {
+            let mut emit = |b: &mut Batch, kind: &str, class: &str, signal: &str, score: f64, k: usize, row: usize| {
                 if m <= fired[k] {
                     return;
                 }
@@ -428,11 +507,11 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
                 let s = known("ev", &format!("trace/{}/{kind}/{t}", slug(svc)));
                 event(b, &s, Event { class, on: svc, at: t, signal, severity: severity(strength(score)), value: Some(score) }, [], &ev, &rule);
             };
-            if errs >= 3 && rate >= d.trace_error_rate.max(3.0 * base_err) {
-                emit(&mut b, "failed", evt::TRACE_FAILED, "TRACE_FAILED", 5.0 * rate / base_err.max(0.01), 0);
+            if now.errors >= 3 && rate >= d.trace_error_rate.max(3.0 * base_err) {
+                emit(&mut b, "failed", evt::TRACE_FAILED, "TRACE_FAILED", 5.0 * rate / base_err.max(0.01), 0, now.failed_row);
             }
-            if n >= 5 && p95 >= d.trace_slow_factor * base_p95 {
-                emit(&mut b, "slow", evt::TRACE_SLOW, "TRACE_SLOW", 5.0 * p95 / base_p95, 1);
+            if now.spans >= 5 && now.p95 >= d.trace_slow_factor * base_p95 {
+                emit(&mut b, "slow", evt::TRACE_SLOW, "TRACE_SLOW", 5.0 * now.p95 / base_p95, 1, now.slow_row);
             }
         }
     }
@@ -440,14 +519,15 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
 }
 
 /// A span status that says it failed: OpenTelemetry's ERROR (`2`, `error`, `STATUS_CODE_ERROR`)
-/// or an HTTP status of 400 and above, written as a number or as a string.
+/// or an HTTP status of 500 and above, written as a number or as a string. A 4xx is the
+/// client's fault: OpenTelemetry leaves a server span's status unset for it.
 fn span_failed(v: &RawValue) -> bool {
     let code = match raw_str(v) {
         Some(s) if matches!(s.to_lowercase().as_str(), "error" | "status_code_error") => return true,
         Some(s) => s.trim().parse::<i64>().ok(),
         None => serde_json::from_str::<i64>(v.get()).ok(),
     };
-    code.is_some_and(|n| n == 2 || n >= 400)
+    code.is_some_and(|n| n == 2 || n >= 500)
 }
 
 #[cfg(test)]
@@ -457,10 +537,10 @@ mod tests {
     #[test]
     fn a_failed_span_is_told_by_its_status_as_a_number_or_a_string() {
         let failed = |s: &str| super::span_failed(&serde_json::value::RawValue::from_string(s.to_owned()).unwrap());
-        for yes in ["500", "\"500\"", "2", "\"2\"", "\"error\"", "\"STATUS_CODE_ERROR\"", "404"] {
+        for yes in ["500", "\"500\"", "2", "\"2\"", "\"error\"", "\"STATUS_CODE_ERROR\""] {
             assert!(failed(yes), "{yes}");
         }
-        for no in ["200", "\"200\"", "0", "\"ok\"", "\"unset\""] {
+        for no in ["200", "\"200\"", "0", "\"ok\"", "\"unset\"", "404", "\"499\""] {
             assert!(!failed(no), "{no}");
         }
     }
@@ -472,6 +552,53 @@ mod tests {
         let found = episodes(&series, &Detect::default(), false);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].start_ms, 40 * 60_000);
+    }
+
+    #[test]
+    fn a_counter_is_judged_by_how_fast_it_grows() {
+        let episodes = |reset_at: Option<i64>| {
+            let (mut v, mut rows) = (0.0, vec!["time,api_errors_total".to_owned()]);
+            for i in 0..360i64 {
+                v += if (240..270).contains(&i) { 100.0 } else { 10.0 + (i % 3) as f64 };
+                if reset_at == Some(i) {
+                    v = 10.0;
+                }
+                rows.push(format!("{},{v}", 1795386000 + i * 10));
+            }
+            let path = std::env::temp_dir().join(format!("ograph-counter-test-{}-{reset_at:?}.csv", std::process::id()));
+            std::fs::write(&path, rows.join("\n")).unwrap();
+            let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
+            let mut found: Vec<String> = b
+                .facts
+                .iter()
+                .filter_map(|f| match &f.subject {
+                    EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id.to_owned()),
+                    _ => None,
+                })
+                .collect();
+            found.dedup();
+            found
+        };
+        assert_eq!(episodes(None), ["metric-api-errors_total-1795388400000"]);
+        assert_eq!(episodes(Some(100)), ["metric-api-errors_total-1795388400000"]);
+    }
+
+    #[test]
+    fn a_rising_gauge_that_jumps_and_stays_is_one_episode() {
+        let (mut v, mut rows) = (200.0, vec!["time,api_mem".to_owned()]);
+        for i in 0..360i64 {
+            v += 1.0 + (i % 3) as f64 + if i == 240 { 600.0 } else { 0.0 };
+            rows.push(format!("{},{v}", 1795386000 + i * 10));
+        }
+        let path = std::env::temp_dir().join(format!("ograph-gauge-test-{}.csv", std::process::id()));
+        std::fs::write(&path, rows.join("\n")).unwrap();
+        let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
+        let mut found: Vec<&str> = b.facts.iter().filter_map(|f| match &f.subject {
+            EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id),
+            _ => None,
+        }).collect();
+        found.dedup();
+        assert_eq!(found, ["metric-api-mem-1795388400000"]);
     }
 
     #[test]
@@ -497,5 +624,39 @@ mod tests {
             .map(|f| (name(&f.subject), match &f.object { crate::model::Object::Entity(e) => name(e), o => format!("{o:?}") }))
             .collect();
         assert_eq!(edges, [("checkout".to_owned(), "ledger-db".to_owned()), ("web".to_owned(), "pay".to_owned())]);
+    }
+
+    #[test]
+    fn a_source_whose_times_cannot_be_read_says_so() {
+        let dir = std::env::temp_dir().join(format!("ograph-unread-times-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("m.csv"), "time,pay_cpu\n2026-11-20T10:00:00Z,1\n20/11/2026 10:01,2\n\n").unwrap();
+        assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default()).unwrap().left_out, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
+        let ontology = crate::ontology::Ontology::load_default().unwrap();
+        let merge = super::super::records::Merge::default();
+        let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[] };
+        std::fs::write(dir.join("unread.log"), "20/11/2026 10:00 ERROR pool exhausted\n20/11/2026 10:01 ERROR pool exhausted\n").unwrap();
+        assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx).unwrap().0.left_out, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
+        std::fs::write(dir.join("frames.log"), "2026-11-20T10:00:00Z ERROR pool exhausted\n    at Pool.get(pool.rs:10)\n").unwrap();
+        assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.left_out.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_trace_episode_cites_a_span_that_shows_it() {
+        let span = |minute: i64, dur: u32, status: &str| format!(r#"{{"service": "pay", "start_ms": {}, "duration_us": {dur}, "status": "{status}"}}"#, 1795386000000 + minute * 60_000);
+        let mut spans: Vec<String> = (0..5).flat_map(|m| (0..10).map(move |_| span(m, 100, "ok"))).collect();
+        spans.push(span(5, 100, "ok"));
+        spans.extend((0..4).map(|_| span(5, 100, "error")));
+        spans.extend((0..5).map(|_| span(5, 10_000, "ok")));
+        let path = std::env::temp_dir().join(format!("ograph-trace-evidence-{}.json", std::process::id()));
+        std::fs::write(&path, spans.join("\n")).unwrap();
+        let b = traces(&path, "t.json", &Detect::default()).unwrap();
+        let cited = |kind: &str| -> Vec<String> {
+            let mut ids: Vec<String> = b.facts.iter().filter(|f| matches!(&f.subject, EntityRef::Known(n) if n.as_str().contains(kind))).flat_map(|f| f.evidence.iter().map(|e| e.0.clone())).collect();
+            ids.dedup();
+            ids
+        };
+        assert_eq!((cited("-failed-"), cited("-slow-")), (vec!["t.json#52".to_owned()], vec!["t.json#56".to_owned()]));
     }
 }

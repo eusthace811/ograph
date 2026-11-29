@@ -14,7 +14,7 @@ ograph and, if it is missing, ogrep into `~/.local/bin` (`~/bin` in Git Bash):
 curl -fsSL https://raw.githubusercontent.com/eusthace811/ograph/main/install.sh | sh
 ```
 
-Where downloaded executables are not allowed, build from source with Rust 1.85 or newer. ograph
+Where downloaded executables are not allowed, build from source with Rust 1.90 or newer. ograph
 is pure Rust, so no C compiler is needed. On Windows, rustup's MSVC toolchain also needs the
 Visual Studio Build Tools for the linker.
 
@@ -284,6 +284,10 @@ full harvest or incidents have chains but no verdict, and nothing otherwise.
 `before`, `chains`, `blast`, `similar`, `code`, `suspects`, `why`, `uses`, `news`, `sparql`,
 `resolve`, `cite_check` and `verdict`. They pass on the `chronic` and `explains` marks. The resources are `ograph://ontology`, `ograph://incidents` and
 `ograph://incident/{id}`, and the prompt `investigate` carries the investigation order.
+Every tool except `verdict` is marked read-only (`readOnlyHint`), so a client can approve them all
+and keep asking only for `verdict`. In Claude Code, for example, list `mcp__ograph__before`,
+`mcp__ograph__chains` and the other read tools under `permissions.allow` in `.claude/settings.json`,
+and leave `mcp__ograph__verdict` out, so recording a verdict still asks.
 
 **pi.** `python3 scripts/agent/install.py --bin "$(which ograph)" --root /path/to/workspace --out ~/.pi/agent/extensions/ograph.ts`.
 
@@ -295,6 +299,7 @@ ograph compact                  # drop history older than history_days, shrink t
 ograph changes --since 7d       # what the sources state differently now than a week ago
 ograph export --out all.trig    # every graph as TriG, for archive or another triple store
 ograph ontology check           # after upgrading ograph
+ograph replay                   # after upgrading and harvesting: verdicts the new version contradicts
 ograph ontology diff new.ttl    # before changing the ontology: BREAKING lines and the facts a re-harvest would quarantine
 ```
 

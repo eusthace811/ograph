@@ -1,0 +1,117 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend
+spec:
+  type: service
+  owner: web
+  system: online-boutique
+  dependsOn:
+    - component:adservice
+    - component:cartservice
+    - component:checkoutservice
+    - component:currencyservice
+    - component:productcatalogservice
+    - component:recommendationservice
+    - component:shippingservice
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkoutservice
+spec:
+  type: service
+  owner: payments
+  system: online-boutique
+  dependsOn:
+    - component:cartservice
+    - component:currencyservice
+    - component:emailservice
+    - component:paymentservice
+    - component:productcatalogservice
+    - component:shippingservice
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendationservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+  dependsOn:
+    - component:productcatalogservice
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cartservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+  dependsOn:
+    - component:redis
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: adservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currencyservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emailservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: paymentservice
+spec:
+  type: service
+  owner: payments
+  system: online-boutique
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: productcatalogservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shippingservice
+spec:
+  type: service
+  owner: commerce
+  system: online-boutique
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis
+spec:
+  type: service
+  owner: platform
+  system: online-boutique

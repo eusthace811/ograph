@@ -269,7 +269,7 @@ impl Workspace {
     /// finds for the incident's description in the code repositories.
     pub fn code(&self, snap: &crate::store::Snapshot, incident: &str, top: usize) -> anyhow::Result<crate::query::Code> {
         let (mut answer, text) = crate::query::code(snap, incident, &self.config.correlation)?;
-        crate::query::code_search(&mut answer, &text, &self.root, &self.code_repos(), top);
+        crate::query::code_search(&mut answer, &text, &self.root, &self.code_repos(), top, &crate::query::written_after(snap, incident)?);
         crate::query::code_history(&mut answer, &self.root, &self.code_repos());
         Ok(answer)
     }
@@ -1483,6 +1483,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn before_counts_what_the_wider_correlation_window_holds() {
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 1200), alert("payments-api", "ErrorRate", T - 300)];
+        let root = fixture("beyond-window", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(",")))]);
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let before = |window_s| crate::query::before(&snap, "INC-1", window_s, 4, 1800).unwrap();
+        let (narrow, wide) = (before(600), before(1800));
+        assert_eq!((narrow.events.len(), narrow.beyond_window.map(|w| (w.events, w.lookback))), (1, Some((1, "30m".to_owned()))));
+        assert_eq!((wide.events.len(), wide.beyond_window.is_none()), (2, true));
+        let odd = crate::query::before(&snap, "INC-1", 600, 4, 1290).unwrap();
+        assert_eq!(odd.beyond_window.map(|w| w.lookback), Some("1290s".to_owned()));
+    }
+
+    #[test]
     fn an_episode_under_way_before_the_window_is_a_candidate() {
         let mut csv = String::from("time,ledger-db_latency\n");
         for i in 0..480 {
@@ -1494,6 +1509,26 @@ pub(crate) mod tests {
         let before = crate::query::before(&ws.store.snapshot().unwrap(), "INC-1", 600, 4, 1800).unwrap();
         assert_eq!(before.events.iter().map(|e| (e.app.as_str(), e.signal.as_str())).collect::<Vec<_>>(), [("ledger-db", "METRIC_ANOMALY")]);
         assert!(before.events[0].source_record.as_deref().is_some_and(|r| r.starts_with("metrics.csv")));
+    }
+
+    #[test]
+    fn a_quiet_file_with_one_unreadable_row_drops_last_harvests_events() {
+        let series = |spike: bool| {
+            let mut csv = String::from("time,ledger-db_latency\n");
+            for i in 0..480 {
+                csv += &format!("{},{}\n", T - 7200 + 15 * i, if spike && i >= 320 { 1000.0 } else { 100.0 + (i % 7) as f64 * 0.3 });
+            }
+            csv
+        };
+        let root = fixture("left-out", &[("metrics", "metrics.csv", &series(true))]);
+        harvest(&root, None);
+        let anomalies = |root: &Path| sparql(root, "SELECT ?e WHERE { ?e a evt:MetricAnomaly }").len();
+        assert_eq!(anomalies(&root), 1);
+        std::fs::write(root.join("metrics.csv"), series(false) + "20/11/2026 10:01,2\n").unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(anomalies(&root), 0);
+        let notes: Vec<&String> = out.iter().flat_map(|o| &o.degraded).collect();
+        assert_eq!(notes, ["metrics.csv: 1 of 481 rows left out: no time ograph can read in column time"]);
     }
 
     #[test]
@@ -1517,6 +1552,24 @@ pub(crate) mod tests {
         assert!(short.events.iter().all(|e| e.chronic.is_none()));
         let why = crate::query::why(&snap, &before.events[3].event, Some(1800)).unwrap();
         assert!(why.chronic.is_some());
+    }
+
+    #[test]
+    fn one_log_message_in_two_files_is_one_series_though_one_file_generalised_it() {
+        let line = |t: i64, level: &str, msg: &str| format!("{{\"ts\":{t},\"service\":\"ledger-db\",\"level\":\"{level}\",\"message\":\"{msg}\"}}\n");
+        let file = |start: i64, more: &str| {
+            let mut out: String = (0..10).map(|i| line(start + i * 30, "info", &format!("query ok id={i} took 8ms"))).collect();
+            out.extend((0..5).map(|i| line(start + 600 + i, "error", &format!("pool exhausted after 3000ms waiting=6{i}"))));
+            out.extend((0..3).map(|i| line(start + 650 + i, "info", &format!("pool {more} after 3000ms waiting=7{i}"))));
+            out
+        };
+        let root = fixture("log-series", &[("logs", "a.jsonl", &file(T - 1700, "exhausted")), ("logs", "b.jsonl", &file(T - 900, "drained"))]);
+        harvest(&root, None);
+        assert_eq!(sparql(&root, "SELECT ?t WHERE { ?e a evt:LogError ; evt:template ?t } ORDER BY ?t"), [["pool <*> after <*> <*>"], ["pool exhausted after <*> <*>"]]);
+        let ws = Workspace::open(&root).unwrap();
+        let before = crate::query::before(&ws.store.snapshot().unwrap(), "INC-1", 1800, 4, 1800).unwrap();
+        let marks: Vec<(&str, bool)> = before.events.iter().map(|e| (e.signal.as_str(), e.chronic.is_some())).collect();
+        assert_eq!(marks, [("LOG_ERROR", true), ("LOG_ERROR", true)]);
     }
 
     #[test]

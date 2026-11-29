@@ -1,0 +1,92 @@
+90 cases in 48 s; 0 errors []
+harvest per case: median 1.78 s, max 4.43 s
+
+All RE2-TT (90 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.61 | 0.84 | 0.82 |
+| propagation | 0.43 | 0.77 | 0.73 |
+| zmax | 0.61 | 0.82 | 0.80 |
+| sparql_meanshift | 0.04 | 0.32 | 0.31 |
+
+Tuning split (rep 1) (30 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.53 | 0.77 | 0.75 |
+| propagation | 0.40 | 0.80 | 0.73 |
+| zmax | 0.57 | 0.73 | 0.72 |
+| sparql_meanshift | 0.03 | 0.17 | 0.21 |
+
+Held-out split (reps 2-3) (60 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.65 | 0.88 | 0.85 |
+| propagation | 0.45 | 0.75 | 0.73 |
+| zmax | 0.63 | 0.87 | 0.83 |
+| sparql_meanshift | 0.05 | 0.40 | 0.36 |
+
+Fault cpu (15 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.67 | 0.87 | 0.87 |
+| propagation | 0.47 | 0.73 | 0.71 |
+| zmax | 0.47 | 0.67 | 0.72 |
+| sparql_meanshift | 0.07 | 0.13 | 0.17 |
+
+Fault delay (15 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.47 | 0.73 | 0.71 |
+| propagation | 0.13 | 0.40 | 0.45 |
+| zmax | 0.60 | 0.80 | 0.77 |
+| sparql_meanshift | 0.07 | 0.20 | 0.25 |
+
+Fault disk (15 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.93 | 1.00 | 0.99 |
+| propagation | 0.93 | 1.00 | 0.99 |
+| zmax | 1.00 | 1.00 | 1.00 |
+| sparql_meanshift | 0.13 | 0.47 | 0.47 |
+
+Fault loss (15 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.40 | 0.67 | 0.64 |
+| propagation | 0.40 | 0.67 | 0.63 |
+| zmax | 0.33 | 0.60 | 0.55 |
+| sparql_meanshift | 0.00 | 0.27 | 0.23 |
+
+Fault mem (15 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.73 | 0.93 | 0.92 |
+| propagation | 0.47 | 1.00 | 0.87 |
+| zmax | 0.80 | 0.87 | 0.89 |
+| sparql_meanshift | 0.00 | 0.40 | 0.39 |
+
+Fault socket (15 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.47 | 0.87 | 0.79 |
+| propagation | 0.20 | 0.80 | 0.73 |
+| zmax | 0.47 | 1.00 | 0.84 |
+| sparql_meanshift | 0.00 | 0.47 | 0.35 |
+
+Cases with traces (90 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.61 | 0.84 | 0.82 |
+| propagation | 0.43 | 0.77 | 0.73 |
+| zmax | 0.61 | 0.82 | 0.80 |
+| sparql_meanshift | 0.04 | 0.32 | 0.31 |

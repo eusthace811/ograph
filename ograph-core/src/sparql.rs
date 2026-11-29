@@ -107,9 +107,19 @@ impl<'a> QueryableDataset<'a> for View<'a> {
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum Answer {
-    Solutions { variables: Vec<String>, rows: Vec<Vec<Option<String>>> },
+    /// `truncated`: the limit stopped it, and more rows match.
+    Solutions {
+        variables: Vec<String>,
+        rows: Vec<Vec<Option<String>>>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        truncated: bool,
+    },
     Boolean { value: bool },
-    Graph { triples: Vec<[String; 3]> },
+    Graph {
+        triples: Vec<[String; 3]>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        truncated: bool,
+    },
 }
 
 pub fn parse(query: &str) -> anyhow::Result<spargebra::Query> {
@@ -266,27 +276,73 @@ fn matched_as_type(t: &[&str], i: usize) -> bool {
     subject && t[j..i].iter().any(|x| typing.contains(x))
 }
 
-/// Runs a parsed query and collects the answer. `limit` caps solution rows.
+/// An IRI as spargebra prints one, or a call of NOW: the IRI is matched first so a `NOW()` inside
+/// it stays.
+fn iri_or_now() -> &'static regex::Regex {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| regex::Regex::new(r#"<[^<>"{}|^`\\\s]*>|NOW\(\)"#).unwrap())
+}
+
+/// `parsed` with every `NOW()` read as `t_ms`. spareval takes "now" from the clock and has no
+/// setting for it, so on a view of the past the query would otherwise mix that store with
+/// today's time.
+fn now_at(parsed: &spargebra::Query, t_ms: i64) -> anyhow::Result<spargebra::Query> {
+    let text = parsed.to_string();
+    let segments = outside_literals(&text);
+    if !segments.iter().any(|t| t.contains("NOW()")) {
+        return Ok(parsed.clone());
+    }
+    let instant = format!("\"{}\"^^<{}>", crate::term::format_millis(t_ms), oxrdf::vocab::xsd::DATE_TIME.as_str());
+    let mut out = String::with_capacity(text.len());
+    let mut done = 0;
+    for segment in segments {
+        let start = segment.as_ptr() as usize - text.as_ptr() as usize;
+        out.push_str(&text[done..start]);
+        out.push_str(&iri_or_now().replace_all(segment, |c: &regex::Captures| if &c[0] == "NOW()" { instant.clone() } else { c[0].to_string() }));
+        done = start + segment.len();
+    }
+    out.push_str(&text[done..]);
+    Ok(SparqlParser::new().parse_query(&out)?)
+}
+
+/// Runs a parsed query and collects the answer. `limit` caps solution rows and graph triples,
+/// and the answer says when it did. On a
+/// [`Snapshot::known_at`] view, `NOW()` is that time.
 pub fn run(snap: &Snapshot, parsed: &spargebra::Query, limit: Option<usize>) -> anyhow::Result<Answer> {
+    let at_then;
+    let parsed = match snap.known_at_ms() {
+        Some(t) => {
+            at_then = now_at(parsed, t)?;
+            &at_then
+        }
+        None => parsed,
+    };
     let evaluator = QueryEvaluator::new();
     let view = View::new(snap);
+    let limit = limit.unwrap_or(usize::MAX);
     Ok(match evaluator.prepare(parsed).execute(view)? {
         QueryResults::Solutions(sols) => {
             let variables: Vec<String> = sols.variables().iter().map(|v| v.as_str().to_owned()).collect();
             let vars: Vec<Variable> = sols.variables().to_vec();
-            let mut rows = Vec::new();
-            for s in sols.take(limit.unwrap_or(usize::MAX)) {
+            let mut rows: Vec<Vec<Option<String>>> = Vec::new();
+            for s in sols.take(limit.saturating_add(1)) {
                 let s = s?;
                 rows.push(vars.iter().map(|v| s.get(v).map(show)).collect());
             }
-            Answer::Solutions { variables, rows }
+            let truncated = rows.len() > limit;
+            rows.truncate(limit);
+            Answer::Solutions { variables, rows, truncated }
         }
         QueryResults::Boolean(value) => Answer::Boolean { value },
-        QueryResults::Graph(triples) => Answer::Graph {
-            triples: triples
+        QueryResults::Graph(triples) => {
+            let mut triples: Vec<[String; 3]> = triples
+                .take(limit.saturating_add(1))
                 .map(|t| t.map(|t: Triple| [show(&t.subject.into()), show(&t.predicate.into()), show(&t.object)]))
-                .collect::<Result<_, _>>()?,
-        },
+                .collect::<Result<_, _>>()?;
+            let truncated = triples.len() > limit;
+            triples.truncate(limit);
+            Answer::Graph { triples, truncated }
+        }
     })
 }
 
@@ -304,6 +360,38 @@ pub fn solutions(snap: &Snapshot, query: &str) -> anyhow::Result<Vec<Vec<Option<
 #[cfg(test)]
 mod tests {
     use super::check;
+
+    #[test]
+    fn an_answer_cut_at_its_limit_says_so() {
+        let path = std::env::temp_dir().join(format!("ograph-sparql-limit-{}.redb", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let store = crate::store::Store::open(&path).unwrap();
+        let snap = store.snapshot().unwrap();
+        let answer = |q: &str, limit| serde_json::to_string(&super::run(&snap, &super::parse(q).unwrap(), Some(limit)).unwrap()).unwrap();
+        let select = "SELECT ?n WHERE { VALUES ?n { 1 2 3 } }";
+        assert_eq!(answer(select, 2), r#"{"kind":"solutions","variables":["n"],"rows":[["1"],["2"]],"truncated":true}"#);
+        assert_eq!(answer(select, 3), r#"{"kind":"solutions","variables":["n"],"rows":[["1"],["2"],["3"]]}"#);
+        let construct = "CONSTRUCT { ?n ops:name \"x\" } WHERE { VALUES ?n { id:app\\/a id:app\\/b } }";
+        assert_eq!(answer(construct, 1), r#"{"kind":"graph","triples":[["id:app/a","ops:name","x"]],"truncated":true}"#);
+        drop(snap);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn now_on_an_earlier_view_is_that_time() {
+        let path = std::env::temp_dir().join(format!("ograph-sparql-now-{}.redb", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let store = crate::store::Store::open(&path).unwrap();
+        let q = super::parse(r#"SELECT (NOW() AS ?now) ("NOW()" AS ?text) (NOW() > "2023-11-14T00:00:00Z"^^xsd:dateTime AS ?later) (<http://x/NOW()> AS ?iri) WHERE {}"#).unwrap();
+        let then = store.snapshot().unwrap().known_at(1_700_000_000_000).unwrap();
+        let super::Answer::Solutions { rows, .. } = super::run(&then, &q, None).unwrap() else { panic!("a SELECT answers with rows") };
+        assert_eq!(rows, [[Some("2023-11-14T22:13:20Z".to_owned()), Some("NOW()".to_owned()), Some("\"true\"^^<http://www.w3.org/2001/XMLSchema#boolean>".to_owned()), Some("<http://x/NOW()>".to_owned())]]);
+        let super::Answer::Solutions { rows, .. } = super::run(&store.snapshot().unwrap(), &q, None).unwrap() else { panic!("a SELECT answers with rows") };
+        assert_ne!(rows[0][0], Some("2023-11-14T22:13:20Z".to_owned()));
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn check_reads_names_not_literals() {

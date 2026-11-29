@@ -1,0 +1,1 @@
+n 30  base 23/30 = 0.767  new 23/30 = 0.767  newly right 0  newly wrong 0  sign p 1.0000

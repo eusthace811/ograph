@@ -239,10 +239,23 @@ pub struct Analysis {
     /// application's position here, so the number `ograph chains` prints is the one a verdict
     /// resolves.
     pub apps: Vec<Ranked>,
+    /// How many applications ranked, when [`Analysis::keep`] listed fewer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apps_ranked: Option<usize>,
     /// Dependencies of the scope that the repository added after the incident opened, so
     /// correlation did not follow them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub withheld: Vec<Withheld>,
+}
+
+impl Analysis {
+    /// Lists only the first `top` applications, and says how many ranked when that drops any.
+    pub fn keep(&mut self, top: usize) {
+        if self.apps.len() > top {
+            self.apps_ranked = Some(self.apps.len());
+            self.apps.truncate(top);
+        }
+    }
 }
 
 /// A dated dependency left out of an incident's scope because it began after the incident opened.
@@ -532,7 +545,10 @@ pub const CHRONIC_EPISODES: usize = 2;
 /// Deployments, changes, alerts and other one-off records have none.
 fn series_of(s: &Snapshot, ids: &Ids, e: Id, kind: &str) -> Option<(String, String)> {
     let detail = |p: Option<Id>| p.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v));
-    match detail(ids.metric).or_else(|| detail(ids.template)) {
+    // A log event's IRI is its service and its template's first line, then its time: the final
+    // template text depends on the other lines of its file.
+    let log_series = || detail(ids.template).and(literal(s, e)).and_then(|iri| Some(iri.rsplit_once('-')?.0.to_owned()));
+    match detail(ids.metric).or_else(log_series) {
         Some(d) => Some((kind.to_owned(), d)),
         None if kind.starts_with("TRACE_") => Some((kind.to_owned(), String::new())),
         None => None,
@@ -774,7 +790,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         explain(&mut apps, st.precedent_weight);
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
-    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, withheld })
+    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld })
 }
 
 /// The least strength of a root that explains its callers: SEV2, the class the detectors give an

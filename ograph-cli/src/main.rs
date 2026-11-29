@@ -362,6 +362,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     }
                 }
                 print_withheld(&b.withheld);
+                if let Some(w) = &b.beyond_window {
+                    println!("  {} more {} in the {} correlation looks back over; --window {} lists them", w.events, if w.events == 1 { "event" } else { "events" }, w.lookback, w.lookback);
+                }
             });
             Ok(found)
         }
@@ -403,7 +406,7 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             let i = query::lookup(&snap, &incident)?;
             let mut a = query::chains(&snap, &ids, i, &st, &mut Default::default())?;
             let (suspects, degraded) = ws.fallback_suspects(&snap, &a, &incident, &st);
-            a.apps.truncate(top);
+            a.keep(top);
             let shift = match &since {
                 Some(when) => Some(query::rank_shift(&snap, ws.history_time(&snap, when)?.0, &incident, &st, top)?),
                 None => None,
@@ -436,6 +439,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                         }
                     }
                 }
+                if let Some(n) = a.apps_ranked {
+                    println!("  ... {} more of {n} applications ranked; --top {n} lists them", n - a.apps.len());
+                }
                 print_withheld(&a.withheld);
             };
             warn(&degraded);
@@ -467,6 +473,10 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     println!("  {:.3}  {} on {} at {}  causes: [{}]  mitigations: [{}]", s.similarity, s.incident, s.app, s.at, s.cause_apps.join(", "), s.mitigations.join("; "));
                     for r in &s.ruled_out {
                         println!("         ruled out: {}:{} ({})", r.app, r.signal, r.evidence.join("; "));
+                    }
+                    for t in &s.threads {
+                        let label = [t.channel.as_deref(), t.category.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+                        println!("         thread {} at {}{}", t.thread, t.at.as_deref().unwrap_or("an unknown time"), if label.is_empty() { String::new() } else { format!(" ({label})") });
                     }
                 }
             });
@@ -685,17 +695,20 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             let found = match &a {
                 Answer::Solutions { rows, .. } => !rows.is_empty(),
                 Answer::Boolean { value } => *value,
-                Answer::Graph { triples } => !triples.is_empty(),
+                Answer::Graph { triples, .. } => !triples.is_empty(),
             };
+            if let (Answer::Solutions { truncated: true, .. } | Answer::Graph { truncated: true, .. }, Some(n)) = (&a, limit) {
+                eprintln!("ograph: stopped at --limit {n}; more results match");
+            }
             print(json, &a, |a| match a {
-                Answer::Solutions { variables, rows } => {
+                Answer::Solutions { variables, rows, .. } => {
                     println!("{}", variables.join("\t"));
                     for r in rows {
                         println!("{}", r.iter().map(|c| c.clone().unwrap_or_default()).collect::<Vec<_>>().join("\t"));
                     }
                 }
                 Answer::Boolean { value } => println!("{value}"),
-                Answer::Graph { triples } => {
+                Answer::Graph { triples, .. } => {
                     for t in triples {
                         println!("{} {} {} .", t[0], t[1], t[2]);
                     }

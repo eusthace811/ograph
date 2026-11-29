@@ -63,7 +63,7 @@ case "${1:-help}" in
 esac
 
 if ! command -v cargo >/dev/null 2>&1; then
-  echo "x: no cargo on PATH. Install Rust 1.85 or newer with rustup (on Windows, the MSVC toolchain)." >&2
+  echo "x: no cargo on PATH. Install Rust 1.90 or newer with rustup (on Windows, the MSVC toolchain)." >&2
   exit 1
 fi
 

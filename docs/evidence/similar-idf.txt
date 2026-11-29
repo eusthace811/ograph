@@ -1,0 +1,73 @@
+Similar incidents: inverse document frequency on the telemetry signature.
+Written and committed before the code and the run it judges (2026-11-29).
+
+Why. An incident's telemetry signature sums 0.3 + 0.7 * severity per (application, signal) pair
+in the 900 s before it, and `similar` ranks past incidents by the cosine of two signatures. Every
+pair counts alike. On RCAEval every incident is on frontend, so the frontend pairs that every
+incident shares add to every match and pull the cosines together. lume's semantic_mesh.rs weights
+co-occurrence by how rare a term is. The proposal: before the cosine, scale each pair of both
+signatures by an inverse document frequency over the incidents the query compares with.
+
+Leave-one-out honesty. N and df come only from the incidents `resembling` already compares with
+(those that opened before the query, or all others under `past_any_time`), never from the query
+itself or from later incidents. N is the number of those incidents; df(pair) is how many of their
+signatures hold the pair. A pair of the query that no compared incident holds takes df = 1; it
+changes only the query's norm, not the order.
+
+Forms, both tried:
+  A  w = ln(1 + N / df)   every pair keeps some weight
+  B  w = ln(N / df)       a pair in every compared incident weighs 0
+The form is chosen on the tuning split only: higher rep-1 top-1; on a tie, A (it never drops a
+pair). Held-out is reported once, for the chosen form. The other form's rep-1 numbers are recorded.
+
+Data and eval. scripts/eval/similar_eval.py on the 90 RCAEval RE2-OB cases (rep 1 = tune,
+reps 2-3 = held out), release build, with --rows for per-incident top-1. Baseline is this branch
+before the change, run with the same script.
+  Baseline (docs/evidence/similar-eval.txt): overall 82/89, held out 59/60, tune 23/29.
+
+Pass rule (all must hold, for the chosen form):
+  1. held out top-1 >= 59/60
+  2. overall top-1 >= 83/89. The lane brief set >= 82/89; a change that only ties the baseline
+     buys nothing, so it does not ship either.
+  3. RCAEval chain ranking unchanged: rcaeval_score.py per-case top-5 identical to the baseline
+     for all 90 cases. `precedent_weight` is 0 by default, so ranks should not read the
+     similarity at all; this checks it.
+  4. cargo test --workspace --release passes.
+Report: per-incident flips (hit -> miss, miss -> hit) with an exact two-sided sign test.
+Pass: ship the chosen form, document it in docs/REFERENCE.md. Fail: revert the product code,
+keep this file, its results and the eval script change.
+
+Results are appended below this line, unedited above.
+
+Results (2026-11-29, base a876928 plus the gate commit; release builds; one run each, no model,
+deterministic). Baseline reproduced: overall 82/89, tune 23/29, held out 59/60.
+
+Form choice, tuning split (rep 1) only:
+  A  ln(1 + N/df)   tune top-1 23/29, top 3 0.86
+  B  ln(N/df)       tune top-1 18/29, top 3 0.79
+  Chosen: A.
+
+Form A, reported once:
+  overall top-1 80/89 = 0.90 (baseline 82/89); top 3 0.94 (0.94)
+  tune (rep 1) 23/29 (23/29); held out (reps 2-3) 57/60 = 0.95 (59/60), top 3 0.98 (1.00)
+  per fault top-1: cpu 11, delay 14, disk 14, loss 11, mem 15, socket 15
+    (baseline: cpu 11, delay 13, disk 14, loss 14, mem 15, socket 15)
+  flips against baseline: 1 miss -> hit, 3 hit -> miss; exact two-sided sign test p = 0.625
+    miss -> hit  c-3a0764b124 (rep 2)
+    hit -> miss  c-17329102bc (rep 2) root recommendationservice, top-1 cause productcatalogservice
+                 c-6f03d011b8 (rep 2) root productcatalogservice, top-1 cause recommendationservice
+                 c-90376d73d9 (rep 3) root checkoutservice, top-1 cause emailservice
+  For the record, form B against baseline: 1 miss -> hit, 13 hit -> miss (p = 0.002). B also
+  matches nothing while only one past incident exists, since every pair then weighs ln(1) = 0.
+
+Rule 1 (held out >= 59/60): FAIL, 57/60. Rule 2 (overall >= 83/89): FAIL, 80/89.
+Rules 3 and 4 were not run: the change is reverted either way.
+
+Decision: FAIL. The IDF code is reverted from ograph-core/src/query.rs; this file and the --rows
+option of scripts/eval/similar_eval.py stay.
+
+Why, inferred and not measured: the shared frontend pairs are not what separates matches on
+RCAEval. The root service's own pair is held by about one incident in five, so IDF raises it,
+but it raises more the rare pairs an incident has by chance, and those pick the wrong neighbour.
+The losses are mostly between services that anomalise together (recommendationservice and
+productcatalogservice), where a rare side effect now outweighs the root.

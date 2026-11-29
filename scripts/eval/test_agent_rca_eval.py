@@ -55,6 +55,7 @@ class Scoring(unittest.TestCase):
             self.assertEqual((len(first), len(rest)), (3, 5))
             self.assertEqual(sorted(c.id for c in first + rest + four), sorted(labels))
             self.assertEqual({c.suite for c in rest}, {"rcaeval-heldout-2"})
+            self.assertEqual([c.id for c in h.rep_cases(d, {3})], ["c-ax3", "c-ay3", "c-bx3", "c-by3"])
 
 
 class Leaks(unittest.TestCase):
@@ -234,6 +235,42 @@ class EndToEnd(unittest.TestCase):
         try: code, text, rows = self.harness("--arms", "skill,chains", "--runner", "claude", "--runs", "1", "--fresh")
         finally: os.environ["PATH"] = path
         self.assertEqual({(r["status"], r["why"]) for r in rows if r["arm"] == "skill"}, {("leak", "isolation: skills ['ograph']; plugins ['x@user-marketplace']")})
+
+    def test_the_bundle_arm_asks_once_with_chains_and_before_and_no_tools(self):
+        fake = self.root / "fakebin"; fake.mkdir()
+        stream = [{"type": "system", "subtype": "init", "tools": [], "mcp_servers": [], "skills": [], "slash_commands": [], "plugins": [], "model": "claude-haiku-5-5"},
+                  {"type": "assistant", "message": {"content": [{"type": "text", "text": "Rank 1 has no chain.\n**ROOT:** `Cart`."}]}},
+                  {"type": "result", "subtype": "success", "is_error": False, "result": "Rank 1 has no chain.\n**ROOT:** `Cart`.", "total_cost_usd": 0.002,
+                   "usage": {"input_tokens": 900, "output_tokens": 40, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}]
+        (fake / "stream.jsonl").write_text("".join(json.dumps(e) + "\n" for e in stream))
+        (fake / "claude").write_text(f"#!/bin/sh\nprintf '%s\\0' \"$@\" > {self.root}/argv\ncat >> {self.root}/stdin\nprintf '\\0' >> {self.root}/stdin\ncat {fake}/stream.jsonl\n")
+        (fake / "claude").chmod(0o755)
+        path = os.environ["PATH"]
+        os.environ["PATH"] = f"{fake}{os.pathsep}{path}"
+        try: code, text, rows = self.harness("--arms", "bundle,chains", "--runner", "claude", "--runs", "1", "--parallel", "1")
+        finally: os.environ["PATH"] = path
+        self.assertEqual(sorted((r["case"], r["status"], r["root"], r["tokens"], r["cost"], r["tool_calls"]) for r in rows if r["arm"] == "bundle"),
+                         [("rcaeval/c-1/INC-1", "pass", "cart", 940, 0.002, 0), ("rcaeval/c-2/INC-2", "fail", "cart", 940, 0.002, 0)])
+        argv = (self.root / "argv").read_text().split("\0")
+        self.assertEqual(argv[argv.index("--tools") + 1], "")
+        self.assertNotIn("--mcp-config", argv)
+        self.assertNotIn("--append-system-prompt", argv)
+        asked = sorted(x for x in (self.root / "stdin").read_text().split("\0") if x)
+        self.assertEqual(len(asked), 2, "one call per case")
+        first = asked[0]
+        self.assertTrue(first.startswith("Incident INC-1 is open. Below is the output of two ograph commands run on its workspace: "
+                                         "`ograph chains INC-1 --json --top 5`, the applications ranked as root causes"))
+        self.assertIn("From these facts, tell me which application is the root cause: the one where the fault started", first)
+        self.assertIn("End your reply with one line in exactly this form:\nROOT: <application name>\n\n<chains>\n{", first)
+        chains = json.loads(first.split("<chains>\n")[1].split("\n</chains>")[0])
+        before = json.loads(first.split("<before>\n")[1].split("\n</before>")[0])
+        self.assertEqual((chains["incident"], chains["apps"]), ("https://ograph.dev/id/inc/inc-1", []))
+        self.assertEqual((before["incident"], before["events"]), ("id:inc/inc-1", []))
+        self.assertIn("leak check: 0 of 4 runs voided; 0 errors", text)
+        seen = (self.root / "out" / "transcripts" / "bundle" / "rcaeval_c-1_INC-1-1.txt").read_text()
+        self.assertIn("`ograph before INC-1 --json`", seen, "the transcript shows what the model was given")
+        code, text, rows = self.harness("--arms", "bundle,chains", "--runs", "1", "--fresh")
+        self.assertIn("skipped arm bundle: ", text)
 
     def test_claude_stream_names_mcp_tools_as_pi_does(self):
         out = "\n".join(json.dumps(e) for e in [

@@ -32,6 +32,9 @@ impl Token {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Template {
     pub tokens: Vec<Token>,
+    /// The masked line that created the template. Later lines generalise `tokens` but cannot
+    /// change this, so it names the template across harvests of a growing log.
+    pub first_line: String,
 }
 
 impl Template {
@@ -248,7 +251,8 @@ impl Drain {
             })
             .collect();
         self.ids.push(ids);
-        self.templates.push(Template { tokens: tokens.into_iter().map(LineToken::to_owned).collect() });
+        let first_line = tokens.iter().map(LineToken::as_str).collect::<Vec<_>>().join(" ");
+        self.templates.push(Template { tokens: tokens.into_iter().map(LineToken::to_owned).collect(), first_line });
         Some(self.templates.len() - 1)
     }
 

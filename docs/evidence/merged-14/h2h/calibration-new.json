@@ -1,0 +1,2481 @@
+{
+ "dev": [
+  {
+   "case": "c-011f3b9bc3",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.15094429939668608
+  },
+  {
+   "case": "c-0abf02c950",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.267
+  },
+  {
+   "case": "c-2bb29befe5",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.14533333333333331
+  },
+  {
+   "case": "c-2cf334d2e0",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.2026547931006193
+  },
+  {
+   "case": "c-2e930efa74",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.039268103070488336
+  },
+  {
+   "case": "c-3bb38f3165",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-407a9f7eba",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-50e3775f48",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.05083979515860215
+  },
+  {
+   "case": "c-54eaff8bb0",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-5930118bc1",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 0.9806666666666667,
+   "margin": 0.1329999999999999
+  },
+  {
+   "case": "c-648fd48698",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.24799575760447023
+  },
+  {
+   "case": "c-6e0dc58425",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.03350186663377619
+  },
+  {
+   "case": "c-847b7ca578",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.11247792755450825
+  },
+  {
+   "case": "c-8610a6ecab",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 0.9802301637598221,
+   "margin": 0.2212182901937747
+  },
+  {
+   "case": "c-92c08bd0d2",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.21533333333333327
+  },
+  {
+   "case": "c-97bf1c72d2",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.15429971572748824
+  },
+  {
+   "case": "c-9fa5601eb7",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.017427541608524777
+  },
+  {
+   "case": "c-aae861ca51",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.1003351395367239
+  },
+  {
+   "case": "c-b8a8899e63",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.08597218913546678
+  },
+  {
+   "case": "c-bdf8aad8af",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-be290185f2",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-c4a56b7233",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-d20ce82152",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.038853750590367
+  },
+  {
+   "case": "c-d7fc5dfaee",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "cartservice",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-e26fc30ca6",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.016401623660914022
+  },
+  {
+   "case": "c-e375de9cb8",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.26534186334639254
+  },
+  {
+   "case": "c-e425dee775",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "paymentservice",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-f07bba6dfd",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.09544556911715985
+  },
+  {
+   "case": "c-f9278c4f7b",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.12011419203664597
+  },
+  {
+   "case": "c-fc745c5f4c",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.16012688417541354
+  },
+  {
+   "case": "x-06cb8f3df9",
+   "suite": "distractors-2026",
+   "root": "notify-hub",
+   "top": "notify-hub",
+   "correct": true,
+   "conf": 0.9963132430624726,
+   "margin": 0.02676379048531896
+  },
+  {
+   "case": "x-1031f16451",
+   "suite": "distractors-2026",
+   "root": "player-db",
+   "top": "player-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-1875c965b9",
+   "suite": "distractors-2026",
+   "root": "account-api",
+   "top": "account-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-1d71e6308b",
+   "suite": "distractors-2026",
+   "root": "license-check",
+   "top": "license-check",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.00599254296123386
+  },
+  {
+   "case": "x-23220825ed",
+   "suite": "distractors-2026",
+   "root": "firmware-api",
+   "top": "firmware-api",
+   "correct": true,
+   "conf": 0.9752031071845377,
+   "margin": -0.020364187617404106
+  },
+  {
+   "case": "x-249a98cd21",
+   "suite": "distractors-2026",
+   "root": "series-db",
+   "top": "series-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-25bf48d25b",
+   "suite": "distractors-2026",
+   "root": "accounts-pg",
+   "top": "accounts-pg",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-2f1b8c9e5b",
+   "suite": "distractors-2026",
+   "root": "session-kv",
+   "top": "session-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.008833220494218308
+  },
+  {
+   "case": "x-3f7fc080f1",
+   "suite": "distractors-2026",
+   "root": "parcel-tracker",
+   "top": "dispatch-portal",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.027123280964739482
+  },
+  {
+   "case": "x-40fcb71db2",
+   "suite": "distractors-2026",
+   "root": "event-stream",
+   "top": "event-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-54589c712f",
+   "suite": "distractors-2026",
+   "root": "chat-relay",
+   "top": "chat-relay",
+   "correct": true,
+   "conf": 0.994790259611345,
+   "margin": -0.0007575978474750888
+  },
+  {
+   "case": "x-5f7f600832",
+   "suite": "distractors-2026",
+   "root": "firmware-api",
+   "top": "firmware-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007485104677737886
+  },
+  {
+   "case": "x-617d11bc10",
+   "suite": "distractors-2026",
+   "root": "fares-db",
+   "top": "fare-engine",
+   "correct": false,
+   "conf": 0.9990706474633371,
+   "margin": -0.0009293525366629307
+  },
+  {
+   "case": "x-6cea1d4b54",
+   "suite": "distractors-2026",
+   "root": "records-api",
+   "top": "records-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-7023622d73",
+   "suite": "distractors-2026",
+   "root": "depot-sync",
+   "top": "depot-sync",
+   "correct": true,
+   "conf": 0.9658951047555927,
+   "margin": -0.034104895244407296
+  },
+  {
+   "case": "x-7225901111",
+   "suite": "distractors-2026",
+   "root": "rate-kv",
+   "top": "rate-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.014369169738738585
+  },
+  {
+   "case": "x-72289808f2",
+   "suite": "distractors-2026",
+   "root": "avail-kv",
+   "top": "avail-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-761ce7104d",
+   "suite": "distractors-2026",
+   "root": "fleet-api",
+   "top": "fleet-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.024788129990915175
+  },
+  {
+   "case": "x-7d49a0334a",
+   "suite": "distractors-2026",
+   "root": "audit-journal",
+   "top": "audit-journal",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0021404938273692498
+  },
+  {
+   "case": "x-83380af210",
+   "suite": "distractors-2026",
+   "root": "match-kv",
+   "top": "match-kv",
+   "correct": true,
+   "conf": 0.9925697032300236,
+   "margin": -0.007430296769976419
+  },
+  {
+   "case": "x-85f91bb85c",
+   "suite": "distractors-2026",
+   "root": "chat-relay",
+   "top": "chat-relay",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.04765414338637375
+  },
+  {
+   "case": "x-8aa1cee0a3",
+   "suite": "distractors-2026",
+   "root": "media-meta-db",
+   "top": "media-meta-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-a360d81053",
+   "suite": "distractors-2026",
+   "root": "statement-gen",
+   "top": "statement-gen",
+   "correct": true,
+   "conf": 0.9589842672398325,
+   "margin": -0.029549916820684308
+  },
+  {
+   "case": "x-b0d3bf3af6",
+   "suite": "distractors-2026",
+   "root": "pnr-api",
+   "top": "pnr-api",
+   "correct": true,
+   "conf": 0.977023864465337,
+   "margin": -0.016776841826829814
+  },
+  {
+   "case": "x-c6646cafa4",
+   "suite": "distractors-2026",
+   "root": "rules-engine",
+   "top": "rules-engine",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.04018509743051957
+  },
+  {
+   "case": "x-c720471363",
+   "suite": "distractors-2026",
+   "root": "depot-sync",
+   "top": "depot-sync",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.021906616591919392
+  },
+  {
+   "case": "x-cb536946d6",
+   "suite": "distractors-2026",
+   "root": "notify-hub",
+   "top": "notify-hub",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-ce02d32b58",
+   "suite": "distractors-2026",
+   "root": "slots-kv",
+   "top": "slots-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-d24697ab21",
+   "suite": "distractors-2026",
+   "root": "title-index",
+   "top": "title-index",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-d5b42a6d5e",
+   "suite": "distractors-2026",
+   "root": "fares-db",
+   "top": "fares-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0011418919373478165
+  },
+  {
+   "case": "x-d8b0571df1",
+   "suite": "distractors-2026",
+   "root": "mqtt-core",
+   "top": "mqtt-core",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-d9b1001ce7",
+   "suite": "distractors-2026",
+   "root": "route-planner",
+   "top": "route-planner",
+   "correct": true,
+   "conf": 0.9617415841214297,
+   "margin": -0.005394868667626063
+  },
+  {
+   "case": "x-daeb5e1dd1",
+   "suite": "distractors-2026",
+   "root": "emr-db",
+   "top": "emr-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0018456861330369279
+  },
+  {
+   "case": "x-dd5daaccde",
+   "suite": "distractors-2026",
+   "root": "origin-store",
+   "top": "license-check",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.005347631916892692
+  },
+  {
+   "case": "x-e872422f60",
+   "suite": "distractors-2026",
+   "root": "gds-bridge",
+   "top": "fare-engine",
+   "correct": false,
+   "conf": 0.9844633093008545,
+   "margin": 0.006342500247958127
+  }
+ ],
+ "held": [
+  {
+   "case": "c-025a43e8ef",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.11442057490935353
+  },
+  {
+   "case": "c-073e220e96",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-0776f54cd9",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 0.972748999180617,
+   "margin": 0.14377265505290138
+  },
+  {
+   "case": "c-0ae1ec693f",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.14267288814852552
+  },
+  {
+   "case": "c-0db34b4c7e",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-17329102bc",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-177092bf56",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.21205245341937873
+  },
+  {
+   "case": "c-18804bdd7f",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.243
+  },
+  {
+   "case": "c-1d28b06708",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 0.9943333333333333,
+   "margin": 0.11003110126459592
+  },
+  {
+   "case": "c-1d389615b3",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "cartservice",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-1f89afb4ec",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.143355251258523
+  },
+  {
+   "case": "c-22a7556181",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-2951888112",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-2cd85ef30d",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-34a5398b52",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.24271855533903353
+  },
+  {
+   "case": "c-37a5303b48",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-3a0764b124",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.24677812912403863
+  },
+  {
+   "case": "c-3a0809d8d0",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "cartservice",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-3cc10cccb6",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 0.9757048734120375,
+   "margin": 0.02370487341203742
+  },
+  {
+   "case": "c-498b272d09",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-4d387bea1c",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0959983991224167
+  },
+  {
+   "case": "c-52eb6b0c94",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 0.9855206553333583,
+   "margin": 0.18429424959016016
+  },
+  {
+   "case": "c-5ad5f3d0de",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-6775d676c8",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-6ab11c1b3d",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 0.9855206553333583,
+   "margin": 0.29199284810052284
+  },
+  {
+   "case": "c-6e97052d57",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0696812930355436
+  },
+  {
+   "case": "c-6f03d011b8",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-7041399641",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-75d480fc3d",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.19818918996202484
+  },
+  {
+   "case": "c-7c01c92782",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.009666666666666601
+  },
+  {
+   "case": "c-7c907c38ac",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.09470470797136854
+  },
+  {
+   "case": "c-870814bb24",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-8e8d35d164",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.1422966183778871
+  },
+  {
+   "case": "c-90376d73d9",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-94e5ae21b2",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-963cb0c461",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-98649a36b0",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.021054989627439125
+  },
+  {
+   "case": "c-99fc833ae8",
+   "suite": "rcaeval-cases",
+   "root": "productcatalogservice",
+   "top": "productcatalogservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-9a8d5cecc6",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.20027561721145148
+  },
+  {
+   "case": "c-a0cadd712c",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.2586666666666666
+  },
+  {
+   "case": "c-a254fd4742",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.30506941218937866
+  },
+  {
+   "case": "c-a28d1285e7",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-b0f876b48e",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "emailservice",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-b9ecf644af",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 0.9895797132287673,
+   "margin": 0.010311704394837973
+  },
+  {
+   "case": "c-ba7c71dce5",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.21067159499323562
+  },
+  {
+   "case": "c-bba0bc25ab",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.1590389646761161
+  },
+  {
+   "case": "c-bd0ab7fc84",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.039857772065760466
+  },
+  {
+   "case": "c-c91fd2df9f",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-c923bc4f2d",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.14875874657434474
+  },
+  {
+   "case": "c-c9e38942cb",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 0.9841439491959887,
+   "margin": 0.012152747250273599
+  },
+  {
+   "case": "c-cc8c3892e2",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.016594475530067987
+  },
+  {
+   "case": "c-ce14e33b0b",
+   "suite": "rcaeval-cases",
+   "root": "checkoutservice",
+   "top": "checkoutservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-d1059aa9c3",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "checkoutservice",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-db856d2c9b",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.04914860733597237
+  },
+  {
+   "case": "c-e38b7757b4",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0775871032186044
+  },
+  {
+   "case": "c-e39c7bb9d6",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "c-e5abfe8ebd",
+   "suite": "rcaeval-cases",
+   "root": "currencyservice",
+   "top": "currencyservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.14667334361991036
+  },
+  {
+   "case": "c-e9781b0ed5",
+   "suite": "rcaeval-cases",
+   "root": "recommendationservice",
+   "top": "recommendationservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.020790543300744035
+  },
+  {
+   "case": "c-ec15cb00cd",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.2756666666666667
+  },
+  {
+   "case": "c-ec9e76a45d",
+   "suite": "rcaeval-cases",
+   "root": "emailservice",
+   "top": "emailservice",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.2633333333333333
+  },
+  {
+   "case": "x-0420e02745",
+   "suite": "distractors-31415",
+   "root": "audit-journal",
+   "top": "audit-journal",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.005016509739410591
+  },
+  {
+   "case": "x-05d5009661",
+   "suite": "distractors-31415",
+   "root": "license-check",
+   "top": "license-check",
+   "correct": true,
+   "conf": 0.9374904134425626,
+   "margin": -0.03422767509555058
+  },
+  {
+   "case": "x-06ba45304e",
+   "suite": "distractors-31415",
+   "root": "alarm-api",
+   "top": "alarm-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.012930557631544048
+  },
+  {
+   "case": "x-082be9473d",
+   "suite": "distractors-31415",
+   "root": "rate-kv",
+   "top": "rate-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.006396832517603701
+  },
+  {
+   "case": "x-08f111feb2",
+   "suite": "distractors-31415",
+   "root": "mqtt-core",
+   "top": "mqtt-core",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.010440943854124862
+  },
+  {
+   "case": "x-0c5f484679",
+   "suite": "distractors-31415",
+   "root": "firmware-api",
+   "top": "firmware-api",
+   "correct": true,
+   "conf": 0.9562656921282683,
+   "margin": -0.019997420405837962
+  },
+  {
+   "case": "x-0d8a77647d",
+   "suite": "distractors-31415",
+   "root": "accounts-pg",
+   "top": "accounts-pg",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.011548891526108496
+  },
+  {
+   "case": "x-0e6a433a25",
+   "suite": "distractors-31415",
+   "root": "ingest-api",
+   "top": "ingest-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-0e8b512737",
+   "suite": "distractors-31415",
+   "root": "voucher-api",
+   "top": "voucher-api",
+   "correct": true,
+   "conf": 0.9879633974979869,
+   "margin": -0.00891864805567455
+  },
+  {
+   "case": "x-11d635241e",
+   "suite": "distractors-31415",
+   "root": "player-db",
+   "top": "player-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0032854664266718236
+  },
+  {
+   "case": "x-129e6ec062",
+   "suite": "distractors-31415",
+   "root": "seat-map",
+   "top": "seat-map",
+   "correct": true,
+   "conf": 0.996072117685084,
+   "margin": -0.003927882314916031
+  },
+  {
+   "case": "x-149fb87644",
+   "suite": "distractors-31415",
+   "root": "matchmaker",
+   "top": "matchmaker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.03981213170796405
+  },
+  {
+   "case": "x-14dae82351",
+   "suite": "distractors-31415",
+   "root": "coverage-check",
+   "top": "coverage-check",
+   "correct": true,
+   "conf": 0.9953298645365044,
+   "margin": 0.002662991552279781
+  },
+  {
+   "case": "x-15a135efb6",
+   "suite": "distractors-31415",
+   "root": "scan-stream",
+   "top": "scan-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0217068881819642
+  },
+  {
+   "case": "x-15d17c3446",
+   "suite": "distractors-31415",
+   "root": "subtitle-svc",
+   "top": "subtitle-svc",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-17473f14d3",
+   "suite": "distractors-31415",
+   "root": "mqtt-core",
+   "top": "mqtt-core",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.013982205083830745
+  },
+  {
+   "case": "x-1794ed1e92",
+   "suite": "distractors-31415",
+   "root": "origin-store",
+   "top": "origin-store",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-1cc47c9679",
+   "suite": "distractors-31415",
+   "root": "seat-map",
+   "top": "seat-map",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-1ddc3d78d3",
+   "suite": "distractors-31415",
+   "root": "audit-journal",
+   "top": "limits-api",
+   "correct": false,
+   "conf": 0.9938611155753678,
+   "margin": 0.001301165230407797
+  },
+  {
+   "case": "x-2381e9710c",
+   "suite": "distractors-31415",
+   "root": "pnr-api",
+   "top": "pnr-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-2649d5be31",
+   "suite": "distractors-31415",
+   "root": "firmware-api",
+   "top": "firmware-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.020882856956999762
+  },
+  {
+   "case": "x-27fb58d1bc",
+   "suite": "distractors-31415",
+   "root": "player-db",
+   "top": "player-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0096120028510982
+  },
+  {
+   "case": "x-2975c23a54",
+   "suite": "distractors-31415",
+   "root": "ingest-api",
+   "top": "ingest-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.010567568506809177
+  },
+  {
+   "case": "x-29bf88f458",
+   "suite": "distractors-31415",
+   "root": "firmware-api",
+   "top": "firmware-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-2a1d07d5c1",
+   "suite": "distractors-31415",
+   "root": "limits-api",
+   "top": "limits-api",
+   "correct": true,
+   "conf": 0.9562005036471,
+   "margin": -0.004956451295127562
+  },
+  {
+   "case": "x-2cdd362644",
+   "suite": "distractors-31415",
+   "root": "loyalty-api",
+   "top": "loyalty-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.042291887275068385
+  },
+  {
+   "case": "x-2d57734a34",
+   "suite": "distractors-31415",
+   "root": "fraud-score",
+   "top": "fraud-score",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.03858771201075317
+  },
+  {
+   "case": "x-2e3ff4f0f9",
+   "suite": "distractors-31415",
+   "root": "account-api",
+   "top": "account-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.008813561028899741
+  },
+  {
+   "case": "x-3007e11756",
+   "suite": "distractors-31415",
+   "root": "avail-kv",
+   "top": "avail-kv",
+   "correct": true,
+   "conf": 0.9786862324671362,
+   "margin": -0.021313767532863848
+  },
+  {
+   "case": "x-30b6305135",
+   "suite": "distractors-31415",
+   "root": "records-api",
+   "top": "records-api",
+   "correct": true,
+   "conf": 0.9761167928200778,
+   "margin": -0.010382158065405545
+  },
+  {
+   "case": "x-332f8b7aec",
+   "suite": "distractors-31415",
+   "root": "player-db",
+   "top": "player-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-33ef989a25",
+   "suite": "distractors-31415",
+   "root": "depot-sync",
+   "top": "depot-sync",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-3474db93fe",
+   "suite": "distractors-31415",
+   "root": "seat-map",
+   "top": "seat-map",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.02562354425638247
+  },
+  {
+   "case": "x-35b3968dfa",
+   "suite": "distractors-31415",
+   "root": "label-maker",
+   "top": "label-maker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.01943996183343455
+  },
+  {
+   "case": "x-3985a40aaf",
+   "suite": "distractors-31415",
+   "root": "match-kv",
+   "top": "match-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007347573217482695
+  },
+  {
+   "case": "x-3e5ea322f9",
+   "suite": "distractors-31415",
+   "root": "hl7-bus",
+   "top": "hl7-bus",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-4007ed0d02",
+   "suite": "distractors-31415",
+   "root": "account-api",
+   "top": "account-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.01625954582343747
+  },
+  {
+   "case": "x-415bda941d",
+   "suite": "distractors-31415",
+   "root": "avail-kv",
+   "top": "avail-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007648163455523216
+  },
+  {
+   "case": "x-429daa03b7",
+   "suite": "distractors-31415",
+   "root": "hl7-bus",
+   "top": "hl7-bus",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.008222408288421246
+  },
+  {
+   "case": "x-465e17007a",
+   "suite": "distractors-31415",
+   "root": "scan-stream",
+   "top": "scan-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-4755dfea3c",
+   "suite": "distractors-31415",
+   "root": "notify-hub",
+   "top": "notify-hub",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.021309372828121065
+  },
+  {
+   "case": "x-4c53c4cad2",
+   "suite": "distractors-31415",
+   "root": "matchmaker",
+   "top": "matchmaker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.015255132766406554
+  },
+  {
+   "case": "x-4dd47dc2e7",
+   "suite": "distractors-31415",
+   "root": "label-maker",
+   "top": "label-maker",
+   "correct": true,
+   "conf": 0.9898038742678991,
+   "margin": -0.004653328391444722
+  },
+  {
+   "case": "x-4eea8ea640",
+   "suite": "distractors-31415",
+   "root": "slots-kv",
+   "top": "slots-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-4f81d94822",
+   "suite": "distractors-31415",
+   "root": "subtitle-svc",
+   "top": "subtitle-svc",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.017167427121986045
+  },
+  {
+   "case": "x-517d15db89",
+   "suite": "distractors-31415",
+   "root": "twin-registry",
+   "top": "twin-registry",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-559ae0212c",
+   "suite": "distractors-31415",
+   "root": "media-meta-db",
+   "top": "watch-web",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.0024496626135701582
+  },
+  {
+   "case": "x-56ce797feb",
+   "suite": "distractors-31415",
+   "root": "matchmaker",
+   "top": "matchmaker",
+   "correct": true,
+   "conf": 0.9812194561499151,
+   "margin": -0.018780543850084874
+  },
+  {
+   "case": "x-57e0c1c149",
+   "suite": "distractors-31415",
+   "root": "rank-board",
+   "top": "rank-board",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.039479842113508634
+  },
+  {
+   "case": "x-581ddc8581",
+   "suite": "distractors-31415",
+   "root": "mqtt-core",
+   "top": "mqtt-core",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.021275047989384177
+  },
+  {
+   "case": "x-58255989a5",
+   "suite": "distractors-31415",
+   "root": "event-stream",
+   "top": "event-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-59e17d8c51",
+   "suite": "distractors-31415",
+   "root": "playback-api",
+   "top": "playback-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.012267850125881274
+  },
+  {
+   "case": "x-5d78f1d0ba",
+   "suite": "distractors-31415",
+   "root": "matchmaker",
+   "top": "matchmaker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.003080640330222484
+  },
+  {
+   "case": "x-5d82865bef",
+   "suite": "distractors-31415",
+   "root": "avail-kv",
+   "top": "avail-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.005880859827523843
+  },
+  {
+   "case": "x-5e98b3fb34",
+   "suite": "distractors-31415",
+   "root": "alarm-api",
+   "top": "alarm-api",
+   "correct": true,
+   "conf": 0.9534952973008081,
+   "margin": -0.03815670624903644
+  },
+  {
+   "case": "x-614696495e",
+   "suite": "distractors-31415",
+   "root": "shadow-kv",
+   "top": "shadow-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-625e57d824",
+   "suite": "distractors-31415",
+   "root": "depot-sync",
+   "top": "depot-sync",
+   "correct": true,
+   "conf": 0.9523029719446778,
+   "margin": -0.017389330454177454
+  },
+  {
+   "case": "x-62a13e82de",
+   "suite": "distractors-31415",
+   "root": "match-kv",
+   "top": "match-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-6486dbe4b8",
+   "suite": "distractors-31415",
+   "root": "fx-quote",
+   "top": "fx-quote",
+   "correct": true,
+   "conf": 0.9590571741781085,
+   "margin": -0.04094282582189146
+  },
+  {
+   "case": "x-6611488385",
+   "suite": "distractors-31415",
+   "root": "rx-router",
+   "top": "rx-router",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007645323864737152
+  },
+  {
+   "case": "x-67cd079613",
+   "suite": "distractors-31415",
+   "root": "accounts-pg",
+   "top": "accounts-pg",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-67d8f9cd62",
+   "suite": "distractors-31415",
+   "root": "appointment-api",
+   "top": "appointment-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0022949401673971748
+  },
+  {
+   "case": "x-684fbc08af",
+   "suite": "distractors-31415",
+   "root": "limits-api",
+   "top": "limits-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-68e475e83e",
+   "suite": "distractors-31415",
+   "root": "route-planner",
+   "top": "route-planner",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.027032032044905008
+  },
+  {
+   "case": "x-6c63675691",
+   "suite": "distractors-31415",
+   "root": "item-vault",
+   "top": "item-vault",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0015463451541959383
+  },
+  {
+   "case": "x-6de765b6ac",
+   "suite": "distractors-31415",
+   "root": "voucher-api",
+   "top": "voucher-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.034963635837390816
+  },
+  {
+   "case": "x-713b18feb4",
+   "suite": "distractors-31415",
+   "root": "geo-kv",
+   "top": "depot-sync",
+   "correct": false,
+   "conf": 0.9942703303430724,
+   "margin": -0.005729669656927561
+  },
+  {
+   "case": "x-72435e4209",
+   "suite": "distractors-31415",
+   "root": "records-api",
+   "top": "records-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-73bdd1a96b",
+   "suite": "distractors-31415",
+   "root": "slots-kv",
+   "top": "slots-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.01187617115030104
+  },
+  {
+   "case": "x-758d379572",
+   "suite": "distractors-31415",
+   "root": "statement-gen",
+   "top": "statement-gen",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-7590b08667",
+   "suite": "distractors-31415",
+   "root": "subtitle-svc",
+   "top": "subtitle-svc",
+   "correct": true,
+   "conf": 0.9859696823334488,
+   "margin": -0.014030317666551162
+  },
+  {
+   "case": "x-76235401d6",
+   "suite": "distractors-31415",
+   "root": "series-db",
+   "top": "series-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.015012270518400483
+  },
+  {
+   "case": "x-7a2b499a6e",
+   "suite": "distractors-31415",
+   "root": "license-check",
+   "top": "watch-web",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.006689038283243964
+  },
+  {
+   "case": "x-7b25cd7729",
+   "suite": "distractors-31415",
+   "root": "shadow-kv",
+   "top": "firmware-api",
+   "correct": false,
+   "conf": 0.9982794123660892,
+   "margin": -0.0017205876339108084
+  },
+  {
+   "case": "x-7c4cde21d5",
+   "suite": "distractors-31415",
+   "root": "emr-db",
+   "top": "emr-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.017885259834330203
+  },
+  {
+   "case": "x-7ca0dd8acd",
+   "suite": "distractors-31415",
+   "root": "alarm-api",
+   "top": "alarm-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.021609797921645413
+  },
+  {
+   "case": "x-820d4aace3",
+   "suite": "distractors-31415",
+   "root": "series-db",
+   "top": "series-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007052748568467382
+  },
+  {
+   "case": "x-822e21108f",
+   "suite": "distractors-31415",
+   "root": "twin-registry",
+   "top": "twin-registry",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.011257322331349351
+  },
+  {
+   "case": "x-824491fd85",
+   "suite": "distractors-31415",
+   "root": "emr-db",
+   "top": "emr-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.019935734754729095
+  },
+  {
+   "case": "x-82b1f5e76c",
+   "suite": "distractors-31415",
+   "root": "pnr-api",
+   "top": "pnr-api",
+   "correct": true,
+   "conf": 0.9701209509522313,
+   "margin": -0.02410105547583974
+  },
+  {
+   "case": "x-8353081415",
+   "suite": "distractors-31415",
+   "root": "twin-registry",
+   "top": "twin-registry",
+   "correct": true,
+   "conf": 0.947452433153805,
+   "margin": 0.015054956095022276
+  },
+  {
+   "case": "x-84c49d7da7",
+   "suite": "distractors-31415",
+   "root": "accounts-pg",
+   "top": "accounts-pg",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-90663c2cfa",
+   "suite": "distractors-31415",
+   "root": "shadow-kv",
+   "top": "shadow-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.03066666666666662
+  },
+  {
+   "case": "x-90c9291982",
+   "suite": "distractors-31415",
+   "root": "playback-api",
+   "top": "playback-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.004779760406969702
+  },
+  {
+   "case": "x-90fb867187",
+   "suite": "distractors-31415",
+   "root": "cheat-guard",
+   "top": "cheat-guard",
+   "correct": true,
+   "conf": 0.9860136762206112,
+   "margin": -0.009203259144552556
+  },
+  {
+   "case": "x-91694a4aee",
+   "suite": "distractors-31415",
+   "root": "account-api",
+   "top": "account-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007469751585358009
+  },
+  {
+   "case": "x-932a43c71f",
+   "suite": "distractors-31415",
+   "root": "fares-db",
+   "top": "fares-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.01717103232717876
+  },
+  {
+   "case": "x-93380e81b6",
+   "suite": "distractors-31415",
+   "root": "gds-bridge",
+   "top": "gds-bridge",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-936a192662",
+   "suite": "distractors-31415",
+   "root": "title-index",
+   "top": "title-index",
+   "correct": true,
+   "conf": 0.9794563311795746,
+   "margin": -0.00960886937782468
+  },
+  {
+   "case": "x-93db05ac40",
+   "suite": "distractors-31415",
+   "root": "session-kv",
+   "top": "session-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.006577111808344416
+  },
+  {
+   "case": "x-96da976ef4",
+   "suite": "distractors-31415",
+   "root": "match-kv",
+   "top": "lobby-edge",
+   "correct": false,
+   "conf": 1.0,
+   "margin": 0.007145915151406168
+  },
+  {
+   "case": "x-973bc3f783",
+   "suite": "distractors-31415",
+   "root": "statement-gen",
+   "top": "statement-gen",
+   "correct": true,
+   "conf": 0.9548457389436225,
+   "margin": -0.04515426105637754
+  },
+  {
+   "case": "x-97d57bf023",
+   "suite": "distractors-31415",
+   "root": "cheat-guard",
+   "top": "cheat-guard",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0027318553976791726
+  },
+  {
+   "case": "x-97e0bcd433",
+   "suite": "distractors-31415",
+   "root": "rx-router",
+   "top": "rx-router",
+   "correct": true,
+   "conf": 0.965278384962309,
+   "margin": -0.016216950521645956
+  },
+  {
+   "case": "x-9aeb4c0ae1",
+   "suite": "distractors-31415",
+   "root": "alarm-api",
+   "top": "alarm-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-9b1aedd6bd",
+   "suite": "distractors-31415",
+   "root": "voucher-api",
+   "top": "voucher-api",
+   "correct": true,
+   "conf": 0.9979485773049046,
+   "margin": -0.002051422695095395
+  },
+  {
+   "case": "x-9f617a6147",
+   "suite": "distractors-31415",
+   "root": "depot-sync",
+   "top": "depot-sync",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.029214984772214847
+  },
+  {
+   "case": "x-a03cc605ca",
+   "suite": "distractors-31415",
+   "root": "pnr-api",
+   "top": "pnr-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.036252746877519115
+  },
+  {
+   "case": "x-a133dff312",
+   "suite": "distractors-31415",
+   "root": "appointment-api",
+   "top": "appointment-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.005546571690800972
+  },
+  {
+   "case": "x-a3356e41f8",
+   "suite": "distractors-31415",
+   "root": "twin-registry",
+   "top": "twin-registry",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.00388065517792191
+  },
+  {
+   "case": "x-a4e2031b69",
+   "suite": "distractors-31415",
+   "root": "limits-api",
+   "top": "limits-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-a68ce5ce54",
+   "suite": "distractors-31415",
+   "root": "parcel-tracker",
+   "top": "parcel-tracker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.024919640382993657
+  },
+  {
+   "case": "x-a8e972c288",
+   "suite": "distractors-31415",
+   "root": "coverage-check",
+   "top": "coverage-check",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.026828626396521393
+  },
+  {
+   "case": "x-ae62362bf4",
+   "suite": "distractors-31415",
+   "root": "notify-hub",
+   "top": "notify-hub",
+   "correct": true,
+   "conf": 0.9948904859563676,
+   "margin": -0.005109514043632357
+  },
+  {
+   "case": "x-b1905844c1",
+   "suite": "distractors-31415",
+   "root": "fares-db",
+   "top": "fares-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-b2042274ae",
+   "suite": "distractors-31415",
+   "root": "rx-router",
+   "top": "rx-router",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-b32cf66c37",
+   "suite": "distractors-31415",
+   "root": "license-check",
+   "top": "license-check",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-b3e43cf060",
+   "suite": "distractors-31415",
+   "root": "chat-relay",
+   "top": "chat-relay",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.02476678810923827
+  },
+  {
+   "case": "x-b46bef0339",
+   "suite": "distractors-31415",
+   "root": "gds-bridge",
+   "top": "gds-bridge",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-b4a01dff99",
+   "suite": "distractors-31415",
+   "root": "session-kv",
+   "top": "session-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0016148824653351435
+  },
+  {
+   "case": "x-b7e063c597",
+   "suite": "distractors-31415",
+   "root": "account-api",
+   "top": "account-api",
+   "correct": true,
+   "conf": 0.9842724559584312,
+   "margin": 0.002812558707007695
+  },
+  {
+   "case": "x-b90cd76a9f",
+   "suite": "distractors-31415",
+   "root": "fraud-score",
+   "top": "fraud-score",
+   "correct": true,
+   "conf": 0.9607996047557068,
+   "margin": -0.006487407959951508
+  },
+  {
+   "case": "x-c28c9f0254",
+   "suite": "distractors-31415",
+   "root": "ad-picker",
+   "top": "ad-picker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-c3c644745d",
+   "suite": "distractors-31415",
+   "root": "records-api",
+   "top": "records-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-c40b90919c",
+   "suite": "distractors-31415",
+   "root": "statement-gen",
+   "top": "statement-gen",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.027980148158313067
+  },
+  {
+   "case": "x-c573ff12c1",
+   "suite": "distractors-31415",
+   "root": "fx-quote",
+   "top": "fx-quote",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0033562058196418
+  },
+  {
+   "case": "x-c616cf548e",
+   "suite": "distractors-31415",
+   "root": "route-planner",
+   "top": "route-planner",
+   "correct": true,
+   "conf": 0.9909995624024159,
+   "margin": -0.007078029782125461
+  },
+  {
+   "case": "x-c899dfac7d",
+   "suite": "distractors-31415",
+   "root": "rank-board",
+   "top": "rank-board",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0019348701802440749
+  },
+  {
+   "case": "x-c96edb72f7",
+   "suite": "distractors-31415",
+   "root": "parcel-tracker",
+   "top": "depot-sync",
+   "correct": false,
+   "conf": 0.9706684274457946,
+   "margin": -0.011005338089334682
+  },
+  {
+   "case": "x-cb1e2b806b",
+   "suite": "distractors-31415",
+   "root": "gds-bridge",
+   "top": "gds-bridge",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.007333333333333303
+  },
+  {
+   "case": "x-d17febfcd0",
+   "suite": "distractors-31415",
+   "root": "origin-store",
+   "top": "origin-store",
+   "correct": true,
+   "conf": 0.9955778090158988,
+   "margin": -0.0013069465203945363
+  },
+  {
+   "case": "x-d21a3e2a60",
+   "suite": "distractors-31415",
+   "root": "limits-api",
+   "top": "limits-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-d729b0105d",
+   "suite": "distractors-31415",
+   "root": "notify-hub",
+   "top": "notify-hub",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.01565536109204413
+  },
+  {
+   "case": "x-d7614ec559",
+   "suite": "distractors-31415",
+   "root": "chat-relay",
+   "top": "chat-relay",
+   "correct": true,
+   "conf": 0.977544270052892,
+   "margin": -0.017121559439867817
+  },
+  {
+   "case": "x-d7f0ad32f5",
+   "suite": "distractors-31415",
+   "root": "label-maker",
+   "top": "label-maker",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.024517587308130362
+  },
+  {
+   "case": "x-dc125a9fb8",
+   "suite": "distractors-31415",
+   "root": "route-planner",
+   "top": "route-planner",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.022400923503390846
+  },
+  {
+   "case": "x-e0eab80564",
+   "suite": "distractors-31415",
+   "root": "geo-kv",
+   "top": "geo-kv",
+   "correct": true,
+   "conf": 0.9933008765168183,
+   "margin": -0.00669912348318169
+  },
+  {
+   "case": "x-e2aeb45d63",
+   "suite": "distractors-31415",
+   "root": "license-check",
+   "top": "license-check",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.03493665533366197
+  },
+  {
+   "case": "x-e5a1c0bf84",
+   "suite": "distractors-31415",
+   "root": "audit-journal",
+   "top": "audit-journal",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.02621824045115173
+  },
+  {
+   "case": "x-e711597aba",
+   "suite": "distractors-31415",
+   "root": "firmware-api",
+   "top": "firmware-api",
+   "correct": true,
+   "conf": 0.9912808731814869,
+   "margin": -0.006468368259625823
+  },
+  {
+   "case": "x-e9199ce6af",
+   "suite": "distractors-31415",
+   "root": "geo-kv",
+   "top": "geo-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-ea0258de9d",
+   "suite": "distractors-31415",
+   "root": "media-meta-db",
+   "top": "media-meta-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.015719125161539726
+  },
+  {
+   "case": "x-eaf9521775",
+   "suite": "distractors-31415",
+   "root": "seat-map",
+   "top": "seat-map",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.010120605396201965
+  },
+  {
+   "case": "x-ebd139477f",
+   "suite": "distractors-31415",
+   "root": "rx-router",
+   "top": "rx-router",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-ecf69800e2",
+   "suite": "distractors-31415",
+   "root": "scan-stream",
+   "top": "scan-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.003972077802087526
+  },
+  {
+   "case": "x-f01260c315",
+   "suite": "distractors-31415",
+   "root": "event-stream",
+   "top": "event-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.011028651755525254
+  },
+  {
+   "case": "x-f2567f7c2e",
+   "suite": "distractors-31415",
+   "root": "media-meta-db",
+   "top": "media-meta-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0031075293421073402
+  },
+  {
+   "case": "x-f26a589f6e",
+   "suite": "distractors-31415",
+   "root": "rate-kv",
+   "top": "rate-kv",
+   "correct": true,
+   "conf": 0.9958948912487983,
+   "margin": -0.004105108751201736
+  },
+  {
+   "case": "x-f348d3aacb",
+   "suite": "distractors-31415",
+   "root": "event-stream",
+   "top": "event-stream",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-f375c8dfb6",
+   "suite": "distractors-31415",
+   "root": "rules-engine",
+   "top": "rules-engine",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.009668551957206506
+  },
+  {
+   "case": "x-f6f52e1dc3",
+   "suite": "distractors-31415",
+   "root": "shipments-pg",
+   "top": "shipments-pg",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-f7144611fa",
+   "suite": "distractors-31415",
+   "root": "series-db",
+   "top": "series-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-f76fb10867",
+   "suite": "distractors-31415",
+   "root": "fares-db",
+   "top": "fares-db",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.008707344406397977
+  },
+  {
+   "case": "x-f98ab50596",
+   "suite": "distractors-31415",
+   "root": "rate-kv",
+   "top": "rate-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.01100000000000001
+  },
+  {
+   "case": "x-fa084da1b1",
+   "suite": "distractors-31415",
+   "root": "session-kv",
+   "top": "session-kv",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-fb4d1e24ee",
+   "suite": "distractors-31415",
+   "root": "fx-quote",
+   "top": "fx-quote",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-fc4571929b",
+   "suite": "distractors-31415",
+   "root": "parcel-tracker",
+   "top": "parcel-tracker",
+   "correct": true,
+   "conf": 0.9778114301057832,
+   "margin": -0.009086055770685442
+  },
+  {
+   "case": "x-fc631d76cd",
+   "suite": "distractors-31415",
+   "root": "origin-store",
+   "top": "origin-store",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0027856763820575114
+  },
+  {
+   "case": "x-fd00c53c5f",
+   "suite": "distractors-31415",
+   "root": "fleet-api",
+   "top": "fleet-api",
+   "correct": true,
+   "conf": 1.0,
+   "margin": 0.0
+  },
+  {
+   "case": "x-fe1c136b0a",
+   "suite": "distractors-31415",
+   "root": "ingest-api",
+   "top": "ingest-api",
+   "correct": true,
+   "conf": 0.9889740472950801,
+   "margin": -0.008227078256309417
+  }
+ ]
+}

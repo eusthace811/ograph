@@ -2,6 +2,7 @@
 name = "ograph-bench"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 
@@ -37,3 +38,7 @@ path = "src/purekg_bench.rs"
 [[bin]]
 name = "confirm_eval"
 path = "src/confirm_eval.rs"
+
+[[bin]]
+name = "template_census"
+path = "src/template_census.rs"

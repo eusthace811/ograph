@@ -1,0 +1,21 @@
+reference fresh: 1129 quads, clean harvest 1091 ms
+reference update: 1137 quads, clean harvest 1031 ms
+
+200 rounds, 163 killed before the harvest exited, 0 failed
+
+| mode | kill point (batches committed) | rounds |
+|---|---|---|
+| fresh | 0 | 4 |
+| fresh | 1 | 1 |
+| fresh | 2 | 1 |
+| fresh | 3 | 1 |
+| fresh | 4 | 66 |
+| fresh | 6 | 2 |
+| fresh | 9 | 1 |
+| fresh | 11 | 3 |
+| fresh | 13 | 1 |
+| update | 0 | 3 |
+| update | 3 | 79 |
+| update | 16 | 1 |
+
+distinct kill points: 12; verdict: PASS

@@ -1,0 +1,119 @@
+Bundle arm: do graph facts in one prompt beat a model that calls ograph's tools?
+Written and committed before the arm's code and before any run (2026-11-29).
+
+Why. The ontology-driven-observability notebook found that graph facts placed in one prompt beat
+a tool-using specialist team at a seventeenth of the cost. Here the mcp arm (Claude Code with only
+ograph's MCP tools) scores below the chains floor (docs/EVIDENCE.md lane F;
+agent-rca-haiku.txt, distractor-haiku.txt). This tells whether the tool loop or the facts are the
+problem: a model that gets the same facts with no tools either matches the floor, beats mcp, or
+does neither.
+
+Arms (scripts/eval/agent_rca_eval.py):
+  bundle  new. One headless `claude -p` call with no tools (`--tools ""`, no MCP server, the
+          harness's isolation flags and init check). Its prompt is the agent arms' question and
+          ROOT line, with the output of `ograph chains INC --json --top 5` and
+          `ograph before INC --json`, run in the case's harvested workspace, pasted below it.
+          Nothing else from the workspace reaches the model. The pasted text goes through the
+          same leak scan as tool output.
+  mcp     as it is: Claude Code with only ograph's MCP tools and scripts/agent/SKILL.md.
+  chains  as it is: rank 1 of `ograph chains --rank chain`, no model.
+Scoring is the harness's own: the application on the reply's last `ROOT:` line against the label
+(AC@1). Tokens and cost are claude's own report (result event, total_cost_usd).
+
+Settings: --runner claude, --model claude-haiku-5-5, --runs 1, binary a release build of this
+branch, configuration as each case ships.
+
+Data:
+  R  RCAEval RE2-OB reps 2-3, the 60 held-out cases (new option --reps 2,3 selects them).
+  D  distractor dev suite: examples/distractors/generate.py --seed 2026 --per-type 7 (35 cases),
+     run through scripts/eval/distractor_eval.py run.
+
+Budget. The whole lane stays under $15 of model spend. First a pilot of 3 RCAEval cases with
+bundle and mcp, in its own --out (not counted). If the mean cost per run times the model runs
+still to do (95 cases x 2 arms) exceeds $13, the case set is cut, R first to its first rep (30
+cases), and that cut is stated with the results. --run-budget is set to 0.50 per run as a cap,
+which no run of either arm has come near (mcp median $0.004 per run in distractor-haiku.txt).
+
+Reported, per suite and pooled over R and D: AC@1 per arm; the exact two-sided sign test on
+per-case outcomes for bundle against mcp and bundle against chains (better, worse, equal; voided
+cases dropped from that pair); median tokens and total cost per arm; for bundle and mcp, how many
+runs departed from chains rank 1 and how many of those were right, and how often rank 1 was right
+on them.
+
+Decision, on the pooled 95 cases (or the cut set), bundle against mcp:
+  - Recommend bundle as the investigation pattern in the skill (a proposal written below; the
+    skill does not change in this lane) if either
+      (a) bundle is better on more cases than it is worse, with sign test p < 0.05, or
+      (b) bundle AC@1 >= mcp AC@1, the sign test gives p >= 0.05, and bundle's cost per run is
+          lower than mcp's.
+  - Otherwise do not recommend it; the result is recorded as it is.
+Bundle against chains is reported and read, not gated: if bundle departs from rank 1 and is
+wrong more often than right, the facts alone mislead the model too, and the proposal says so.
+
+The arm and the --reps option stay in the harness whichever way the decision goes: they are eval
+code, not product code.
+
+Results are appended below this line, unedited above.
+
+Results (2026-11-29, harness at c18e3c2, binary a release build of a876928; one run per case).
+
+Pilot: 3 RCAEval cases (--sample 3), bundle $0.0021-0.0033 and mcp $0.0030-0.0037 per run, so the
+full set was run with no cut. The pilot rows are not counted. Total model spend of the lane: $0.56
+($0.54 here and $0.02 in the pilot). No run was voided (0 of 285 leaks or errors), and every
+bundle run's init showed no tools and no MCP server.
+
+R  RCAEval reps 2-3, 60 cases
+
+| arm | AC@1 | median tokens | cost | departs from chains rank 1 | of those right | rank 1 right on them |
+|---|---|---|---|---|---|---|
+| bundle | 46/60 (0.77) | 10174 | $0.14 | 12 | 0 | 10 |
+| mcp | 48/60 (0.80) | 51775 | $0.22 | 12 | 1 | 9 |
+| chains | 56/60 (0.93) | 0 | $0 | - | - | - |
+
+bundle against mcp: better on 2, worse on 4, equal on 54 (sign test p = 0.688)
+bundle against chains: better on 0, worse on 10, equal on 50 (p = 0.002)
+mcp against chains: better on 1, worse on 9, equal on 50 (p = 0.021)
+
+D  distractor dev suite, seed 2026, 35 cases
+
+| arm | AC@1 | median tokens | cost | departs from chains rank 1 | of those right | rank 1 right on them |
+|---|---|---|---|---|---|---|
+| bundle | 26/35 (0.74) | 8270 | $0.06 | 12 | 3 | 8 |
+| mcp | 29/35 (0.83) | 49301 | $0.12 | 10 | 4 | 6 |
+| chains | 31/35 (0.89) | 0 | $0 | - | - | - |
+
+bundle against mcp: better on 0, worse on 3, equal on 32 (p = 0.250)
+bundle against chains: better on 3, worse on 8, equal on 24 (p = 0.227)
+mcp against chains: better on 4, worse on 6, equal on 25 (p = 0.754)
+By distractor type, bundle / mcp / chains: chronic 7/7 7/7 7/7, deploy 5/7 7/7 5/7, alert 7/7 7/7
+6/7, sparse 0/7 1/7 7/7, precedent 7/7 7/7 6/7. On sparse, bundle answered the planted
+distractor 7 times and mcp 6 times.
+
+Pooled, 95 cases
+
+| arm | AC@1 | median tokens | total tokens | cost per run | departs from rank 1: right / wrong |
+|---|---|---|---|---|---|
+| bundle | 72/95 (0.758) | 9677 | 936889 | $0.0021 | 3 / 21 (rank 1 right on 18) |
+| mcp | 77/95 (0.811) | 51239 | 5420015 | $0.0036 | 5 / 17 (rank 1 right on 15) |
+| chains | 87/95 (0.916) | 0 | 0 | $0 | - |
+
+bundle against mcp: better on 2, worse on 7, equal on 86 (sign test p = 0.180)
+bundle against chains: better on 3, worse on 18, equal on 74 (p = 0.0015)
+mcp against chains: better on 5, worse on 15, equal on 75 (p = 0.041)
+
+Per-case rows: scripts/eval/agent_rca_eval.py --report-only on the --out directories (kept in the
+session scratchpad, not committed, like the case data).
+
+Decision: not recommended. (a) fails: bundle is worse than mcp on more cases than it is better
+(2 against 7). (b) fails: bundle AC@1 0.758 is below mcp's 0.811, although it costs 42% less per
+run and reads a fifth of the tokens. The skill does not change.
+
+Reading. The tool loop is not what costs mcp its accuracy. With the same facts and no tools the
+model does no better, and both model arms lose to chains rank 1 for the same reason: they leave
+it, and when they do they are wrong 38 times in 46 (bundle 21 of 24, mcp 17 of 22), while rank 1
+was right on 33 of those 46. A wrong bundle reply on RCAEval c-025a43e8ef shows the pattern: it
+picks the earliest anomaly on the path (a cartservice memory anomaly at severity 0.13 with no
+known pair) over rank 1 (checkoutservice, score 1.0), reasoning that the earliest event is the
+origin. On the sparse distractors both arms take the planted application nearly every time. So
+the facts alone mislead the model as well. The next lever is the instruction on when to leave
+rank 1, not the delivery of the facts; that needs its own gated lane.

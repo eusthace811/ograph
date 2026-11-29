@@ -405,6 +405,23 @@ fn code_lists_the_lines_and_the_commits_behind_an_incident() {
 }
 
 #[test]
+fn a_write_up_that_names_a_later_incident_is_withheld() {
+    let incidents = format!(r#"[{{"id":"INC-1","title":"Checkout failing: ledger-db connection pool exhausted","service":"checkout","opened":{T},"severity":"SEV1","status":"open"}},{{"id":"INC-22","title":"Checkout failing again","service":"checkout","opened":{},"severity":"SEV2","status":"resolved"}}]"#, T + 3600);
+    let writeup = "shop/docs/postmortems/2026-01-ledger-pool.md";
+    let code = |name: &str, body: &str| {
+        // `--about` returns shop/compose.yml as a file; here it is prose that names an incident too.
+        let root = workspace(name, &format!("{CATALOG}{CODE}{EVERYTHING}"), &[("incidents.json", &incidents), ("logs.jsonl", &logs()), (writeup, body), ("shop/compose.yml", body)]);
+        harvest(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let answer = serde_json::to_value(ws.code(&ws.store.snapshot().unwrap(), "INC-1", 5).unwrap()).unwrap();
+        let files: Vec<String> = answer["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap().to_owned()).collect();
+        (answer["writeups"].as_array().unwrap().len(), answer.get("writeups_withheld").cloned(), files)
+    };
+    assert_eq!(code("writeup-later", "# INC-22: the ledger pool was exhausted again\n"), (0, Some(serde_json::json!(["shop/compose.yml", writeup])), vec!["shop/services/payments/pool.py".to_owned()]));
+    assert_eq!(code("writeup-earlier", "# The ledger pool was exhausted\n"), (1, None, vec!["shop/services/payments/pool.py".to_owned(), "shop/compose.yml".to_owned()]));
+}
+
+#[test]
 fn code_adds_the_files_and_write_ups_ogrep_finds_for_the_incident() {
     let root = workspace("code-search", &format!("{CATALOG}{CODE}{EVERYTHING}"), &[("logs.jsonl", &logs()), ("errors.jsonl", &errors())]);
     harvest(&root);
@@ -555,4 +572,24 @@ fn the_server_watches_the_head_log_of_a_code_repository() {
     assert_eq!(ograph_core::enrich::files(&ws.root, code), [root.join("shop/.git/logs/HEAD")]);
     std::fs::remove_dir_all(root.join("shop/.git")).unwrap();
     assert!(ograph_core::enrich::files(&ws.root, code).is_empty());
+}
+
+#[test]
+fn a_log_event_and_the_verdict_on_its_chain_survive_a_log_that_grew() {
+    let root = workspace("log-grows", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &logs())]);
+    harvest(&root);
+    let events = || values(&root, "SELECT ?e WHERE { ?e a evt:LogError }");
+    let before = events();
+    assert_eq!(before.len(), 1);
+    Workspace::open(&root).unwrap().verdict("id:chain/inc-1-1", true, "oncall", &[]).unwrap();
+    // Later lines that differ in one word generalise the burst's template.
+    let mut grown = logs();
+    for i in 0..3 {
+        grown += &format!("{{\"ts\":{},\"service\":\"payments\",\"level\":\"info\",\"message\":\"ledger-db connection pool drained after 3000ms waiting=7{i}\"}}\n", T - 50 + i);
+    }
+    std::fs::write(root.join("logs.jsonl"), grown).unwrap();
+    harvest(&root);
+    assert_eq!(values(&root, "SELECT ?t WHERE { ?e a evt:LogError ; evt:template ?t }"), ["ledger-db connection pool <*> after <*> <*>"]);
+    assert_eq!(events(), before);
+    assert_eq!(values(&root, "SELECT ?root WHERE { ?v rca:onChain ?c . ?c corr:rootCause ?root . ?c corr:rank 1 }"), before);
 }

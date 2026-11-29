@@ -1,0 +1,97 @@
+Train Ticket chain ranking: does preferring the callee among tied applications generalize?
+Written and committed before any held-out or cross-suite run of the change (2026-11-29).
+
+Why. docs/evidence/rcaeval-more.txt measured chain AC@1 0.61 on RE2-TT, below metric BARO
+(0.67), and found that the incident opens on a gateway (ts-ui-dashboard depends on 38
+services), so every anomalous service closes its chain at time 1.00 and severity 1.00 and many
+tie at score 1.000. 15 of 35 misses lose at a score gap of 0 and are decided by earlier onset;
+ts-admin-travel-service, a transitive caller of the faulty travel, train and route services,
+wins 11 of them by starting a few seconds earlier.
+
+Change. In chain ranking, among applications whose scores tie (the same quantized score), an
+application that depends, within `depth` catalog hops at the incident's time, on another
+application of that tie ranks below the ones that do not. The key goes right after the score,
+before breadth and onset; own_degradation's explains still moves an application above those it
+explains afterwards. Nothing else changes: no constant, weight or window, and scores, chains
+and confidences are as before.
+
+Mechanism. A fault spreads from a callee to its callers: a caller's latency includes the time it
+waits on the callee, so a slow or failing callee makes its callers anomalous, not the reverse.
+When two applications are equally anomalous and one depends on the other, the callee's fault
+explains both, the caller's explains only itself. Onset cannot order them: the metrics are
+sampled, and a caller's p90 often crosses its band before the callee's own series does (the
+admin service at +14 s against the train service at +27 s in c-602eb7dcc9). The dependency
+direction is already in the graph; the tie-break reads it only when the score has nothing left
+to say.
+
+Development (TT rep 1 only, 30 cases, the only data looked at). Two placements were tried, with
+the binary on reference-review-fixes (f6281ee) and the stores as exported:
+  baseline                                         16/30
+  1. tied-callee key before breadth                20/30 (4 newly right, 0 newly wrong)
+  2. after breadth, only between equal breadth     20/30 (4 newly right, 0 newly wrong)
+Chosen: 1, the simpler rule (no breadth condition). Newly right: c-50e28a1929, c-b22c4e1832,
+c-be71b41b30, c-dcfca094a2. Three more misses move up but stay wrong because a database the
+true service calls explains it (train-mongo; own_degradation, unchanged here).
+
+Method for the held run. Baseline binary: f6281ee, release build. Candidate: this branch,
+release build. One run each, configuration as each case ships. For RCAEval suites the baseline
+run harvests fresh (`rcaeval_score.py` without --reuse) and the candidate run scores the same
+stores with --reuse, so only ranking differs. Per case, "right" is chain rank 1 equal to the
+labelled root.
+
+Pass rule, fixed now. The change ships only if all of these hold:
+  1. RE2-TT reps 2-3 (60 cases, held out): newly right > newly wrong, and the exact two-sided
+     sign test on (newly right, newly wrong) gives p < 0.05.
+  2. No more newly-wrong than newly-right cases on each of:
+     RE2-OB all 90 cases, and RE2-OB reps 2-3 (60);
+     RE2-SS (90);
+     RE3-OB (30);
+     the distractor held suite (examples/distractors/generate.py --seed 31415 --per-type 30,
+     150 cases, scored by scripts/eval/chain_calibration.py);
+     similar_eval (scripts/eval/similar_eval.py on data/rcaeval-cases, per-incident hits).
+  3. The demo (examples/demo, fresh harvest) still ranks ledger-db first for INC-5377.
+  If it passes: REFERENCE.md's chains row and the README results rows get the measured
+  numbers. If it fails: the product code is reverted; this file, its results and the scripts
+  stay on record.
+
+Results are appended below this line, unedited above.
+
+RESULT (2026-11-29): FAIL on criteria 1 and 2. The product code is reverted (b2cee71); this
+file, scripts/eval/flips.py and the per-case files in tt-ranking/ stay on record.
+Binaries: baseline f6281ee, candidate 172bafc, release builds (sha1 9b745a22 and ef97c5f0).
+Baseline harvests were fresh; the candidate scored the same stores (--reuse). Per-case flips:
+tt-ranking/flips.txt (scripts/eval/flips.py); TT chain rankings: tt-ranking/re2tt-{base,new}.json.
+
+  | check                         | n   | baseline | candidate | right | wrong | verdict              |
+  | RE2-TT reps 2-3 (held out)    | 60  | 39 0.650 | 44 0.733  | 6     | 1     | FAIL: sign p 0.125   |
+  | RE2-OB all                    | 90  | 84 0.933 | 83 0.922  | 1     | 2     | FAIL                 |
+  | RE2-OB reps 2-3               | 60  | 56 0.933 | 55 0.917  | 1     | 2     | FAIL                 |
+  | RE2-SS                        | 90  | 76 0.844 | 80 0.889  | 4     | 0     | pass                 |
+  | RE3-OB                        | 30  | 23 0.767 | 23 0.767  | 0     | 0     | pass                 |
+  | distractors held (seed 31415) | 150 | 143      | 145       | 2     | 0     | pass                 |
+  | similar_eval                  | 89  | 82       | 82        | 0     | 0     | pass (rows identical)|
+  | demo INC-5377 rank 1          |     | ledger-db| ledger-db |       |       | pass                 |
+  For context, not gating: RE2-TT rep 1 (dev) 16 -> 20, all 90 TT cases 55 -> 64 (0.611 ->
+  0.711, 10 right, 1 wrong, sign p 0.012); distractor dev suite 31 -> 32 of 35.
+
+Findings.
+  1. Where the premise holds the change works. Every TT flip to right is the pattern it was
+     built for: ts-admin-travel-service (4 of 6 held-out), ts-seat-service or ts-food-service,
+     a caller of the faulty service, beaten on a tie at 1.000. Sock Shop gains 4 the same way
+     (orders, the caller of payment and user, wins 3 of them in the baseline).
+  2. The premise fails for network faults on a caller. Both RE2-OB regressions are
+     checkoutservice faults (c-90376d73d9 loss, c-ce14e33b0b delay) where its callees,
+     paymentservice and emailservice, also turn anomalous and tie at 1.000: losing or delaying
+     the caller's requests changes the traffic its callees see. In c-90376d73d9
+     paymentservice's anomaly starts at +292 s, 282 s after checkoutservice's (+10 s), so it is
+     no sampling-noise near-tie. The single TT regression, c-7b460f6c8d (delay on
+     ts-travel-service, ts-route-service its callee wins), is the same shape.
+  3. The held-out TT gain was underpowered for the rule as written: 60 cases hold 21 baseline
+     misses, and only near-tie losses to a caller can move. p < 0.05 two-sided needs 6-0 or 8-1;
+     6-1 gives 0.125.
+  4. What a follow-up could test (not tried here, and it adds a constant): apply the tie-break
+     only when the two onsets lie within a few sampling steps of each other. That would drop
+     the c-90376d73d9 regression (282 s apart) but not c-ce14e33b0b (emailservice and
+     checkoutservice both at +11 s). The gains seen in development had onsets 0 to 16 s apart;
+     the others were not checked. It would need its own gate on fresh held-out data, since
+     every suite here has now been looked at with this change.

@@ -1,0 +1,1 @@
+n 90  base 76/90 = 0.844  new 76/90 = 0.844  newly right 0  newly wrong 0  sign p 1.0000

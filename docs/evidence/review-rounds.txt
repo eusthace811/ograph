@@ -1,0 +1,118 @@
+Five rounds of code review and simplification on reference-review-fixes (2026-11-29).
+
+Each round: /code-review of main...HEAD, then a simplification review (reuse, simplification,
+efficiency, altitude). A finding was changed only after it was checked against the code, or
+reproduced, and only when the change could not move a ranking.
+
+Fixed (commits 03557e4..8d848b8):
+  - A plain-text log whose lines start with [timestamp] failed its whole harvest: the OTLP probe
+    parsed it as a JSON array. Reproduced on the demo before the fix.
+  - A gauge that creeps up through its baseline was read as a counter, and as deltas a lasting
+    jump was one point, too short for an episode. Counters now also need a counter name
+    (_total, _count, _sum, _bucket). Test a_rising_gauge_that_jumps_and_stays_is_one_episode.
+  - similar listed chat threads started after the incident under investigation opened, or of
+    unknown time, which can hand over the answer.
+  - OTLP: an export request that does not parse is left out and counted; a file with none
+    readable, a truncated first request or an array cut off mid-write fails the file, so the
+    harvest keeps last time's facts.
+  - A new store's rename is synced to disk (best effort), and the crash test kills its child
+    mid-creation again on even rounds.
+  - Lookbacks that are not whole minutes are named in seconds (before, chronic, why).
+  - Scripts: flips.py counts a missing case as wrong, rank1_gate.py refuses mixed labels,
+    rcaeval_export.py reinstalls a changed fixture, chain_calibration.py guards empty splits.
+  - Simplifications: one write-lock function, read_text for write-ups, no leftover parent vector,
+    OTLP counts in Flat, one lookback formatter.
+
+Not changed, with the reason: OTLP evidence #N counts spans (documented); INC4388 without a dash
+(same rule as discussions); beyond_window uses before's own settings; two Drain templates with one
+first line (need the same first millisecond); OTLP non-request JSON lines; the calibration
+fallback (pre-registered in chain-calibration.txt); the Storefront title in exports (chains do not
+read it; re-export is 24 GB); a Batch.left_out redesign (a missed site would wipe a graph).
+
+Evals on 08e8013, then OTLP parity, RE2-OB and the crash harvest again on 8d848b8, all against
+the integration build's per-case results in merged-14/h2h:
+  RE2-OB 84/90, RE2-SS 76/90, RE3-OB 23/30, RE2-TT 55/90 chain AC@1; ranked lists of all four
+    methods identical in every case of every suite (0 flips).
+  chain_calibration: 275 rows identical (top, conf, margin); held distractors 143/150, Brier
+    0.0521 vs constant 0.0512.
+  similar_eval 82/89, held 59/60. OTLP parity 90 cases, 0 differ. skill_coverage PASS.
+  Demo INC-5377 ranks ledger-db first (0.944).
+  crash_harvest.py 200 rounds: 141 killed before exit, 0 failed, 21 kill points: PASS.
+  cargo test --workspace --release and clippy clean.
+
+Rounds 6-10 (2026-11-29), with a stricter bar: change only a finding with a concrete failure,
+reproduced on the release binary where it could be, whose fix cannot move a ranking.
+
+Fixed (54e73ef..ca42113):
+  - A pretty-printed OTLP request cut off mid-write read as plain lines (the round-3 guard looked
+    for the OTLP key on the first line, "{"); the start of the text is checked now.
+  - The crash test's poll for the short-lived .new file falls back to the store, so it cannot
+    hang on a missed window.
+  - ograph code leaked the incident's own postmortem, reproduced with the release binary and
+    ogrep 0.4.1, in four ways, each closed: (1) through `files`, since ogrep --about ranks prose
+    (it put the postmortem first, "confident"); (2) for a code source in a git subdirectory,
+    since --similar-incidents gives paths from the repository top, which ograph doubled and
+    could not read; (3) a write-up elsewhere in the repository, outside the code source, kept a
+    path that does not exist (now not listed); (4) a postmortem filed under its incident's id in
+    its file or folder name. files_confidence is left out only when ogrep's first file is
+    withheld.
+
+Not changed, with the reason: MCP descriptions repeat the 5 and 200 the code sets (no behaviour);
+a counter-named gauge such as db_connection_count (heuristic edge); chronic marks across log
+files whose first lines differ (annotation only, no score or rank); the bundle arm's budget
+retry (arm reverted); --reps with --sample (no recorded run mixes them); OTLP explicit nulls
+(rare in exports); --top returning fewer files after withholding; one-digit incident ids
+(the id rule is deliberate); write-ups listed twice when one code source is inside another
+(files already did; leaks nothing).
+
+Full eval and benchmark on ca42113 (binaries copied before the runs), against the integration
+build 25014cb's per-case results in merged-14/h2h:
+  RCAEval chain AC@1: RE2-OB 84/90, RE2-SS 76/90, RE3-OB 23/30, RE2-TT 55/90. Ranked lists of
+    chain, propagation, zmax and sparql_meanshift identical in every case of every suite.
+  chain_calibration: 275 rows identical (top, conf, margin); held 210 cases AC@1 0.948.
+  similar_eval 82/89, held 59/60. OTLP parity 90 cases, 0 differ. skill_coverage PASS.
+  crash_harvest.py 200 rounds: 157 killed before exit, 0 failed, 20 kill points: PASS.
+  gateway_eval PASS. SHACL core 98/98. known_at_gate PASSED. pi and MCP contracts PASS.
+  Demo INC-5377: ledger-db first (0.944). cargo test --workspace --release and clippy clean.
+  store_ab.py, 5 runs per build taking turns, 25014cb against ca42113: load 13.0 s / 12.7 s,
+    W1/W2/W3 SPARQL and native, re-harvests and size within 2%, 0 mismatches. open read 1.19x
+    and 1.20x in two runs; with the builds' order swapped it read 0.86x (ca42113 3.44 ms,
+    25014cb 4.01 ms): the build that runs second opens about 0.6 ms slower, and the open path
+    has no code change since 25014cb (store.rs changed only lock sharing and the sync after a
+    new store's rename).
+
+After the rounds (2026-11-29):
+  - Proposed, then not done: dating write-ups by when git first added them, in place of the
+    incident ids they name. code_eval.py commits its write-ups on the day it runs, after the
+    incidents it dates in May 2026, and a repository that migrated or squashed its docs does
+    the same, so every past write-up would be withheld. The id rule never withholds a write-up
+    of an earlier incident, so it stays.
+  - The OTLP probe's four guards (array cut off, text that only looks like JSON, truncated first
+    request, pretty-printed request) are one rule now: OTLP when the text starts as JSON and
+    names resourceSpans or resourceLogs in its first 4 KB, then read strictly. Every otlp test
+    passes unchanged; OTLP parity 90 cases, 0 differ; RE2-OB, RE2-SS, RE3-OB and RE2-TT ranked
+    lists of all four methods identical in every case; demo INC-5377 ledger-db first; a
+    [timestamp] plain-text log still harvests.
+
+Release check on 5a0eedb (binaries copied before the runs; per case against 25014cb):
+  Builds: cargo +1.90.0 test --workspace --release passes (the stated minimum); cargo check
+    --all-targets for x86_64-pc-windows-msvc and x86_64-unknown-linux-gnu clean. Windows is
+    type-checked only; its tests run in CI.
+  RCAEval RE2-OB 84/90, RE2-SS 76/90, RE3-OB 23/30, RE2-TT 55/90, 0 errors; ranked lists of all
+    four methods identical in every case. chain_calibration 275 rows identical. similar_eval
+    82/89 (held 59/60). OTLP parity 0 of 90 differ. skill_coverage, gateway, SHACL 98/98,
+    known_at (90 of 90), pi and MCP contracts: PASS. crash_harvest 200 rounds, 150 killed,
+    0 failed. Demo: ledger-db first, no DEGRADED source.
+  code_eval.py and code_history_eval.py on a fresh clone of open-telemetry/opentelemetry-demo
+    (2546 commits), 25014cb and 5a0eedb: reports identical apart from timings; write-ups ranked
+    first 30/36 by both.
+  store_ab.py, 5 runs each, taking turns: every metric within 5% (load 12.8 s both; W1/W2/W3
+    within 2%), 0 mismatches.
+
+Pre-merge review of PR #1: the one-rule OTLP probe took a flat JSON-lines file for OTLP when a
+line nested a "resourceLogs" payload, or when byte 4096 split a character and the whole file was
+scanned for the key; every flat line then parsed as an empty request and the file's events were
+dropped without a note. Fixed: the head is cut at a character boundary, a file whose first
+record parses without a top-level OTLP key is flat, and only a request with spans or logs counts
+as read. Tests for both cases fail without the fix. OTLP parity 0 of 90 differ; RE2-OB, RE2-SS,
+RE3-OB, RE2-TT ranked lists identical in every case; demo unchanged; Rust 1.90 builds.

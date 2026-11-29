@@ -7,6 +7,8 @@ Each case is one incident with a known root-cause application. Each arm answers 
   skill   headless pi with skills/ograph, bash and read, `ograph` on PATH
   raw     headless pi with bash and read over the raw source files; no store, no `ograph`
   chains  no agent: rank 1 of `ograph chains`, the floor
+  bundle  one claude call with no tools: the question with the output of `ograph chains INC --json
+          --top 5` and `ograph before INC --json` pasted below it (--runner claude only)
 
 --runner claude runs the agent arms in headless Claude Code (`claude -p`) instead of pi, with
 the same tools and text per arm: mcp gets only ograph's MCP server (`ograph serve --mcp`, the
@@ -41,7 +43,7 @@ Usage:
       [--reference rcaeval_score.json] [--misses] [--parallel 4] [--work DIR] [--fresh]
       [--guidance parent=REV,candidate=REV --arms mcp@parent,mcp@candidate,chains]
       [--holdout 25 --holdout-seed 13 --skip-sample]
-      [--runner claude --model claude-haiku-5-5 --run-budget 1.0]
+      [--runner claude --model claude-haiku-5-5 --run-budget 1.0] [--reps 2,3 --arms bundle,mcp,chains]
   agent_rca_eval.py --mirror-cases data/rcaeval-cases target/rcaeval-ref
       (a writable copy of the cases by symlink, to run rcaeval_score.py for --reference)
 
@@ -54,12 +56,24 @@ import argparse, collections, concurrent.futures, dataclasses, itertools, json, 
 HERE = pathlib.Path(__file__).resolve()
 REPO = HERE.parents[2]
 
-PROMPT = """Incident {incident} is open. The workspace for it is the current directory.
-
-Investigate it and tell me which application is the root cause: the one where the fault started, not the ones that only show its effects. Explain briefly what you found and the evidence for it.
+QUESTION = """tell me which application is the root cause: the one where the fault started, not the ones that only show its effects. Explain briefly what you found and the evidence for it.
 
 End your reply with one line in exactly this form:
 ROOT: <application name>"""
+
+PROMPT = "Incident {incident} is open. The workspace for it is the current directory.\n\nInvestigate it and " + QUESTION
+
+BUNDLE = """Incident {incident} is open. Below is the output of two ograph commands run on its workspace: `ograph chains {incident} --json --top 5`, the applications ranked as root causes, each with its best chain of events, and `ograph before {incident} --json`, the events before the incident on its application and the applications it depends on. You have no tools and nothing else.
+
+From these facts, """ + QUESTION + """
+
+<chains>
+{chains}
+</chains>
+
+<before>
+{before}
+</before>"""
 
 # The demo's story, from examples/demo/generate.py: the ledger-db pool exhausted (INC-4120, and
 # again for INC-5377 after its max_connections change), the checkout v4.1.0 release (INC-4388),
@@ -175,6 +189,13 @@ def rcaeval_cases(cases_dir, sample, seed):
     picks = [rng.choice(cells[c]) for c in sorted(cells)]
     rng.shuffle(picks)
     return [Case("rcaeval", cid, labels[cid]["incident"], labels[cid]["root"], cases_dir / cid) for cid in picks[:sample]]
+
+
+def rep_cases(cases_dir, reps):
+    """Every case whose repetition is in `reps`, in id order: the split chain_calibration.py
+    calls held (reps 2-3) or dev (rep 1)."""
+    labels = json.loads((cases_dir / "labels.json").read_text())
+    return [Case("rcaeval", cid, labels[cid]["incident"], labels[cid]["root"], cases_dir / cid) for cid in sorted(labels) if labels[cid].get("rep") in reps]
 
 
 def holdout_cases(cases_dir, n, seed, taken, rest=False):
@@ -400,11 +421,13 @@ def isolation_breach(init, want_tools, mcp):
 LIMIT = re.compile(r"usage limit|hit your limit|rate.?limit|limit reached|out of extra usage", re.I)
 
 
-def claude_answer(flags, first_on_path, want_tools, mcp=False):
+def claude_answer(flags, first_on_path, want_tools, mcp=False, prompt=None):
     """An arm that asks headless Claude Code. `flags(ctx)` are the arm's own claude flags (its
     tools and appended system prompt); the isolation flags, the retry and the limit stop are
-    shared. The prompt goes on stdin: --allowedTools and --mcp-config take several values."""
+    shared. The prompt, PROMPT or `prompt(ctx, case, ws)`, goes on stdin: --allowedTools and
+    --mcp-config take several values."""
     def answer(ctx, case, ws):
+        asked = prompt(ctx, case, ws) if prompt else PROMPT.format(incident=case.incident)
         cmd = [shutil.which("claude"), "-p", "--output-format", "stream-json", "--verbose", "--model", ctx.a.model,
                "--setting-sources", "", "--settings", json.dumps({"autoMemoryEnabled": False}), "--strict-mcp-config",
                "--disable-slash-commands", "--no-session-persistence", "--permission-mode", "dontAsk",
@@ -416,7 +439,7 @@ def claude_answer(flags, first_on_path, want_tools, mcp=False):
             if ctx.halt: return Answer("error", why=f"not run: {ctx.halt}")
             t = time.time()
             try:
-                p = subprocess.run(cmd, cwd=ws, env=env, input=PROMPT.format(incident=case.incident), capture_output=True, text=True, timeout=ctx.a.timeout)
+                p = subprocess.run(cmd, cwd=ws, env=env, input=asked, capture_output=True, text=True, timeout=ctx.a.timeout)
                 out, timed_out = p.stdout, False
             except subprocess.TimeoutExpired as e:
                 out, timed_out = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""), True
@@ -488,6 +511,25 @@ def chains_answer(ctx, case, ws):
     if p.returncode not in (0, 1): return Answer("error", why=f"ograph chains exit {p.returncode}: {p.stderr.strip()[-200:]}")
     apps = [x["app"] for x in json.loads(p.stdout)["apps"]] if p.stdout.strip() else []
     return Answer("", apps[0].lower() if apps else "", "" if apps else "no chain", " > ".join(apps), wall_s=time.time() - t)
+
+
+def bundle_prompt(ctx, case, ws):
+    """BUNDLE with the two commands' output, run in the harvested workspace."""
+    out = {}
+    for key, cmd in (("chains", ["chains", case.incident, "--json", "--top", "5"]), ("before", ["before", case.incident, "--json"])):
+        p = run([ctx.bin, *cmd], ws, env=ctx.env(ctx.bin.parent))
+        if p.returncode not in (0, 1): raise RuntimeError(f"ograph {key} exit {p.returncode}: {p.stderr.strip()[-200:]}")
+        out[key] = p.stdout.strip()
+    return BUNDLE.format(incident=case.incident, **out)
+
+
+def bundle_answer(ctx, case, ws):
+    """The claude call on BUNDLE. The pasted facts become a tool_execution_end event, so the leak
+    check reads them as it reads tool output and the transcript shows what the model saw."""
+    asked = bundle_prompt(ctx, case, ws)
+    got = claude_answer(lambda ctx: ["--tools", ""], lambda ctx: ctx.nobin, lambda ctx: [], prompt=lambda *_: asked)(ctx, case, ws)
+    got.events.insert(0, {"type": "tool_execution_end", "toolName": "bundle", "result": {"content": [{"type": "text", "text": asked}]}, "isError": False})
+    return got
 
 
 # ---------- arms
@@ -572,6 +614,8 @@ ARMS = {arm.name: arm for arm in (
                      lambda ctx: ctx.nobin, lambda ctx: ["Bash", "Read"]),
         needs_pi, lambda name, args: "uses ograph" if re.search(r"\bograph\b", args) else None),
     Arm("chains", "no agent: `ograph chains` rank 1", True, chains_answer),
+    Arm("bundle", "claude with no tools, given chains and before", True, bundle_answer,
+        lambda ctx: needs_runner(ctx) or (None if getattr(ctx.a, "runner", "pi") == "claude" else "bundle runs on --runner claude only")),
 )}
 
 
@@ -722,6 +766,7 @@ def main(argv=None):
     ap.add_argument("--misses", action="store_true", help="add the cases --reference ranks wrong, as suite rcaeval-miss")
     ap.add_argument("--holdout", type=int, default=0, help="add N cases outside the sample and the misses, as suite rcaeval-heldout")
     ap.add_argument("--holdout-seed", type=int, default=13)
+    ap.add_argument("--reps", help="N[,N]: every case of these repetitions, in place of --sample")
     ap.add_argument("--holdout-rest", action="store_true", help="add the cases --holdout leaves out of its draw, as suite rcaeval-heldout-2")
     ap.add_argument("--skip-holdout", action="store_true", help="run no case of the --holdout draw")
     ap.add_argument("--skip-sample", action="store_true", help="run no case of the sample; it still stays out of --holdout and --misses")
@@ -738,7 +783,7 @@ def main(argv=None):
     if a.runs < 1 or a.parallel < 1: ap.error("--runs and --parallel must be 1 or more")
     ctx = Ctx(a); ctx.setup()
     if (a.misses or a.holdout) and not (a.cases and a.reference): ap.error("--misses and --holdout need --cases and --reference")
-    seen = rcaeval_cases(ctx.cases_dir, a.sample, a.seed) if a.cases else []
+    seen = (rep_cases(ctx.cases_dir, {int(r) for r in a.reps.split(",")}) if a.reps else rcaeval_cases(ctx.cases_dir, a.sample, a.seed)) if a.cases else []
     misses = missed_cases(ctx.cases_dir, a.reference, {c.id for c in seen}) if a.misses or a.holdout else []
     cases = [] if a.skip_sample else list(seen)
     taken = {c.id for c in seen + misses}

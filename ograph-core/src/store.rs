@@ -96,10 +96,16 @@ impl Store {
         let cache_mb: usize = std::env::var("OGRAPH_CACHE_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(1024);
         // MultiWriter lets `serve`, a harvest and any number of read commands share the file;
         // write transactions still run one at a time.
-        let db = Database::builder()
-            .set_cache_size(cache_mb << 20)
-            .set_concurrency_mode(redb::ConcurrencyMode::MultiWriter)
-            .create(path)?;
+        let builder = || {
+            let mut b = Database::builder();
+            b.set_cache_size(cache_mb << 20).set_concurrency_mode(redb::ConcurrencyMode::MultiWriter);
+            b
+        };
+        let made = if path.exists() { None } else { create(path, |tmp| Ok(builder().create(tmp)?))? };
+        let db = match made {
+            Some(db) => db,
+            None => builder().create(path)?,
+        };
         let store = Self { db: Db::Write(db), path: path.to_owned() };
         // Only a new file, or one from before the history tables, lacks a table, so a read
         // command opens without a commit and its fsync.
@@ -125,9 +131,7 @@ impl Store {
     /// harvest or verdict holds it from its snapshot to its commit, so it never commits facts
     /// checked against a snapshot another writer has since changed.
     pub fn write_lock(&self) -> std::io::Result<std::fs::File> {
-        let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(self.path.with_extension("lock"))?;
-        f.lock()?;
-        Ok(f)
+        write_lock_at(&self.path)
     }
 
     /// Every commit is durable: redb refuses non-durable commits on a file shared between
@@ -183,6 +187,40 @@ impl Store {
         let Db::Write(db) = &mut self.db else { return Err(read_only()) };
         Ok(db.compact(redb::CompactionMode::default())?)
     }
+}
+
+fn write_lock_at(path: &Path) -> std::io::Result<std::fs::File> {
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path.with_extension("lock"))?;
+    f.lock()?;
+    Ok(f)
+}
+
+/// Creates the store file whole. redb writes a new file's header in steps, so a process killed
+/// while it created `path` in place left a file that no open accepts, harvest included. The file
+/// is made beside `path` and renamed in, under the write lock, so a concurrent open neither sees
+/// it half made nor replaces one another process made first. The handle that made it is kept:
+/// redb lays out a file it reopens unlike one it created, and a reopened new store loaded
+/// 11% slower in `store_bench`. `None` when another process made the file first.
+fn create<T>(path: &Path, init: impl FnOnce(&Path) -> Result<T>) -> Result<Option<T>> {
+    let _lock = write_lock_at(path)?;
+    if path.exists() {
+        return Ok(None);
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".new");
+    let tmp = std::path::PathBuf::from(tmp);
+    match std::fs::remove_file(&tmp) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
+    let made = init(&tmp)?;
+    std::fs::rename(&tmp, path)?;
+    // Until the rename is on disk, a power loss leaves no `path`, and the next open would remove
+    // the `.new` file that the first commits went into. Best effort: some mounts refuse to sync
+    // a directory, and the store itself is complete.
+    #[cfg(unix)]
+    let _ = std::fs::File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))).and_then(|d| d.sync_all());
+    Ok(Some(made))
 }
 
 fn open_n<'t, K: redb::Key + 'static, V: redb::Value + 'static, const N: usize>(
@@ -527,6 +565,7 @@ impl<K: Fn(&[Id; 4]) -> [Id; 4]> Iterator for Merge<'_, K> {
 pub struct Snapshot {
     txn: std::sync::Arc<ReadTransaction>,
     as_of: Option<Box<AsOf>>,
+    known_at_ms: Option<i64>,
     meta: ReadOnlyTable<&'static str, u64>,
     born: ReadOnlyTable<Id, i64>,
     added: ReadOnlyTable<[Id; 4], i64>,
@@ -594,6 +633,7 @@ impl Snapshot {
     fn on(txn: std::sync::Arc<ReadTransaction>) -> Result<Self> {
         Ok(Self {
             as_of: None,
+            known_at_ms: None,
             meta: txn.open_table(META)?,
             born: txn.open_table(BORN)?,
             added: txn.open_table(ADDED)?,
@@ -626,7 +666,14 @@ impl Snapshot {
     /// keeps both in memory. Only what the history still holds comes back.
     pub fn known_at(self, t_ms: i64) -> Result<Self> {
         let d = self.delta(t_ms)?;
-        self.revert(&d, |_| true)
+        let mut snap = self.revert(&d, |_| true)?;
+        snap.known_at_ms = Some(t_ms);
+        Ok(snap)
+    }
+
+    /// The time a [`Snapshot::known_at`] view shows the store at, which is also its "now".
+    pub fn known_at_ms(&self) -> Option<i64> {
+        self.known_at_ms
     }
 
     /// What every graph recorded and removed after `t_ms`, in one pass over the history and over
@@ -982,6 +1029,41 @@ mod tests {
         assert_eq!(snap.stats().unwrap().iter().find(|t| t.0 == "time").unwrap().1, 0);
         drop((snap, store));
         let _ = std::fs::remove_file(path);
+    }
+
+    /// Building a new store beside its path and renaming it in must leave the file redb makes in
+    /// place. Reopening the renamed file instead laid it out otherwise (here 528384 bytes against
+    /// 561152), and a 3.5M-quad `store_bench` load took 11% longer.
+    #[test]
+    fn a_store_made_beside_its_path_is_the_store_made_in_place() {
+        let load = |store: &Store| {
+            store
+                .transact(|tx| {
+                    let g = tx.intern(&NamedNode::new_unchecked("https://ograph.dev/g/test").into())?;
+                    let mut quads = Vec::new();
+                    for k in 0..1000 {
+                        let e = tx.intern(&NamedNode::new_unchecked(format!("https://ograph.dev/id/ev/{k}")).into())?;
+                        quads.push([e, tx.at, term::time_id(1_700_000_000_000 + k as i64 * 1000), g]);
+                    }
+                    tx.insert(quads)
+                })
+                .unwrap();
+            std::fs::metadata(store.path()).unwrap().len()
+        };
+        let dir = std::env::temp_dir().join(format!("ograph-store-made-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (beside, in_place) = (dir.join("beside.redb"), dir.join("in-place.redb"));
+        let db = Database::builder()
+            .set_cache_size(1024 << 20)
+            .set_concurrency_mode(redb::ConcurrencyMode::MultiWriter)
+            .create(&in_place)
+            .unwrap();
+        let reference = Store { db: Db::Write(db), path: in_place };
+        reference.transact(|_| Ok(())).unwrap();
+        assert_eq!(load(&Store::open(&beside).unwrap()), load(&reference));
+        drop(reference);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     fn rows(snap: &Snapshot, table: &str) -> u64 {

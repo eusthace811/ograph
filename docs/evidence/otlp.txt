@@ -1,0 +1,91 @@
+OTLP/JSON traces and logs: the same events as the flat JSON lines they encode.
+Written and committed before the reader exists (2026-11-29).
+
+Why. docs/PLAN.md lists OTLP JSON as an input, but no code reads it. The `traces` reader takes
+flat lines with `trace_id` and `start_ms`; an OTLP file nests spans under resourceSpans and
+scopeSpans, names its fields `traceId`, `parentSpanId` and `startTimeUnixNano`, and keeps the
+service in a resource attribute, so it reads as nothing. The change under test flattens
+OTLP/JSON into the records the existing `traces` and `logs` readers already take, so the
+detectors are shared. It must change no detection: an OTLP file must give exactly the events
+its flat equivalent gives.
+
+Data. RCAEval RE2-OB, the 90 exported cases (data/rcaeval-cases); 30 of them have traces.jsonl
+and all 90 have logs.jsonl. scripts/eval/otlp_parity.py writes a mirror of each case in which
+traces.jsonl becomes traces.otlp.jsonl and logs.jsonl becomes logs.otlp.jsonl, OTLP/JSON
+(one ExportTraceServiceRequest or ExportLogsServiceRequest per line, up to 1000 records each,
+in file order, grouped by service into resourceSpans or resourceLogs). It carries every field
+the flat reader uses:
+  span  traceId, spanId, parentSpanId ("" for a root), resource attribute service.name,
+        startTimeUnixNano and endTimeUnixNano as decimal strings (start_ms * 1e6, plus
+        duration_us * 1e3), status.code 2 where the flat status fails, else no code
+  log   timeUnixNano and observedTimeUnixNano as decimal strings (ts * 1e9), resource
+        attribute service.name, body.stringValue = message, no severity (the flat lines have no
+        level)
+The other files (metrics, incidents, ownership, catalog) are the same files. Configuration
+differs only in those two paths. Binary: this branch, release build.
+
+Method. Per case and per side, a fresh `ograph harvest`, then one SPARQL query for every event
+(evt:signal, evt:on, evt:at, evt:value when present) and every ops:dependsOn edge. Then
+scripts/eval/rcaeval_score.py on the flat cases and on the mirror.
+
+Pass rule, all three:
+  E. On each of the 90 cases (so on each of the 30 with traces), the multiset of
+     (signal, application, time, value) over all events, and the set of dependsOn edges, are
+     identical between the flat case and its mirror.
+  A. Chain AC@1 is identical overall and per split, and every case's chain rank 1 is the same
+     application on both sides.
+  T. A unit test for each pitfall the lane names (decimal-string nanoseconds kept to the
+     millisecond; timeUnixNano "0" falls back to observedTimeUnixNano and never to now; service
+     from service.name, not service.instance.id; host.name when service.name is missing, else
+     skipped and counted in left_out; status.code 2 fails; severityNumber 17-24 or
+     severityText ERROR/FATAL is error-like; typed attribute values; span exception events as
+     error log lines), and `cargo test --workspace --release` passes.
+
+Decision. All three hold: the reader ships and docs/REFERENCE.md documents it. A difference in E
+or A is traced to its cause. A cause in the reader is a bug: fix it and rerun everything; the
+final run is the one judged. A cause that the conversion cannot avoid (information OTLP has no
+field for) is reported and the reader still ships only if E and A then hold on every other
+case. Otherwise the reader is reverted and this file, its results and the script stay.
+
+Not in scope. OTLP metrics (the metrics reader takes CSV; gauges and sums would need a second
+adapter for no case we can score). OTLP protobuf. Pre-1.0 field names such as
+instrumentationLibrarySpans.
+
+Script: scripts/eval/otlp_parity.py. Results are appended below this line, unedited above.
+
+Results (2026-11-29, binary at this branch's final commit, release build; one run, no model,
+deterministic). Mirror: `otlp_parity.py mirror --cases data/rcaeval-cases --out data/rcaeval-otlp`.
+The converter asserted every flat status is 0 or null (so no span carries code 2), every log ts
+is whole seconds and no log line has a level.
+
+E. `otlp_parity.py compare`: 90 cases, 0 differ. Both sides hold, over all cases, 2924
+   METRIC_ANOMALY, 100 TRACE_SLOW (on the 30 trace cases), 46 LOG_ERROR, 11 LOG_NEW and 90
+   INCIDENT events, with equal (signal, application, time, value) multisets and equal dependsOn
+   sets per case. No TRACE_FAILED: RCAEval spans never fail, so status.code 2 is covered only by
+   the unit test. No harvest left anything out on either side.
+
+A. `rcaeval_score.py --modes chain`, flat and mirror:
+   | split | flat AC@1 | OTLP AC@1 |
+   |---|---|---|
+   | all (90) | 0.93 | 0.93 |
+   | tuning, rep 1 (30) | 0.93 | 0.93 |
+   | held out, reps 2-3 (60) | 0.93 (56/60) | 0.93 (56/60) |
+   | cases with traces (30) | 0.93 | 0.93 |
+   Rank 1 differs on 0 cases; the whole top 5 differs on 0 cases.
+
+T. otlp::tests: five tests, one per pitfall group, pass; the end-to-end one (an OTLP file through
+   `traces`: TRACE_FAILED from status.code 2, and "1 of 56 spans left out") fails with the
+   reader unwired (no events). `cargo test --workspace --release` passes.
+
+Differences: none, so no cause to report. One choice differs from the flat reader on purpose:
+an OTLP WARN record (severityNumber 13-16) is not error-like by severity, while a flat
+`"level": "warn"` is; the message's error words apply to both.
+
+Decision: all three hold. The reader ships, documented in docs/REFERENCE.md.
+
+Amended after the lane (2026-11-29), on review: the WARN difference above is gone. A log record
+now carries its own level to the flat reader (its severityText, or the OpenTelemetry name of its
+severityNumber: 13-16 warn, 17-20 error, 21-24 fatal), and the flat reader's one rule decides, so
+the same line is error-like or not in either format. RCAEval parity is unaffected: its logs carry
+no WARN records (rerun below).
+Rerun with the amended reader: otlp_parity.py compare: 90 cases, 0 differ.

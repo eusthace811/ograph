@@ -1,0 +1,5 @@
+before store-x1: agent_rca_eval processes 0, claude -p processes 0, load average 1.36 2.00 2.65
+after store_ab: agent_rca_eval processes 0, claude -p processes 0, load average 1.34 1.64 2.32
+after the round robin: agent_rca_eval processes 0, claude -p processes 0, load average 1.77 1.68 2.05
+before store_ab rerun: agent_rca_eval processes 0, claude -p processes 0, load average 2.12 1.79 2.08
+after store_ab rerun: agent_rca_eval processes 0, claude -p processes 0, load average 1.49 1.60 1.90

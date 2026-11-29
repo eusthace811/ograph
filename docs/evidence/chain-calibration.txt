@@ -1,0 +1,100 @@
+Chain confidence and rank-1 margin: what the numbers ograph prints tell an investigator.
+Written and committed before the measurement runs (2026-11-29).
+
+Why. Two reference projects suggested these checks. The ontology-driven-observability notebook
+found its chains scoring above 0.9 were right 6% of the time, so it called confidence "an
+ordering, not a probability". The same notebook, and agent runs here, suggest that when rank 1
+leads clearly an agent should report it rather than reason past it (agents that left rank 1 were
+wrong every time, docs/EVIDENCE.md lane F). Neither has been measured on ograph.
+
+This measures; it changes no code that ranks. Its decisions are about wording and about whether
+a follow-up lane is worth gating.
+
+Data, split before any number exists:
+  dev   RCAEval RE2-OB rep 1 (30 cases), distractor suite --seed 2026 --per-type 7 (35)
+  held  RCAEval RE2-OB reps 2-3 (60 cases), distractor suite --seed 31415 --per-type 30 (150)
+Binary: this branch, release build, configuration as each case ships.
+
+Per case: a fresh `ograph harvest`, then `ograph chains INC --json --top 5`.
+  correct   apps[0].app is the labelled root
+  conf      apps[0].chain.confidence (apps[0].score when it has no chain)
+  margin    apps[0].score - apps[1].score, or apps[0].score with one application. With
+            own_degradation an application can rank above one that scores more, so a margin can
+            be negative; it is kept as it is.
+  A case where no application ranks counts as wrong and has no conf or margin.
+
+C. Calibration. Reliability table of conf in bins [0,.6) [.6,.7) [.7,.8) [.8,.9) [.9,.95) [.95,1].
+   Brier score of conf as P(correct) on held, against the Brier score of a constant equal to dev
+   AC@1.
+   - Brier(conf) >= Brier(constant): conf says nothing about being right beyond the base rate.
+     REFERENCE and the skill then call it a ranking score, not a probability.
+   - Otherwise conf orders cases by how often rank 1 is right; it is called a probability only if
+     every held bin with at least 10 cases has a hit rate within 0.10 of its mean conf.
+
+M. Margin. Grid of tau: 0, .01, .02, .05, .10, .15, .20, .30. On dev, tau is the smallest grid
+   value whose cases with margin >= tau number at least 10 and have AC@1 >= 0.98. On held, with
+   that tau: coverage (share of cases at or above it), AC@1 at or above it, AC@1 below it.
+   The margin separates if, on held, AC@1 at or above tau >= 0.97, AC@1 below tau is at least
+   0.15 lower, and coverage >= 0.5.
+   - Separates: propose a follow-up lane that exposes margin in chains and in the skill's
+     guidance, gated by an agent A/B like lane T. Nothing ships from this file.
+   - Does not separate: no margin field; recorded as a negative result.
+
+Script: scripts/eval/chain_calibration.py. Results are appended below this line, unedited above.
+
+Results (2026-11-29, binary at 85f59df plus this script; one run, no model, deterministic).
+
+dev 65 cases, AC@1 0.908; held 210 cases, AC@1 0.948
+
+C. reliability of rank-1 confidence
+
+| split | bin | n | mean conf | hit rate |
+|---|---|---|---|---|
+| dev | [0.95, 1.00] | 65 | 0.996 | 0.908 |
+| held | [0.90, 0.95) | 2 | 0.942 | 1.000 |
+| held | [0.95, 1.00] | 208 | 0.996 | 0.947 |
+
+held Brier: confidence 0.0521, constant 0.908 (dev AC@1) 0.0512; 0 held cases ranked nothing
+
+M. rank-1 margin
+
+| split | tau | at or above: n | AC@1 | below: n | AC@1 |
+|---|---|---|---|---|---|
+| dev | 0.00 | 57 | 0.912 | 8 | 0.875 |
+| dev | 0.01 | 29 | 0.966 | 36 | 0.861 |
+| dev | 0.02 | 26 | 0.962 | 39 | 0.872 |
+| dev | 0.05 | 17 | 1.000 | 48 | 0.875 |
+| dev | 0.10 | 14 | 1.000 | 51 | 0.882 |
+| dev | 0.15 | 9 | 1.000 | 56 | 0.893 |
+| dev | 0.20 | 6 | 1.000 | 59 | 0.898 |
+| dev | 0.30 | 0 | nan | 65 | 0.908 |
+| held | 0.00 | 178 | 0.955 | 32 | 0.906 |
+| held | 0.01 | 79 | 1.000 | 131 | 0.916 |
+| held | 0.02 | 54 | 1.000 | 156 | 0.929 |
+| held | 0.05 | 26 | 1.000 | 184 | 0.940 |
+| held | 0.10 | 22 | 1.000 | 188 | 0.941 |
+| held | 0.15 | 14 | 1.000 | 196 | 0.944 |
+| held | 0.20 | 11 | 1.000 | 199 | 0.945 |
+| held | 0.30 | 1 | 1.000 | 209 | 0.947 |
+
+tau 0.05 from dev; held: coverage 0.124, AC@1 at or above 1.000 (26), below 0.940 (184): does not separate
+
+Per suite (AC@1, cases whose rank-1 conf is exactly 1.0, margin exactly 0, margin below 0):
+  dev  RCAEval rep 1        28/30    conf 1.0: 28   margin 0: 8    margin < 0: 0
+  dev  distractors 2026     31/35    conf 1.0: 25   margin 0: 12   margin < 0: 8 (1 wrong)
+  held RCAEval reps 2-3     56/60    conf 1.0: 53   margin 0: 25   margin < 0: 0
+  held distractors 31415   143/150   conf 1.0: 114  margin 0: 38   margin < 0: 32 (3 wrong)
+The held AC@1 matches docs/EVIDENCE.md (RCAEval held-out 56/60, distractor power suite 143/150),
+so the harness scores what the published numbers score.
+
+C: Brier(conf) 0.0521 >= Brier(constant 0.908) 0.0512. Confidence says nothing about being right
+beyond the base rate. The cause is saturation: rank-1 confidence is exactly 1.0 on 220 of 275
+cases, right or wrong, because strength saturates (docs/EVIDENCE.md, 87 of 90 winning roots at
+severity 1.0) and a geometric mean of 1.0 links is 1.0. Decision: REFERENCE, the investigation
+reference and SKILL.md now call it a ranking score, not a probability.
+
+M: tau 0.05 from dev; held coverage 0.124 (26 of 210), so the margin does not separate by the
+rule above. Decision: no margin field. Recorded as a negative result. Observation, not a decision:
+on held, every case with margin >= 0.01 was right (79 of 79), and 83 of the 275 cases tie at margin
+0, decided by breadth, onset and `explains`, which a score margin cannot see. A useful "how sure"
+signal would have to come from those rules, not from the score gap.

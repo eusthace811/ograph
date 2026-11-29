@@ -1,0 +1,806 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-admin-basic-info-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-config-service
+    - component:ts-contacts-service
+    - component:ts-price-service
+    - component:ts-station-service
+    - component:ts-train-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-admin-order-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-other-service
+    - component:ts-order-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-admin-route-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-route-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-admin-travel-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-travel-service
+    - component:ts-travel2-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-admin-user-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-user-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-assurance-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-assurance-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-assurance-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-auth-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-auth-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-auth-mongo
+    - component:ts-user-service
+    - component:ts-verification-code-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-avatar-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-basic-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-price-service
+    - component:ts-route-service
+    - component:ts-station-service
+    - component:ts-train-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-cancel-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-inside-payment-service
+    - component:ts-notification-service
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-user-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-config-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-config-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-config-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-consign-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-consign-price-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-consign-price-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-consign-price-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-consign-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-consign-mongo
+    - component:ts-consign-price-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-contacts-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-contacts-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-contacts-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-execute-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-other-service
+    - component:ts-order-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-food-map-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-food-map-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-food-map-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-food-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-food-mysql
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-food-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-food-map-service
+    - component:ts-food-mongo
+    - component:ts-station-service
+    - component:ts-travel-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-inside-payment-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-inside-payment-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-inside-payment-mongo
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-payment-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-news-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-notification-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-notification-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-notification-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-order-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-order-other-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-order-other-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-other-mongo
+    - component:ts-station-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-order-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-mongo
+    - component:ts-station-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-payment-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-payment-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-payment-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-preserve-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-preserve-other-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-preserve-other-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-assurance-service
+    - component:ts-consign-service
+    - component:ts-contacts-service
+    - component:ts-food-service
+    - component:ts-order-other-service
+    - component:ts-preserve-other-mongo
+    - component:ts-seat-service
+    - component:ts-security-service
+    - component:ts-station-service
+    - component:ts-ticketinfo-service
+    - component:ts-travel2-service
+    - component:ts-user-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-preserve-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-assurance-service
+    - component:ts-consign-service
+    - component:ts-contacts-service
+    - component:ts-food-service
+    - component:ts-order-service
+    - component:ts-preserve-mongo
+    - component:ts-seat-service
+    - component:ts-security-service
+    - component:ts-station-service
+    - component:ts-ticketinfo-service
+    - component:ts-travel-service
+    - component:ts-user-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-price-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-price-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-price-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-rebook-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-inside-payment-service
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-seat-service
+    - component:ts-station-service
+    - component:ts-travel-service
+    - component:ts-travel2-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-route-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-route-plan-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-route-service
+    - component:ts-station-service
+    - component:ts-travel-service
+    - component:ts-travel2-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-route-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-route-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-seat-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-config-service
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-travel-service
+    - component:ts-travel2-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-security-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-security-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-security-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-station-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-station-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-station-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-ticket-office-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-ticket-office-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-ticket-office-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-ticketinfo-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-basic-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-train-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-train-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-train-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-travel-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-travel-plan-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-route-plan-service
+    - component:ts-seat-service
+    - component:ts-station-service
+    - component:ts-ticketinfo-service
+    - component:ts-travel-service
+    - component:ts-travel2-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-travel-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-service
+    - component:ts-route-service
+    - component:ts-seat-service
+    - component:ts-ticketinfo-service
+    - component:ts-train-service
+    - component:ts-travel-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-travel2-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-travel2-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-other-service
+    - component:ts-route-service
+    - component:ts-seat-service
+    - component:ts-ticketinfo-service
+    - component:ts-train-service
+    - component:ts-travel2-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-ui-dashboard
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-admin-basic-info-service
+    - component:ts-admin-order-service
+    - component:ts-admin-route-service
+    - component:ts-admin-travel-service
+    - component:ts-admin-user-service
+    - component:ts-assurance-service
+    - component:ts-auth-service
+    - component:ts-avatar-service
+    - component:ts-basic-service
+    - component:ts-cancel-service
+    - component:ts-config-service
+    - component:ts-consign-service
+    - component:ts-contacts-service
+    - component:ts-execute-service
+    - component:ts-food-service
+    - component:ts-inside-payment-service
+    - component:ts-news-service
+    - component:ts-notification-service
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-payment-service
+    - component:ts-preserve-other-service
+    - component:ts-preserve-service
+    - component:ts-price-service
+    - component:ts-rebook-service
+    - component:ts-route-plan-service
+    - component:ts-route-service
+    - component:ts-security-service
+    - component:ts-station-service
+    - component:ts-ticket-office-service
+    - component:ts-ticketinfo-service
+    - component:ts-train-service
+    - component:ts-travel-plan-service
+    - component:ts-travel-service
+    - component:ts-travel2-service
+    - component:ts-user-service
+    - component:ts-verification-code-service
+    - component:ts-voucher-service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-user-mongo
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-user-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-auth-service
+    - component:ts-user-mongo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-verification-code-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-voucher-mysql
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ts-voucher-service
+spec:
+  type: service
+  owner: train-ticket
+  system: train-ticket
+  dependsOn:
+    - component:ts-order-other-service
+    - component:ts-order-service
+    - component:ts-voucher-mysql

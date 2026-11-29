@@ -1213,3 +1213,142 @@ Verdict: DROP. The mark fixes the planted sparse distractor for both arms, but t
 The code stays on branch `lane-w-sparse` (4057f0a); only its evidence is on main.
 
 Lane X power extension, a cost the gate did not measure: with own_degradation on, rank 1 is unchanged on all 90 RCAEval cases, but on c-3a0809d8d0 (loss, rep 3, rank 1 already wrong) the true root falls from rank 5 to outside the top 5. Held-out (reps 2-3) Avg@5 goes from 0.98 to 0.97 and loss-fault Avg@5 from 0.92 to 0.91; AC@1 and AC@3 do not change (docs/evidence/rcaeval-final.txt, regenerated on this build).
+
+## Chain confidence calibration and rank-1 margin (`chain-calibration.txt`)
+
+The gate was committed before the run (ea68815). On RCAEval and two distractor suites (65 dev cases, 210 held), rank-1 chain confidence is exactly 1.0 on 220 of 275 cases, right or wrong: its Brier score on held, 0.0521, is no better than a constant at the dev AC@1 (0.0512). REFERENCE and the skill now call it a ranking score, not a probability. A rank-1 score margin chosen on dev (0.05) covers 12% of held cases, under the 50% the gate required, so no margin field ships. Every held case with a margin of at least 0.01 was right (79 of 79), but 83 of 275 cases tie at margin 0 and are ordered by breadth, onset and `explains`, which a score gap cannot see. Held AC@1 matches the published numbers (RCAEval held-out 56/60, distractors 143/150).
+
+## Placebo incidents: chains when nothing broke (`placebo.txt`)
+
+The gate was committed before the run (0c9a77d). Each case was copied with every record at or after the injection removed, and an incident on the real incident's application was placed 60, 180, 300 and 420 s before the injection, one per workspace. Rank 1 scored at least 0.6 (the default `min_confidence`) at 328 of 360 RCAEval placebo moments (0.911) and 44 of 140 distractor dev moments (0.314); at real incidents it did at 125 of 125. Both rates pass the gate's 0.20 bar, so REFERENCE and the skill now say that a confident chain does not show that anything broke. RCAEval's rate is inflated by its 12 minutes of fault-free data: two thirds of its placebo roots start 2 to 4 minutes into the data, just after the detectors' warm-up. In the distractor suite 28 of the 44 placebo chains are rooted on an event marked `chronic` and 9 on the planted deployment. Rank-1 confidence is exactly 1.0 at 106 of 125 real moments and 9 of 500 placebo moments, so it tells a running fault from none better than it tells a right root from a wrong one; no threshold was fixed on it. The real moments reproduced the published AC@1 (RCAEval 84/90, distractor dev 31/35), and no placebo answer cited an event after the injection.
+
+## Bundle arm: chains and before in one prompt, no tools (`bundle-arm.txt`)
+
+The gate was committed before the arm's code and the run (a9365b3). The new `bundle` arm of `scripts/eval/agent_rca_eval.py` makes one `claude -p` call with no tools, given the output of `ograph chains INC --json --top 5` and `ograph before INC --json`. With claude-haiku-5-5 on 95 cases (RCAEval held-out 60, distractor dev 35), bundle scored 72/95, mcp 77/95 and chains rank 1 87/95. Bundle was better than mcp on 2 cases and worse on 7 (p = 0.18), at $0.0021 a run against $0.0036, so it is not recommended and the skill does not change. Both model arms lose to rank 1 the same way: when they leave it they are wrong 38 times in 46, mostly by taking the earliest weak anomaly on the path for the origin, and both take the planted application on the sparse distractors. The tool loop is not the problem; when to leave rank 1 is.
+
+## RCAEval beyond Online Boutique (`rcaeval-more.txt`, `rcaeval-more/`)
+
+Every default was chosen on RE2-OB, so a high RE2-OB score could be a fit to one application. This lane scored two other RCAEval applications with nothing changed. The gate was committed before any of them was scored (0f81d25).
+
+- **Data.** RE2-TT (Train Ticket, 90 cases, 68 components, traces for all 90) and RE2-SS (Sock Shop, 90 cases, 15 components, no traces) came from the Hugging Face copy. Each file's sha256 matched its LFS oid. RE3-OB (30 code-level faults on Online Boutique) is reported without a gate, because no published baseline exists for it.
+- **Export.** `scripts/eval/rcaeval_export.py` now takes the suite from the data directory's name. The label rules are unchanged. Re-exporting RE2-OB reproduced the earlier export byte for byte.
+- **Catalogs.** They come from each application's source, not from telemetry (`scripts/eval/fixtures/README.md`). Train Ticket edges are derived from v0.2.1 by `derive.py`. Sock Shop edges are written by hand, with a source cited for each one.
+- **Entry service.** The incident opens on `ts-ui-dashboard` (Train Ticket) or `front-end` (Sock Shop), 300 s after the injection.
+
+| Suite | Chain AC@1 / AC@3 / Avg@5 | Propagation | z-max (oracle) | Published |
+|---|---|---|---|---|
+| RE2-OB, this build | **0.93 / 0.99 / 0.98** | 0.83 / 0.94 / 0.94 | 0.84 / 0.97 / 0.94 | TORAI 0.83 / 0.95 / 0.93 |
+| RE2-SS | **0.84 / 0.98 / 0.95** | 0.68 / 0.96 / 0.90 | 0.82 / 0.99 / 0.95 | TORAI 0.84 / 0.96 / 0.94, CIRCA 0.74 / 0.92 / 0.90, BARO 0.07 / 0.96 / 0.76 |
+| RE2-TT | **0.61 / 0.84 / 0.82** | 0.43 / 0.77 / 0.73 | 0.61 / 0.82 / 0.80 | TORAI 0.77 / 0.92 / 0.89, multi-source BARO 0.69 / 0.82 / 0.81, BARO 0.67 / 0.82 / 0.80, TraceRCA 0.66 / 0.79 / 0.77 |
+| RE3-OB (30) | 0.77 / 0.97 / 0.93 | 0.77 / 0.97 / 0.93 | 0.73 / 1.00 / 0.91 | none |
+
+Published Train Ticket numbers come from RCAEval Table 6 (arXiv 2412.17015v5), and TORAI from TORAI Table 4. Sock Shop numbers come from TORAI Table 3, because the RCAEval paper reports only Train Ticket.
+
+**Verdict: PARTIAL.** A suite passed if chain AC@1 was within 0.10 of RE2-OB on the same build and above published metric BARO.
+
+- **Sock Shop passes.** It scores 0.844 against a bar of 0.833, two cases of slack, which is level with TORAI.
+- **Train Ticket fails both criteria.** It scores 0.61 against 0.83 and against BARO's 0.67. Its AC@3 and Avg@5 are above every published Train Ticket row except TORAI.
+
+Per fault on Train Ticket, disk scores 0.93 and loss 0.40. On Sock Shop, delay scores 0.60 and every other fault scores at least 0.80.
+
+**Why Train Ticket misses (`rcaeval_diag.py`, not fixed here).**
+
+- **Two root services hold most misses.** `ts-auth-service` (6/18) and `ts-train-service` (7/18) hold 23 of the 35 misses. On auth, the oracle z-max also scores 7/18: the fault barely moves auth's own metrics.
+- **The entry service is a gateway.** `ts-ui-dashboard` depends on 38 services, where Online Boutique's `frontend` depends on 7. So every anomalous service is one catalog hop from the incident, and many tie at score 1.000. 15 misses lose at a gap of 0.0000, and the earlier onset decides them.
+- **An admin caller wins often.** `ts-admin-travel-service` wins 11 misses. It calls the travel services, which call train and route, so it is an upstream symptom whose band can break first.
+- **Winners are often callers.** 17 of the 35 winners are transitive callers of the true service.
+
+On Sock Shop, faults on orders and user account for 11 of 14 misses. On RE3-OB, `frontend` itself wins all 7 misses on its error metric.
+
+**Next.** The causes above are candidates for a ranking lane. That lane needs its own gate. This lane read Train Ticket's misses, so the suite is no longer untouched: a lane that tunes on it should tune on rep 1 and hold out reps 2-3. RE3-SS (30 cases) and RE3-TT (30 cases, with traces) are the next suites to add.
+
+## Train Ticket tie-break (`tt-ranking.txt`, `tt-ranking/`)
+
+The gate was committed before the held run. Candidate: when two applications tie on score and one depends on the other, the caller ranks below the callee, before the breadth and onset tie-breaks. Developed on RE2-TT rep 1 only (16/30 to 20/30). Held out, RE2-TT reps 2-3 went from 39/60 to 44/60 (6 newly right, 1 newly wrong, sign test p = 0.125, short of the 0.05 the gate required), and RE2-OB lost 2 cases for 1 gained, so the change is reverted. Sock Shop gained 4 and lost none, and the distractor held suite gained 2. Both RE2-OB regressions are network faults on checkoutservice whose callees go anomalous after it, one of them 282 s later, so "a caller does not make its callee anomalous" is false there. Every RCAEval suite has now been seen with this change, so a version restricted to near-simultaneous onsets needs fresh held-out data.
+
+## Robustness: a killed harvest, and the native paths against SPARQL (`robustness.txt`)
+
+The gate was committed before either harness ran (18d684c). `scripts/eval/crash_harvest.py` kills `ograph harvest` with SIGKILL after a seeded random delay, on a fresh demo workspace or on one whose inputs changed after a harvest, then runs one more harvest and compares the store with a clean harvest's, quad by quad, excluding only `harv:at` and the history tables. In 200 rounds, 156 kills landed before the harvest exited, at 19 distinct commit points, and every store matched. The harness did not find the bug it led to: a probe of kills in the first milliseconds did. A harvest killed while redb wrote a new store's header left a `store.redb` that every command refused, harvest included, until the user deleted it. A new store is now built as `store.redb.new` and renamed in; `ograph-core/tests/crash.rs` kills a child process mid-creation and fails without the change. `ograph-bench/tests/native_vs_sparql.rs` compares `before`'s candidate events and `blast`'s dependents with explicit SPARQL walks on 1,000 random stores, written in dated transactions with removals, clears and replaces, now and in a `--known-at` view, and the store's SPARQL with Oxigraph. All 22,548 comparisons agreed. Five planted bugs in those paths were each caught.
+
+## Rank-1 guidance: when to leave `chains` rank 1 (`rank1-guidance.txt`)
+
+The gate was committed before the held-out run (033d51e). One paragraph, written on dev data only (RCAEval rep 1 and the distractor suite at seed 2026), now follows "A chain is a hypothesis. Say so." in the mcp instructions, the skill and the `investigate` prompt. It says to report rank 1 unless a fact the ranking does not use contradicts it (a verdict, a chat message or operator action, a change no ranked chain contains), and names what is not such a fact: an earlier or stronger event, a rank-1 chain with no links, another order under `--rank propagation`, a `chronic` event, an application whose only event is one metric anomaly. The investigation reference no longer says that the earliest strong events on the deepest dependency are usually the root.
+
+| Held-out, Haiku, mcp arm, 2 runs per case | Parent (c7469e3) | Candidate (41b3a9e) | chains |
+|---|---|---|---|
+| RCAEval reps 2-3 (60) | 96/120 | 112/120 | 112/120 |
+| Distractors, seed 31415 (150) | 239/300 | 272/300 | 286/300 |
+| Pooled | 0.798 | 0.914 | 0.948 |
+
+Candidate better on 37 cases, worse on 5 (p = 4.4e-07); no distractor type worse by more than 1.5 cases (precedent); sparse 3.5 to 18 of 30. Verdict: PASS, shipped. Four of the five losses are cases where rank 1 is wrong and Parent sometimes left it for the label, so the paragraph trades recovery on rank-1 misses for far fewer wrong departures. Says hypothesis fell from 402/420 to 375/420. The skill arm was not measured. Model spend $3.59.
+
+## Integration: reference-review lanes in one build (`merged-14/`)
+
+`reference-review-fixes` merged the lanes from "Chain confidence calibration" to "Robustness" above (59ae2bf..fd3ba66). Every deterministic gate ran on a release build of fd3ba66, found one regression (store load 11% slower), and ran again on one release build of fff18fb, which fixes it. The table gives fff18fb. No gate called a model: a `pi` that refuses stood first on `PATH` and refused every call it got. `agent_rca_eval.py` and its bundle and guidance arms did not run. A file elsewhere under `docs/evidence/` was overwritten only where the output equals the previous one apart from timings (`rcaeval-final.txt`, `similar-eval.txt`; `shacl-core.txt`, `alias.txt`, `resolve.txt` and `incident-conflicts.txt` came out byte for byte). Every other output is in `docs/evidence/merged-14/`.
+
+| Gate | Previous result | Merged build | File |
+|---|---|---|---|
+| `cargo test --workspace --release` | 94 + 22 + 14 passed (Phase 13) | 154 + 26 + 14 + 1 + 1 passed, 0 failed; clippy `--all-targets` reports nothing after one fix | `merged-14/cargo-test.txt` |
+| RCAEval chain AC@1 / AC@3 / Avg@5 | 0.93 / 0.99 / 0.98 | the same; top 5 identical to 59ae2bf on 90 of 90 | `rcaeval-final.txt` |
+| RE2-SS, RE2-TT, RE3-OB, the same metrics | 0.84 / 0.98 / 0.95, 0.61 / 0.84 / 0.82, 0.77 / 0.97 / 0.93 | the same | `merged-14/h2h/` |
+| `similar_eval.py` top-1 | 82/89 = 0.92 | 82/89 = 0.92, identical | `similar-eval.txt` |
+| `ab_compare.sh` against 59ae2bf | none before | 11 of 12 identical; `similar INC-5377` differs, below | `merged-14/ab-compare.txt` |
+| `gateway_eval` | PASS | PASS, identical apart from one timing | `merged-14/gateway.txt` |
+| SHACL core suite | 98 of 98 | identical | `shacl-core.txt` |
+| SPARQL correctness | 0 mismatches over 41 queries; the known-at view 0 over 44 | the same | `merged-14/store-x1.txt` |
+| store load, quads/s, W1 to W3 | 17.5 s, 200864 quads/s; W1 11.7, W2 0.17, W3 20.1 ms (Phase 13, a busier machine) | 12.5 s, 281980 quads/s; W1 10.1, W2 0.16, W3 17.8 ms; against 59ae2bf see the head-to-head table | `merged-14/store-*.txt` |
+| `chain_scores_gate.py` | 2454 chains, 3533 links, 0 failures | the same | `merged-14/chain-scores-gate.txt` |
+| `replay_gate.py` (long) | 207/207 points agree, 0 of 18630 cases disagree | the same | `merged-14/replay-grid.txt` |
+| `known_at_gate.py` | GATE PASSED | GATE PASSED (it failed on fd3ba66, below) | `merged-14/known-at*.txt` |
+| `incident_conflicts_eval.py` | PASS | identical | `incident-conflicts.txt` |
+| `lab_check.py`, `lab_browser.mjs` | 0 failures, no script errors | the same on the demo (39172 bytes) and the 90-case store | `merged-14/lab-*.txt` |
+| `resolve_eval.py` | precision 1.000, recall 0.971 | identical | `resolve.txt` |
+| `cite_eval.py`, sets first and fresh | 31 of 31, 44 of 44 | 30 of 30, 43 of 43, as 59ae2bf gives | `merged-14/cite-*.txt` |
+| `hook_eval.py` | PASS, slowest 23.8 ms | PASS, slowest 29.9 ms | `merged-14/hook.txt` |
+| pi and MCP contract (`test_pi.mjs`) | PASS | PASS; prompt 9527 characters, 59ae2bf 9211 | `merged-14/pi-contract.txt` |
+| `test_agent_rca_eval.py` | 16 tests pass | 21 tests pass, with the bundle arm's | `merged-14/test-agent-rca-eval.txt` |
+| `ambiguous_census.py` | 0 ties; 74 low-score names in 42 RCAEval cases | the same | `merged-14/ambiguous-census.txt` |
+| `chain_delta_gate.py` | GATE PASSED | GATE PASSED, below | `merged-14/chain-delta.txt` |
+| `uses_gate.py` (no model) | PASS, every category exact | PASS, 27 of 27 files exact | `merged-14/uses.txt` |
+| `edge_dates_gate.py` | 10 of 10 | 9 of 10 with 59ae2bf as the base build; the 10th differs only by `before`'s `beyond_window`, below | `merged-14/edge-dates-gate.txt` |
+| `skill_coverage.py` | 0 unmentioned, 0 uncovered, 0 failing | the same, 128 of 141 items mentioned | `merged-14/skill-coverage.txt` |
+| `llm_gate.py` from the cache | PASS, no new model calls | PASS, 185 cache lines before and after, identical to 59ae2bf's output | `merged-14/llm-gate.txt` |
+| `alias_eval.py` | PASS | identical | `alias.txt` |
+| `chain_calibration.py` | dev 0.908, held 0.948; held Brier 0.0521 against 0.0512 | identical | `merged-14/chain-calibration.txt` |
+| `placebo.py`, dev | RCAEval 328/360, distractor dev 44/140 | identical | `merged-14/placebo.txt` |
+| `otlp_parity.py` | 90 cases, 0 differ; AC@1 0.93 both | the same; rank 1 differs on 0 cases | `merged-14/otlp-*.txt` |
+| `crash_harvest.py`, 200 rounds | 156 killed, 19 kill points, 0 failed | examples/demo with the model refused: 163 killed, 12 kill points, 0 failed; the demo without model sources: 148 killed, 19 kill points, 0 failed; both PASS | `merged-14/crash-harvest*.txt` |
+| property test, 1,000 cases | 0 mismatches | 0 mismatches | `merged-14/cargo-test.txt` |
+| Distractor suites, chains rank 1 | 31/35 (seed 2026), 143/150 (seed 31415) | the same | `merged-14/h2h/distractor-flips.txt` |
+
+**Head to head: 59ae2bf against fff18fb.** Each binary was built from its own checkout with its own target directory. Each scored the same cases, and each harvested every case afresh. A case is newly right or newly wrong when its rank 1 changed. The store rows are medians over 7 interleaved runs per build, with the range (`store-ab-rerun.txt`), on a machine with no agent eval running (`store-load.txt`). A first run of 5 per build is `store-ab.txt`.
+
+| Metric | 59ae2bf | fff18fb | Newly right / newly wrong | Verdict |
+|---|---|---|---|---|
+| RE2-OB chain AC@1 / AC@3 / Avg@5 (90) | 0.93 / 0.99 / 0.98 | 0.93 / 0.99 / 0.98 | 0 / 0; top 5 identical on 90 of 90 | unchanged |
+| RE2-SS (90) | 0.84 / 0.98 / 0.95 | 0.84 / 0.98 / 0.95 | 0 / 0; top 5 identical on 90 | unchanged |
+| RE2-TT (90) | 0.61 / 0.84 / 0.82 | 0.61 / 0.84 / 0.82 | 0 / 0; top 5 identical on 90 | unchanged |
+| RE3-OB (30) | 0.77 / 0.97 / 0.93 | 0.77 / 0.97 / 0.93 | 0 / 0; top 5 identical on 30 | unchanged |
+| Distractors, seed 2026, rank 1 (35) | 31/35 | 31/35 | 0 / 0 | unchanged |
+| Distractors, seed 31415, rank 1 (150) | 143/150 | 143/150 | 0 / 0 | unchanged |
+| `similar_eval.py` top-1 (89) | 82/89 | 82/89 | output identical | unchanged |
+| store load, 3.5M quads (s) | 12.1 (10.7 to 12.2) | 12.1 (12.0 to 12.2) | not a ranking | unchanged (fd3ba66 was 13.5, fixed) |
+| W1 SPARQL / native p50 (ms) | 10.05 / 7.64 | 10.16 / 7.57 | ranges overlap | unchanged |
+| W2 SPARQL / native p50 (ms) | 0.160 (0.159 to 0.163) / 0.003 | 0.163 (0.162 to 0.166) / 0.003 | SPARQL apart in the first run, overlapping in the rerun | unchanged, not confirmed |
+| W3 SPARQL / native p50 (ms) | 17.59 (17.51 to 17.73) / 15.06 | 17.76 (17.67 to 17.81) / 15.12 | SPARQL apart in the first run, overlapping in the rerun | unchanged, not confirmed |
+| re-harvest back to the original (ms) | 350 (341 to 433) | 338 (325 to 350) | 383 against 330 in the first run, not repeated | unchanged |
+
+Overall: unchanged on every ranking metric, and unchanged on store speed once the regression below was fixed. W2 and W3 SPARQL p50 were 1 to 3% higher in both store runs, outside the old range in the first and inside it in the rerun, so the change is not confirmed and was not traced. No case is newly wrong anywhere. The detector changes of this branch predicted no ranking change on RE2-OB: `detectors.txt` counts no 4xx span among its 11 million spans, and no column that the shipped counter rule takes for a counter. The other suites agree: the top 5 is identical on every case.
+
+**The regression, and its fix (a16dfb2).** On fd3ba66, `store_bench` loaded its 3.5 million quads in a median 13.5 s (11.0 to 13.7) against 12.0 s (11.8 to 12.3) for 59ae2bf, in five interleaved runs with no agent eval running (`store-bisect.txt`). Two earlier interleaved runs, taken while another session's agent eval ran, gave the same split (`store-bisect-loaded-*.txt`, `store-ab-fd3ba66*.txt`). Building 18d684c and 6e3d4b1 put it at 6e3d4b1: 18d684c loads like 59ae2bf, and 6e3d4b1 loads like fd3ba66. 6e3d4b1 builds a new store at `store.redb.new`, renames it in, and then reopened it. redb lays out a file it reopens unlike one it created. The store now keeps the handle that created the file, and fff18fb loads in 12.0 s (11.1 to 12.3). The test `a_store_made_beside_its_path_is_the_store_made_in_place` fails with the reopen (528384 bytes against the 561152 that redb writes in place). The same layout made `known_at_gate.py` fail on fd3ba66 (`known-at-fd3ba66.txt`): every RCAEval store shrank by 4 or 8 KiB on its first unchanged re-harvest, where the rule wants the largest change to be exactly 0. On fff18fb, 8 of the first 30 cases shrink by 4 KiB and 22 stay at 0, as on 59ae2bf. The gate passes again, and its rule is unchanged. `crash.rs`, the test for 6e3d4b1's crash fix, still passes. On Windows the file is renamed while redb holds it open; Rust opens files with delete sharing, so this should work, but only CI can check it.
+
+**Outputs that changed, and why.**
+
+- **`ab_compare.sh`.** Only `similar INC-5377` differs. Each past incident now carries `threads`, the chat threads that named it (e5eebfa). Harvest, `before`, `chains`, `blast`, `news`, `validate`, `why`, the RCAEval rankings and `similar_eval` are byte for byte the same. The demo exercises none of the other new fields. No span fails or is slow, so it has no trace evidence rows. No reader skips a record, so it has no skip counts. Every log line is one line, so the template ids are unchanged. INC-5377 ranks 3 applications, so the answer has no `apps_ranked` and no `truncated`. `before` uses the default window, which equals the correlation window, so it has no `beyond_window`.
+- **`edge-dates-gate.txt`.** Its base build is 59ae2bf here, not the build before lane O. The three `before` answers that differ gain only `beyond_window` (b6c392a), which is one new line in the text form.
+- **`cite-*.txt`, `llm-gate.txt`, `uses.txt`, `lab-check-merged.txt`.** Since Phase 13, the demo's chat-actions harvest proposes 216 facts instead of 126. The planted answers hold one stale citation fewer. The 90-case lab page is 2.8 MB. 59ae2bf gives the same outputs, and its lab page is 9 bytes shorter, so these changes come from before this branch.
+- **`chain-delta.txt`.** Dropping the LedgerPoolSaturated alert no longer moves INC-5377's top 5, so the demo half never exercises a moved ranking. The RCAEval half still does, and the gate passes. 59ae2bf gives the same table, so this change also comes from before this branch.
+- **`crash-harvest.txt`.** With the model refused, a clean harvest of the demo takes 1.1 s (276 ms in the lane, with a model; 124 ms without model sources). Most kills land after commit 3 or 4. On fd3ba66 one run hit only 8 kill points, so the result depends on the run. `crash_harvest.py` now takes `--demo`. The run on the demo without model sources (`target/demo-nomodel`, as `run_all.sh` builds it) spreads the kills over 19 points.
+- **`replay-grid.txt`.** Replay takes a median 5 ms per run, against 65 ms (lane) and 102 ms (Phase 13). The cause was not traced. A guess: read commands that no longer commit on open.
+
+**Also in the merge.** clippy flagged `&PathBuf` in `ograph-bench/tests/native_vs_sparql.rs`, so the function takes `&Path` now. When one event lies beyond the window, `before`'s text output prints `1 more events in the 30m correlation looks back over`. The plural is cosmetic and is left as is.
