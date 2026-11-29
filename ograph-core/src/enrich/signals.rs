@@ -478,14 +478,15 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
 }
 
 /// A span status that says it failed: OpenTelemetry's ERROR (`2`, `error`, `STATUS_CODE_ERROR`)
-/// or an HTTP status of 400 and above, written as a number or as a string.
+/// or an HTTP status of 500 and above, written as a number or as a string. A 4xx is the
+/// client's fault: OpenTelemetry leaves a server span's status unset for it.
 fn span_failed(v: &RawValue) -> bool {
     let code = match raw_str(v) {
         Some(s) if matches!(s.to_lowercase().as_str(), "error" | "status_code_error") => return true,
         Some(s) => s.trim().parse::<i64>().ok(),
         None => serde_json::from_str::<i64>(v.get()).ok(),
     };
-    code.is_some_and(|n| n == 2 || n >= 400)
+    code.is_some_and(|n| n == 2 || n >= 500)
 }
 
 #[cfg(test)]
@@ -495,10 +496,10 @@ mod tests {
     #[test]
     fn a_failed_span_is_told_by_its_status_as_a_number_or_a_string() {
         let failed = |s: &str| super::span_failed(&serde_json::value::RawValue::from_string(s.to_owned()).unwrap());
-        for yes in ["500", "\"500\"", "2", "\"2\"", "\"error\"", "\"STATUS_CODE_ERROR\"", "404"] {
+        for yes in ["500", "\"500\"", "2", "\"2\"", "\"error\"", "\"STATUS_CODE_ERROR\""] {
             assert!(failed(yes), "{yes}");
         }
-        for no in ["200", "\"200\"", "0", "\"ok\"", "\"unset\""] {
+        for no in ["200", "\"200\"", "0", "\"ok\"", "\"unset\"", "404", "\"499\""] {
             assert!(!failed(no), "{no}");
         }
     }
