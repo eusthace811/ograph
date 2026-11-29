@@ -152,10 +152,10 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             continue;
         }
         series.sort_by_key(|x| x.0);
-        if is_counter(series, d) {
+        let name = header[c].trim();
+        if is_counter(name, series, d) {
             *series = deltas(series);
         }
-        let name = header[c].trim();
         let Some((svc, metric)) = name.split_once('_') else { continue };
         // Faults raise resource use, latency and errors; a drop there is a symptom of less
         // traffic. Only throughput-like series count in both directions.
@@ -171,10 +171,16 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     Ok(b)
 }
 
-/// A cumulative counter: over its first baseline window, at least 95% of the steps that change
-/// the value raise it, and it takes more than 5 values. Steps that do not change the value are
-/// left out, because a gauge sampled faster than it is scraped repeats most points.
-fn is_counter(series: &[(i64, f64, usize)], d: &Detect) -> bool {
+/// A cumulative counter: its name ends in `_total`, `_count` or `_sum`, and over its first
+/// baseline window at least 95% of the steps that change the value raise it, and it takes more
+/// than 5 values. Steps that do not change the value are left out, because a gauge sampled
+/// faster than it is scraped repeats most points. The name is required because a gauge can
+/// also rise at nearly every step, and as deltas a lasting jump in it is one point, not an
+/// episode.
+fn is_counter(name: &str, series: &[(i64, f64, usize)], d: &Detect) -> bool {
+    if !["_total", "_count", "_sum"].iter().any(|s| name.ends_with(s)) {
+        return false;
+    }
     let Some(&(t0, ..)) = series.first() else { return false };
     let base: Vec<f64> = series.iter().take_while(|x| x.0 - t0 < d.metric_baseline_s * 1000).map(|x| x.1).filter(|v| v.is_finite()).collect();
     let changed: Vec<f64> = base.windows(2).map(|w| w[1] - w[0]).filter(|s| *s != 0.0).collect();
@@ -573,6 +579,24 @@ mod tests {
         };
         assert_eq!(episodes(None), ["metric-api-errors_total-1795388400000"]);
         assert_eq!(episodes(Some(100)), ["metric-api-errors_total-1795388400000"]);
+    }
+
+    #[test]
+    fn a_rising_gauge_that_jumps_and_stays_is_one_episode() {
+        let (mut v, mut rows) = (200.0, vec!["time,api_mem".to_owned()]);
+        for i in 0..360i64 {
+            v += 1.0 + (i % 3) as f64 + if i == 240 { 600.0 } else { 0.0 };
+            rows.push(format!("{},{v}", 1795386000 + i * 10));
+        }
+        let path = std::env::temp_dir().join(format!("ograph-gauge-test-{}.csv", std::process::id()));
+        std::fs::write(&path, rows.join("\n")).unwrap();
+        let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
+        let mut found: Vec<&str> = b.facts.iter().filter_map(|f| match &f.subject {
+            EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id),
+            _ => None,
+        }).collect();
+        found.dedup();
+        assert_eq!(found, ["metric-api-mem-1795388400000"]);
     }
 
     #[test]

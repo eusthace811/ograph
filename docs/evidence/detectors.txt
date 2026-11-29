@@ -131,3 +131,10 @@ gate only because it moved nothing, it did not remove the same-second ties it wa
 traces in every case, docs/evidence/rcaeval-more.txt): chain AC@1 0.61 with and without it, 0 cases
 flipped. With no measured gain on either suite that has traces, the simpler rule stays: every span
 of a service feeds its stats. Changes 1 (4xx) and 3b (counters) stay.
+
+Amended on code review (2026-11-29): change 3b now also requires a counter's column name to end in
+_total, _count or _sum. A gauge that creeps up through its baseline passes the changed-steps rule,
+and as deltas a lasting jump in it is a single point, shorter than metric_min_run, so the episode
+is lost (unit test a_rising_gauge_that_jumps_and_stays_is_one_episode fails without the name rule).
+The rule classified 0 columns on RCAEval, the demo and both distractor suites, so the name rule
+cannot move them; the evals are rerun on the final build of the review rounds.
