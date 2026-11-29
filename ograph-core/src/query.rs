@@ -267,14 +267,17 @@ pub struct ThreadRef {
     pub category: Option<String>,
 }
 
-/// The threads `disc:about` an incident, oldest first.
-fn threads_about(s: &Snapshot, incident: Id) -> anyhow::Result<Vec<ThreadRef>> {
+/// The threads `disc:about` an incident that started before `before` (Unix ms), oldest first.
+fn threads_about(s: &Snapshot, incident: Id, before: i64) -> anyhow::Result<Vec<ThreadRef>> {
     let Some(about) = s.iri(disc::ABOUT)? else { return Ok(vec![]) };
     let (at_p, channel_p, category_p) = (s.iri(disc::AT)?, s.iri(disc::CHANNEL)?, s.iri(disc::CATEGORY)?);
     let value = |n: Id, p: Option<Id>| -> anyhow::Result<Option<String>> { Ok(match p { Some(p) => s.object(n, p)?.and_then(|v| literal(s, v)), None => None }) };
     let mut out: Vec<(i64, ThreadRef)> = Vec::new();
     for n in s.subjects(about, incident)? {
         let at = match at_p { Some(p) => s.object(n, p)?.and_then(term::millis).unwrap_or(0), None => 0 };
+        if at >= before {
+            continue;
+        }
         let thread = ThreadRef { thread: vocab::compact(&literal(s, n).unwrap_or_default()), at: term::format_millis(at), channel: value(n, channel_p)?, category: value(n, category_p)? };
         out.push((at, thread));
     }
@@ -482,6 +485,8 @@ fn resembling(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, sigs: &mut Signatur
 pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: &mut Signatures) -> anyhow::Result<Vec<Similar>> {
     let ids = Ids::new(s)?;
     let i = lookup(s, incident)?;
+    // A thread started once this incident opened may already discuss it.
+    let before = if st.past_any_time { i64::MAX } else { correlate::incident_anchor(s, &ids, i)?.1 };
     let (cause_p, mit_p, title_p) = (s.iri(inc::CAUSE)?, s.iri(inc::MITIGATION)?, s.iri(inc::TITLE)?);
     let mut out = Vec::new();
     for (other, similarity, app, at) in resembling(s, &ids, i, st, sigs)?.into_iter().take(limit) {
@@ -498,7 +503,7 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
             mitigations: mit_p.map(|p| s.objects(other, p)).transpose()?.unwrap_or_default().into_iter().filter_map(|v| literal(s, v)).chain(actions_in(s, &ids, other, app, at, st)?).collect(),
             title: title_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(|v| literal(s, v)),
             ruled_out,
-            threads: threads_about(s, other)?,
+            threads: threads_about(s, other, before)?,
         });
     }
     Ok(out)
@@ -2011,7 +2016,12 @@ mod tests {
     #[test]
     fn similar_lists_the_threads_that_name_a_past_incident() {
         let alerts = [alert("ledger-db", "PoolSaturated", T - 600), alert("ledger-db", "PoolSaturated", T + DAY - 600)];
-        let chat = format!(r#"[{{"ts":"{}.000100","channel":"incidents","text":"INC-11: ledger-db pool is saturated"}},{{"ts":"{}.000200","channel":"ops","text":"unrelated deploy note"}}]"#, T + 120, T + 180);
+        let chat = format!(
+            r#"[{{"ts":"{}.000100","channel":"incidents","text":"INC-11: ledger-db pool is saturated"}},{{"ts":"{}.000200","channel":"ops","text":"unrelated deploy note"}},{{"ts":"{}.000300","channel":"incidents","text":"INC-12 looks like INC-11 again"}}]"#,
+            T + 120,
+            T + 180,
+            T + DAY + 300
+        );
         let root = fixture("similar-threads", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(","))), ("discussions", "chat.json", &chat)]);
         std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-11","service":"checkout","opened":{T}}},{{"id":"INC-12","service":"checkout","opened":{}}}]"#, T + DAY)).unwrap();
         harvest(&root, None);
