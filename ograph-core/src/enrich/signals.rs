@@ -624,6 +624,7 @@ mod tests {
             let mut found: Vec<String> = b
                 .facts
                 .iter()
+                .filter(|f| !is_coverage(f.predicate.as_str(), &f.object))
                 .filter_map(|f| match &f.subject {
                     EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id.to_owned()),
                     _ => None,
@@ -646,12 +647,39 @@ mod tests {
         let path = std::env::temp_dir().join(format!("ograph-gauge-test-{}.csv", std::process::id()));
         std::fs::write(&path, rows.join("\n")).unwrap();
         let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
-        let mut found: Vec<&str> = b.facts.iter().filter_map(|f| match &f.subject {
+        let mut found: Vec<&str> = b.facts.iter().filter(|f| !is_coverage(f.predicate.as_str(), &f.object)).filter_map(|f| match &f.subject {
             EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id),
             _ => None,
         }).collect();
         found.dedup();
         assert_eq!(found, ["metric-api-mem-1795388400000"]);
+    }
+
+    #[test]
+    fn a_metrics_file_says_which_services_it_covers_and_when() {
+        let rows = ["time,api_cpu,api_mem,db_cpu", "1795386000,1,2,", "1795386060,1,2,3", "1795386120,1,,3"];
+        let path = std::env::temp_dir().join(format!("ograph-coverage-test-{}.csv", std::process::id()));
+        std::fs::write(&path, rows.join("\n")).unwrap();
+        let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
+        let mut spans: Vec<(String, String)> = b
+            .facts
+            .iter()
+            .filter(|f| [ops::COVERED_FROM, ops::COVERED_UNTIL].contains(&f.predicate.as_str()))
+            .map(|f| match (&f.subject, &f.object) {
+                (EntityRef::Known(n), crate::model::Object::Literal(l)) => (n.as_str().rsplit_once('/').unwrap().1.to_owned(), l.value().to_owned()),
+                _ => unreachable!(),
+            })
+            .collect();
+        spans.sort();
+        assert_eq!(
+            spans,
+            [
+                ("metrics-m.csv-api".to_owned(), "2026-11-22T22:20:00Z".to_owned()),
+                ("metrics-m.csv-api".to_owned(), "2026-11-22T22:22:00Z".to_owned()),
+                ("metrics-m.csv-db".to_owned(), "2026-11-22T22:21:00Z".to_owned()),
+                ("metrics-m.csv-db".to_owned(), "2026-11-22T22:22:00Z".to_owned()),
+            ]
+        );
     }
 
     #[test]
