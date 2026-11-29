@@ -133,6 +133,8 @@ ograph similar INC-5377
 - `causes` appear only for past incidents with an accepted verdict. An empty list means nobody
   confirmed one yet, not that there was none.
 - A mitigation that worked on a similar incident is the strongest fix to suggest.
+- A line `thread T at TIME (channel, category)` under a past incident is a chat thread that
+  names it and started before this incident opened. Read it for what people tried there.
 - A line `ruled out: app:SIGNAL (evidence)` under a past incident is a root people rejected
   there. It says what that incident was not. It does not rule the application out here: on
   ograph's labeled benchmark incidents, 9 of the 11 top-ranked roots that matched an earlier
@@ -201,8 +203,11 @@ past write-ups:
 - The last two sections come from ogrep, which ranks files and past write-ups against the
   incident's title and its top chain. `(unsure)` means the first file does not stand clear of
   the rest. Read a write-up before you suggest its fix.
+- A write-up or file that names this incident, or one that opened after it, was written after
+  it began and is left out. `(unranked)` means ogrep's first file was one of them. Do not go
+  looking for it: it would hand you the answer instead of the evidence.
 - `--json` gives `locations` (a log line may carry `introduced`), `commits` and `deployments`
-  (with `touches`), `files`, `files_confidence`, `writeups` and `degraded`. A reason under `degraded` means ogrep could not answer for a
+  (with `touches`), `files`, `files_confidence`, `writeups`, `writeups_withheld` and `degraded`. A reason under `degraded` means ogrep could not answer for a
   repository: say so, do not report the empty list as "nothing found".
 - Commits outside the correlation window are not listed. `suspects --since 7d` reaches further back.
 - `--top 3` limits the files and write-ups (default 5).
