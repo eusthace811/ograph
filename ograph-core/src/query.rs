@@ -1700,7 +1700,14 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
                 if let Some(f) = about.files.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
                     first = Some((f.score, about.confidence.clone()));
                 }
-                answer.files.extend(about.files.into_iter().map(|f| CodeFile { path: within(&f.path), score: f.score, line: f.line }));
+                // `--about` ranks prose too, so the incident's own postmortem can come back here.
+                for f in about.files {
+                    if later(&repo.join(&f.path)) {
+                        answer.writeups_withheld.push(within(&f.path));
+                    } else {
+                        answer.files.push(CodeFile { path: within(&f.path), score: f.score, line: f.line });
+                    }
+                }
             }
             Err(e) => {
                 // A missing repository has nothing more to say than that.
@@ -1735,6 +1742,7 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
     answer.writeups.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.path.cmp(&b.path)));
     answer.writeups.truncate(top);
     answer.writeups_withheld.sort();
+    answer.writeups_withheld.dedup();
     for score in answer.files.iter_mut().map(|f| &mut f.score).chain(answer.writeups.iter_mut().map(|w| &mut w.score)) {
         *score = round2(*score);
     }

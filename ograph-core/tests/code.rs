@@ -409,14 +409,16 @@ fn a_write_up_that_names_a_later_incident_is_withheld() {
     let incidents = format!(r#"[{{"id":"INC-1","title":"Checkout failing: ledger-db connection pool exhausted","service":"checkout","opened":{T},"severity":"SEV1","status":"open"}},{{"id":"INC-22","title":"Checkout failing again","service":"checkout","opened":{},"severity":"SEV2","status":"resolved"}}]"#, T + 3600);
     let writeup = "shop/docs/postmortems/2026-01-ledger-pool.md";
     let code = |name: &str, body: &str| {
-        let root = workspace(name, &format!("{CATALOG}{CODE}{EVERYTHING}"), &[("incidents.json", &incidents), ("logs.jsonl", &logs()), (writeup, body)]);
+        // `--about` returns shop/compose.yml as a file; here it is prose that names an incident too.
+        let root = workspace(name, &format!("{CATALOG}{CODE}{EVERYTHING}"), &[("incidents.json", &incidents), ("logs.jsonl", &logs()), (writeup, body), ("shop/compose.yml", body)]);
         harvest(&root);
         let ws = Workspace::open(&root).unwrap();
         let answer = serde_json::to_value(ws.code(&ws.store.snapshot().unwrap(), "INC-1", 5).unwrap()).unwrap();
-        (answer["writeups"].as_array().unwrap().len(), answer.get("writeups_withheld").cloned())
+        let files: Vec<String> = answer["files"].as_array().unwrap().iter().map(|f| f["path"].as_str().unwrap().to_owned()).collect();
+        (answer["writeups"].as_array().unwrap().len(), answer.get("writeups_withheld").cloned(), files)
     };
-    assert_eq!(code("writeup-later", "# INC-22: the ledger pool was exhausted again\n"), (0, Some(serde_json::json!([writeup]))));
-    assert_eq!(code("writeup-earlier", "# The ledger pool was exhausted\n"), (1, None));
+    assert_eq!(code("writeup-later", "# INC-22: the ledger pool was exhausted again\n"), (0, Some(serde_json::json!(["shop/compose.yml", writeup])), vec!["shop/services/payments/pool.py".to_owned()]));
+    assert_eq!(code("writeup-earlier", "# The ledger pool was exhausted\n"), (1, None, vec!["shop/services/payments/pool.py".to_owned(), "shop/compose.yml".to_owned()]));
 }
 
 #[test]
