@@ -186,16 +186,65 @@ pub struct Blast {
     /// The time whose dependencies were followed, when one was given.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
+    /// The team that owned the application at `at`, or now without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
     pub dependents: Vec<(String, usize)>,
+    /// The owner of each dependent that has one, as `owner` is chosen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub owners: Vec<(String, String)>,
     pub processes: Vec<(String, Vec<String>)>,
     pub open_incidents: Vec<String>,
+    /// With `--at` an incident: the dependents with an event of their own in its correlation
+    /// window, each with its strongest one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub affected: Option<Vec<Affected>>,
+    /// With `--at` an incident: the dependents reached only through the dependency graph.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topology_only: Option<Vec<(String, usize)>>,
 }
 
-/// Q2: which services and business processes this failure might affect. With `at` (Unix ms),
-/// only through dependencies that held then.
-pub fn blast(s: &Snapshot, app: &str, depth: usize, at: Option<i64>) -> anyhow::Result<Blast> {
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Affected {
+    pub app: String,
+    pub distance: usize,
+    pub signal: String,
+    pub severity: f64,
+    pub at: String,
+    pub event: String,
+}
+
+/// The team that owned `app` at `at` (Unix ms): that of its latest dated ownership begun by
+/// then, else its undated `ops:ownedBy`. Without `at`, its latest dated ownership.
+pub fn owner_at(s: &Snapshot, ids: &Ids, app: Id, at: Option<i64>) -> anyhow::Result<Option<String>> {
+    if let (Some(of), Some(team), Some(since)) = (s.iri(ops::OWNERSHIP_OF)?, s.iri(ops::OWNER_TEAM)?, s.iri(ops::OWNED_SINCE)?) {
+        let mut best: Option<(i64, Id)> = None;
+        for o in s.subjects(of, app)? {
+            let (Some(t), Some(tm)) = (s.object(o, since)?.and_then(term::millis), s.object(o, team)?) else { continue };
+            if at.is_none_or(|at| t <= at) && best.is_none_or(|(b, bt)| (t, tm) > (b, bt)) {
+                best = Some((t, tm));
+            }
+        }
+        if let Some((_, tm)) = best {
+            return Ok(Some(app_name(s, ids, tm)));
+        }
+    }
+    let Some(p) = s.iri(ops::OWNED_BY)? else { return Ok(None) };
+    Ok(s.object(app, p)?.map(|t| app_name(s, ids, t)))
+}
+
+/// Q2: which services and business processes this failure might affect. With `at`, only through
+/// dependencies that held then: an incident (its opening time, and then the dependents are
+/// split by whether they had an event of their own in its correlation window), or a time as
+/// [`time_of`] reads it.
+pub fn blast(s: &Snapshot, app: &str, depth: usize, at: Option<&str>, st: &Settings) -> anyhow::Result<Blast> {
     let ids = Ids::new(s)?;
     let a = lookup(s, app)?;
+    let incident = match at {
+        Some(w) if term::instant_millis(w).is_none() => lookup(s, w).ok().filter(|&i| ids.incident.is_some_and(|c| s.contains([i, ids.ty, c]).unwrap_or(false))),
+        _ => None,
+    };
+    let at = at.map(|w| time_of(s, w)).transpose()?;
     let ups = correlate::upstream(s, &ids, a, depth, at)?;
     let mut processes: FxHashMap<String, Vec<String>> = FxHashMap::default();
     let mut open = Vec::new();
@@ -239,10 +288,47 @@ pub fn blast(s: &Snapshot, app: &str, depth: usize, at: Option<i64>) -> anyhow::
             }
         }
     }
+    let (affected, topology_only) = match incident {
+        Some(i) => {
+            let (_, _, cands) = correlate::causes(s, &ids, i, &Settings { ignore_dependencies: true, ..st.clone() })?;
+            let mut strongest: FxHashMap<Id, &correlate::Signal> = FxHashMap::default();
+            for c in &cands {
+                let e = strongest.entry(c.app).or_insert(c);
+                if c.severity > e.severity {
+                    *e = c;
+                }
+            }
+            let (mut hit, mut miss) = (Vec::new(), Vec::new());
+            for &(x, d) in &ups {
+                match strongest.get(&x) {
+                    Some(c) => hit.push(Affected { app: app_name(s, &ids, x), distance: d, signal: c.kind.clone(), severity: (c.severity * 100.0).round() / 100.0, at: term::format_millis(c.at_ms), event: vocab::compact(&c.iri) }),
+                    None => miss.push((app_name(s, &ids, x), d)),
+                }
+            }
+            (Some(hit), Some(miss))
+        }
+        None => (None, None),
+    };
+    let mut owners = Vec::new();
+    for &(x, _) in &ups {
+        if let Some(o) = owner_at(s, &ids, x, at)? {
+            owners.push((app_name(s, &ids, x), o));
+        }
+    }
     let mut processes: Vec<(String, Vec<String>)> = processes.into_iter().collect();
     processes.sort();
     open.sort();
-    Ok(Blast { app: app_name(s, &ids, a), at: at.map(term::format_millis), dependents: ups.into_iter().map(|(x, d)| (app_name(s, &ids, x), d)).collect(), processes, open_incidents: open })
+    Ok(Blast {
+        app: app_name(s, &ids, a),
+        at: at.map(term::format_millis),
+        owner: owner_at(s, &ids, a, at)?,
+        dependents: ups.into_iter().map(|(x, d)| (app_name(s, &ids, x), d)).collect(),
+        owners,
+        processes,
+        open_incidents: open,
+        affected,
+        topology_only,
+    })
 }
 
 #[derive(Serialize, Clone)]
@@ -260,6 +346,49 @@ pub struct Similar {
     /// The chat threads that name that incident, oldest first: where its cause was discussed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub threads: Vec<ThreadRef>,
+    /// With an accepted cause, the deployments and config changes on each cause's application
+    /// from that incident's resolution (or its opening plus the correlation window) until this
+    /// one opened, oldest first. Empty when nothing changed; absent without an accepted cause.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_since: Option<Vec<Change>>,
+}
+
+/// A deployment or config change the store holds.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Change {
+    pub app: String,
+    pub signal: String,
+    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    pub event: String,
+}
+
+/// The deployments and config changes on `apps` at `[from, to)` (Unix ms), oldest first.
+fn changes_on(s: &Snapshot, ids: &Ids, apps: &[Id], from: i64, to: i64) -> anyhow::Result<Vec<Change>> {
+    let mut out = Vec::new();
+    if from >= to {
+        return Ok(vec![]);
+    }
+    let (deploy, config, version, summary) = (s.iri(evt::DEPLOYMENT)?, s.iri(evt::CONFIG_CHANGE)?, s.iri(evt::VERSION)?, s.iri(evt::SUMMARY)?);
+    let text = |e: Id, p: Option<Id>| p.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v));
+    for &a in apps {
+        for (t, e) in s.events_on(a, term::time_id(from), term::time_id(to - 1))? {
+            let (signal, version, key) = if deploy.is_some_and(|c| s.contains([e, ids.ty, c]).unwrap_or(false)) {
+                ("DEPLOYMENT", text(e, version), None)
+            } else if config.is_some_and(|c| s.contains([e, ids.ty, c]).unwrap_or(false)) {
+                ("CONFIG_CHANGE", None, text(e, summary))
+            } else {
+                continue;
+            };
+            out.push((t, Change { app: app_name(s, ids, a), signal: signal.into(), at: term::format_millis(term::millis(t).unwrap_or(0)), version, key, event: vocab::compact(&literal(s, e).unwrap_or_default()) }));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.event.cmp(&b.1.event)));
+    out.dedup();
+    Ok(out.into_iter().map(|(_, c)| c).collect())
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -493,11 +622,21 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
     let ids = Ids::new(s)?;
     let i = lookup(s, incident)?;
     // A thread started once this incident opened may already discuss it.
-    let before = if st.past_any_time { None } else { Some(correlate::incident_anchor(s, &ids, i)?.1) };
-    let (cause_p, mit_p, title_p) = (s.iri(inc::CAUSE)?, s.iri(inc::MITIGATION)?, s.iri(inc::TITLE)?);
+    let opened = correlate::incident_anchor(s, &ids, i)?.1;
+    let before = if st.past_any_time { None } else { Some(opened) };
+    let (cause_p, mit_p, title_p, resolved_p) = (s.iri(inc::CAUSE)?, s.iri(inc::MITIGATION)?, s.iri(inc::TITLE)?, s.iri(inc::RESOLVED_AT)?);
     let mut out = Vec::new();
     for (other, similarity, app, at) in resembling(s, &ids, i, st, sigs)?.into_iter().take(limit) {
         let causes: Vec<Id> = cause_p.map(|p| s.objects(other, p)).transpose()?.unwrap_or_default();
+        let mut roots: Vec<Id> = causes.iter().map(|&e| cause_app(s, &ids, e)).collect::<anyhow::Result<Vec<_>>>()?.into_iter().flatten().collect();
+        roots.sort_unstable();
+        roots.dedup();
+        let changed_since = if roots.is_empty() {
+            None
+        } else {
+            let ended = resolved_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(term::millis).unwrap_or(at + st.window_s * 1000);
+            Some(changes_on(s, &ids, &roots, ended, opened)?)
+        };
         let mut ruled_out: Vec<RuledOut> = judged_roots(s, other)?.into_iter().filter(|v| !v.accepted).map(|v| RuledOut { app: v.app.map(|a| app_name(s, &ids, a)).unwrap_or_default(), signal: v.signal, evidence: v.evidence }).collect();
         ruled_out.sort_by(|a, b| (&a.app, &a.signal).cmp(&(&b.app, &b.signal)));
         out.push(Similar {
@@ -511,6 +650,7 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
             title: title_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(|v| literal(s, v)),
             ruled_out,
             threads: threads_about(s, other, before)?,
+            changed_since,
         });
     }
     Ok(out)
@@ -575,6 +715,9 @@ pub struct Provenance {
     /// For a detected event, set when its series fired again and again within the lookback of it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chronic: Option<String>,
+    /// For an incident, the team that owned its application when it opened.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1007,7 +1150,14 @@ pub fn why(s: &Snapshot, node: &str, lookback_s: Option<i64>) -> anyhow::Result<
         correlate::mark_chronic(s, &ids, at - lookback_s * 1000, at + lookback_s * 1000, &format!("within {} of it", span(lookback_s, " min", " s")), [&mut sig])?;
         chronic = sig.chronic;
     }
-    Ok(Provenance { node: vocab::compact(&me), facts, quarantined, verdicts, chronic })
+    let mut owner = None;
+    if let Ok(ids) = Ids::new(s)
+        && ids.incident.is_some_and(|c| s.contains([n, ids.ty, c]).unwrap_or(false))
+        && let Ok((app, at)) = correlate::incident_anchor(s, &ids, n)
+    {
+        owner = owner_at(s, &ids, app, Some(at))?;
+    }
+    Ok(Provenance { node: vocab::compact(&me), facts, quarantined, verdicts, chronic, owner })
 }
 
 /// `text` names `node` as a whole term, so `id:app/cart` is not found in `id:app/cartservice`.

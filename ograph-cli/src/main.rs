@@ -370,14 +370,29 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
         }
         Cmd::Blast { app, depth, at, known_at } => {
             let snap = view(&ws, known_at.as_deref())?;
-            let at = at.map(|w| query::time_of(&snap, &w)).transpose()?;
-            let b = query::blast(&snap, &app, depth, at)?;
+            let b = query::blast(&snap, &app, depth, at.as_deref(), &ws.config.correlation)?;
             let found = !b.dependents.is_empty() || !b.processes.is_empty();
             print(json, &b, |b| {
                 let when = b.at.as_ref().map_or(String::new(), |t| format!(" at {t}"));
-                println!("{} is depended on by {} applications{when}", b.app, b.dependents.len());
-                for (a, d) in &b.dependents {
-                    println!("  {d}  {a}");
+                let owner = b.owner.as_ref().map_or(String::new(), |o| format!(" (owner {o})"));
+                println!("{}{owner} is depended on by {} applications{when}", b.app, b.dependents.len());
+                let owner_of = |a: &str| b.owners.iter().find(|(x, _)| x == a).map_or(String::new(), |(_, o)| format!("  owner {o}"));
+                match (&b.affected, &b.topology_only) {
+                    (Some(hit), Some(miss)) => {
+                        println!("  affected, with an event of their own in the incident's correlation window:");
+                        for x in hit {
+                            println!("    {}  {}  {} {:.2} at {}{}", x.distance, x.app, x.signal, x.severity, x.at, owner_of(&x.app));
+                        }
+                        println!("  reached only through dependencies, no event of their own:");
+                        for (a, d) in miss {
+                            println!("    {d}  {a}{}", owner_of(a));
+                        }
+                    }
+                    _ => {
+                        for (a, d) in &b.dependents {
+                            println!("  {d}  {a}{}", owner_of(a));
+                        }
+                    }
                 }
                 for (p, apps) in &b.processes {
                     println!("  process {p}: via {}", apps.join(", "));
@@ -478,6 +493,15 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                         let label = [t.channel.as_deref(), t.category.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
                         println!("         thread {} at {}{}", t.thread, t.at.as_deref().unwrap_or("an unknown time"), if label.is_empty() { String::new() } else { format!(" ({label})") });
                     }
+                    match s.changed_since.as_deref() {
+                        Some([]) => println!("         changed since: nothing on {} after it ended", s.cause_apps.join(", ")),
+                        Some(changes) => {
+                            for c in changes {
+                                println!("         changed since: {} {} at {}: {}", c.signal, c.app, c.at, c.version.as_deref().or(c.key.as_deref()).unwrap_or(""));
+                            }
+                        }
+                        None => {}
+                    }
                 }
             });
             Ok(found)
@@ -558,6 +582,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 }
                 if let Some(c) = &p.chronic {
                     println!("  chronic: {c}");
+                }
+                if let Some(o) = &p.owner {
+                    println!("  owner when it opened: {o}");
                 }
                 if !p.verdicts.is_empty() {
                     println!("  verdicts, oldest first:");

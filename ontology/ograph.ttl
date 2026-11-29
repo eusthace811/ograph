@@ -38,6 +38,10 @@ ops:caller a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ops:Depend
 ops:callee a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ops:Dependency ; rdfs:range ops:Application ; rdfs:comment "The application depended on." .
 ops:validFrom a owl:DatatypeProperty ; rdfs:domain ops:Dependency ; rdfs:range xsd:dateTime ; rdfs:comment "When the repository's main line started to hold the dependency: the time of the commit that added it. Correlation, before and blast for an incident use the dependency only if the incident opened at or after this time." .
 ops:addedIn a owl:DatatypeProperty ; rdfs:domain ops:Dependency ; rdfs:range xsd:string ; rdfs:comment "The full id of the commit that added the dependency." .
+ops:Ownership a owl:Class ; rdfs:subClassOf og:Thing ; rdfs:comment "An owner of an application from a time on, from an ownership row with a since. The owner of an application at a time is the team of its latest ownership that began at or before it; before any, its ops:ownedBy." .
+ops:ownershipOf a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ops:Ownership ; rdfs:range ops:Application ; rdfs:comment "The application owned." .
+ops:ownerTeam a owl:ObjectProperty, owl:FunctionalProperty ; rdfs:domain ops:Ownership ; rdfs:range ops:Team ; rdfs:comment "The team that owns the application from ops:ownedSince on." .
+ops:ownedSince a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ops:Ownership ; rdfs:range xsd:dateTime ; rdfs:comment "When the team started to own the application." .
 
 # ---------- Events: one class per signal type ----------
 evt:Event a owl:Class ; rdfs:subClassOf og:Thing ; rdfs:comment "Something that happened at a time, on an application." .
