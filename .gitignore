@@ -6,6 +6,7 @@ spikes/redb-quadstore/target/
 spikes/redb-quadstore/data/store.redb
 **/.ograph/store.redb
 **/.ograph/store.lock
+**/.ograph/store.redb.new
 **/.ograph/lab.html
 **/.ograph/harvested
 docs/*.pdf
