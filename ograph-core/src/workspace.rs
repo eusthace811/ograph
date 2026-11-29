@@ -722,7 +722,7 @@ pub(crate) mod tests {
         format!(r#"{{"labels":{{"alertname":"{name}","service":"{app}","severity":"critical"}},"startsAt":{at}}}"#)
     }
 
-    fn sparql(root: &Path, q: &str) -> Vec<Vec<String>> {
+    pub(crate) fn sparql(root: &Path, q: &str) -> Vec<Vec<String>> {
         let ws = Workspace::open(root).unwrap();
         let rows = crate::sparql::run(&ws.store.snapshot().unwrap(), &crate::sparql::parse(q).unwrap(), None).unwrap();
         let rows: Vec<Vec<Option<String>>> = serde_json::from_value(serde_json::to_value(&rows).unwrap()["rows"].clone()).unwrap();

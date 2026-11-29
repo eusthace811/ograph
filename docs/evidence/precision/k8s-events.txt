@@ -38,3 +38,47 @@ Regression checks.
 
 Ship rule: pass, keep the code. Fail, revert the product code on the branch, keep the exporter
 flag, the scripts, this file and the results.
+
+What is built (written before the candidate is scored on any case; the dev data shape was read
+for it: reason census and per-scenario warning lists of the 19 dev scenarios only).
+  Source kind k8s_events (ograph-core/src/enrich/kube.rs). Reads kubectl get events -o json (a
+  List), a watch stream ({"type", "object"} per line), JSON lines of events, or a TSV with a
+  Body column (ITBench's k8s_events_raw.tsv). Core v1 and events.k8s.io/v1 forms both. Records
+  of one metadata.uid are one event (ITBench holds each object in both API versions and as
+  ADDED, MODIFIED and DELETED watch records): highest count and last time kept.
+  Ontology: class evt:KubernetesWarning, signal K8S_WARNING (closed vocabulary), shape target.
+  A workspace whose ontology copy lacks the class gets one DEGRADED note and no facts.
+  Mapping: type Warning only, on a workload kind (Pod, ReplicaSet, Deployment, StatefulSet,
+  DaemonSet, Job, CronJob, HorizontalPodAutoscaler, Service). Pod and ReplicaSet names lose
+  their generated suffixes (Kubernetes' vowel-free name alphabet, or a StatefulSet ordinal);
+  the workload is resolved with the gateway's own Catalog::resolve; a workload no application
+  names is passed over. evt:at first time, evt:until last time when later, evt:count,
+  evt:summary "reason: message".
+  Severity: SEV2 for reasons that mean the pods cannot start or keep running (BackOff,
+  Failed, FailedCreate, FailedScheduling, InspectFailed, image pull errors, OOMKilling,
+  Evicted, ...), SEV3 for every other warning (Unhealthy, FailedMount, ...).
+
+Judgement calls, from the dev data.
+  - Normal events are not mapped. On demo workloads in the 19 dev scenarios they are Pulled,
+    Created, Started, Scheduled, SuccessfulCreate, Pulling (about 30 per scenario, in every
+    one), ScalingReplicaSet and SuccessfulDelete (the rollouts deployments.jsonl already holds),
+    and Killing (the stop half of those rollouts, plus flagd's setup restart in every
+    scenario). None is a change the deployments source lacks; mapping them would put two to
+    four more events on each rollout. BackOff, which the brief lists, is type Warning here.
+  - Chaos-mesh objects (NetworkChaos, StressChaos, Schedule, PodNetworkChaos) are no workload:
+    they are the benchmark's fault injector, whose event messages name the target pod. The
+    source ignores them and the exporter drops their rows, so a case directory does not state
+    its fault.
+  - Severity split: the setup warnings in nearly every dev scenario (FailedMount "failed to
+    sync configmap cache" on many pods, otel-collector readiness probe failures, 10 to 36
+    minutes before the first alert) are transient on running pods; at SEV2 they would clear
+    min_confidence up to 15 minutes before an incident, at SEV3 only up to 10.
+  - No known pair: K8S_WARNING -> INCIDENT at the 0.9 prior would lift those setup warnings,
+    and adding a pair is a scoring change the lane does not make. The warning links score on
+    time and severity (Netflix's rule as it stands). A warning still repeating at the incident
+    is an episode under way there (evt:until), as a metric anomaly is.
+
+Exporter: scripts/eval/itbench_export.py --k8s-events writes k8s-events.tsv (the raw rows
+less those naming chaos-mesh.org) and a k8s_events source. Without it the export is unchanged.
+Gate script: scripts/eval/k8s_events_gate.py (flips per part and opening, sign p, PASS/FAIL);
+scripts/eval/k8s_events_split.py keeps one part of a mirrored export for scoring.

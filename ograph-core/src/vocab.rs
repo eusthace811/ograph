@@ -43,6 +43,7 @@ ns!(evt, "https://ograph.dev/evt#", {
     DEPLOYMENT = "Deployment",
     CONFIG_CHANGE = "ConfigChange",
     ALERT = "Alert",
+    KUBERNETES_WARNING = "KubernetesWarning",
     LOG_ERROR = "LogError",
     METRIC_ANOMALY = "MetricAnomaly",
     TRACE_FAILED = "TraceFailed",
