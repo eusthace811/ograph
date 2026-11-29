@@ -202,7 +202,12 @@ impl Drain {
                 }
             })
             .collect();
-        let first = tokens.first()?.as_str();
+        // As in Drain, a first token that holds a digit goes to one wildcard branch: a host,
+        // a port or an id there would otherwise start a template per value.
+        let first = match tokens.first()? {
+            LineToken::Word(w) if w.bytes().any(|c| c.is_ascii_digit()) => WILDCARD,
+            t => t.as_str(),
+        };
         let line: Vec<u32> = tokens
             .iter()
             .map(|t| match t {
@@ -263,7 +268,18 @@ impl Drain {
 
 #[cfg(test)]
 mod tests {
-    use super::leading_timestamp;
+    use super::{Drain, leading_timestamp};
+
+    #[test]
+    fn a_first_word_with_a_digit_does_not_start_a_template_per_value() {
+        let mut d = Drain::default();
+        let a = d.add("api.github.com:443 open through proxy proxy.cse.cuhk.edu.hk:5070 HTTPS");
+        let b = d.add("get.sogou.com:80 open through proxy proxy.cse.cuhk.edu.hk:5070 HTTPS");
+        let c = d.add("checkout started for order");
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+        assert_eq!(d.templates[a.unwrap()].text(), "<*> open through proxy proxy.cse.cuhk.edu.hk:5070 HTTPS");
+    }
 
     #[test]
     fn a_leading_timestamp_takes_its_offset_in_any_iso_form() {

@@ -1,0 +1,103 @@
+dataset	lines	gt_tpl	parsed_tpl	GA	FGA	PA	FTA	PA_tok	GA_id	FGA_id	merged_lines	split_lines
+Proxifier	21320	11	1587	0.000	0.000	0.006	0.003	0.006	0.000	0.000	0.139	1.000
+Linux	23921	338	309	0.924	0.760	0.136	0.451	0.642	0.924	0.760	0.068	0.022
+Apache	51978	29	29	1.000	1.000	0.287	0.483	0.753	1.000	1.000	0.000	0.000
+Zookeeper	74273	89	77	0.994	0.904	0.825	0.747	0.857	0.994	0.904	0.006	0.000
+Hadoop	179993	236	296	0.920	0.820	0.569	0.545	0.881	0.920	0.820	0.047	0.041
+HealthApp	212394	156	165	0.862	0.879	0.326	0.449	0.823	0.862	0.879	0.138	0.000
+OpenStack	207632	48	36	0.345	0.667	0.039	0.214	0.119	0.345	0.667	0.655	0.000
+HPC	429988	74	149	0.843	0.556	0.721	0.278	0.924	0.843	0.556	0.020	0.136
+Mac	100314	626	2510	0.730	0.308	0.354	0.118	0.537	0.730	0.308	0.120	0.156
+OpenSSH	638947	38	38	0.705	0.842	0.616	0.500	0.647	0.705	0.842	0.074	0.220
+Spark	16075117	236	252	0.754	0.824	0.419	0.459	0.747	0.754	0.824	0.222	0.025
+Thunderbird	16601745	1241	12936	0.823	0.152	0.322	0.066	0.538	0.823	0.152	0.065	0.136
+BGL	4631261	320	327	0.925	0.699	0.408	0.250	0.919	0.925	0.699	0.039	0.036
+HDFS	11167740	46	197	0.999	0.305	0.967	0.230	1.000	0.999	0.305	0.000	0.001
+Average				0.773	0.622	0.428	0.342	0.671	0.773	0.622	0.114	0.127
+
+Share of lines by cause
+dataset	split:first-token	split:length	split:other	merge:mask	merge:masked-similarity	merge:generalise	mask rules
+Proxifier	0.4921	0.1233	0.0000	0.0000	0.0343	0.0021	
+Linux	0.0131	0.0008	0.0000	0.0003	0.0384	0.0081	digit-majority 0.0003
+Apache	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000	
+Zookeeper	0.0000	0.0000	0.0000	0.0000	0.0000	0.0054	
+Hadoop	0.0035	0.0004	0.0084	0.0000	0.0000	0.0140	
+HealthApp	0.0000	0.0001	0.0000	0.0022	0.0000	0.0032	key=digit-majority 0.0022
+OpenStack	0.0000	0.0000	0.0000	0.0000	0.0795	0.0597	
+HPC	0.0000	0.0039	0.0000	0.0000	0.0000	0.0060	
+Mac	0.0924	0.0071	0.0000	0.0001	0.0118	0.0223	key=digit-majority 0.0000, digit-majority 0.0000
+OpenSSH	0.0000	0.0000	0.0000	0.0000	0.0001	0.0000	
+Spark	0.0001	0.0000	0.0000	0.0000	0.0013	0.0179	digit-majority 0.0000
+Thunderbird	0.0293	0.0036	0.0014	0.0004	0.0022	0.0131	digit-majority 0.0004, key=digit-majority 0.0000, key=dashed-id 0.0000
+BGL	0.0000	0.0014	0.0000	0.0000	0.0001	0.0142	digit-majority 0.0000, key=digit-majority 0.0000
+HDFS	0.0005	0.0000	0.0000	0.0000	0.0000	0.0000	
+
+MASK MERGE Linux 8 lines, rule digit-majority: '[<02114537>]' vs 'audit(1118297138.4294965368:0):'
+  parsed <*> <*>
+  gt     [<*>] do_page_fault+<*>
+  gt     audit(<*>): initialized
+
+MASK MERGE HealthApp 436 lines, rule key=digit-majority: 'setTodayTotalDetailSteps=1514038440000##7007##548365##8661##12361##27173954' vs 'setWriteDBLastDataMinute=25233979'
+  parsed <*>
+  gt     setTodayTotalDetailSteps=<*>
+  gt     setWriteDBLastDataMinute=<*>
+
+MASK MERGE HealthApp 11 lines, rule key=digit-majority: 'setTodayTotalDetailSteps=1514038440000##7007##548365##8661##12361##27173954' vs 'setDiffTotalSteps=0'
+  parsed <*>
+  gt     setTodayTotalDetailSteps=<*>
+  gt     setDiffTotalSteps=<*>
+
+MASK MERGE HealthApp 9 lines, rule key=digit-majority: 'setTodayTotalDetailSteps=1514038440000##7007##548365##8661##12361##27173954' vs 'setDeviceClassType=1'
+  parsed <*>
+  gt     setTodayTotalDetailSteps=<*>
+  gt     setDeviceClassType=<*>
+
+MASK MERGE Mac 4 lines, rule key=digit-majority: "'https://tools.google.com/service/update2?cup2hreq=3deec61d8076a6d4b52a074bb62e0b77bb0097187311b6c35796823f0c2098ed&cup2key=7:2888608213']" vs '[NSURLErrorDomain:-1009]'
+  parsed GoogleSoftwareUpdateAgent[36436/0x7000002a0000] <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> (The Internet connection appears to be offline. <*>
+  gt     <*> <*> GoogleSoftwareUpdateAgent[<*>] [lvl=<*>] -[KSServerUpdateRequest(PrivateMethods) fetcher:failedWithError:] KSServerUpdateRequest fetch failed. (productID: <*>) [com.google.UpdateEngine.CoreErrorDomain:<*> - '<*>'] (The Internet connection appears to be offline. [NSURLErrorDomain:<*>])
+  gt     <*> <*> GoogleSoftwareUpdateAgent[<*>] [lvl=<*>] -[KSOutOfProcessFetcher(PrivateMethods) helperDidTerminate:] The Internet connection appears to be offline. [NSURLErrorDomain:-<*>] (The Internet connection appears to be offline. [kCFErrorDomainCFNetwork:-<*>])
+
+MASK MERGE Mac 1 lines, rule digit-majority: 'v4(en0!:10.105.160.95)' vs 'v6(en0!:2607:f140:6000:8:350e:b0a7:b155:57cc)'
+  parsed network changed: <*> <*> <*> SMB
+  gt     network changed: <*> DNS+ Proxy+ SMB
+  gt     network changed: <*>(<*>) DNS- Proxy SMB
+
+MASK MERGE Mac 1 lines, rule digit-majority: 'v4(en0!:10.105.160.95)' vs 'v4(en0:10.105.160.95)'
+  parsed network changed: <*> <*> <*> SMB
+  gt     network changed: <*> DNS+ Proxy+ SMB
+  gt     network changed: <*>(<*>) DNS* Proxy SMB
+
+MASK MERGE Spark 1 lines, rule digit-majority: '27,' vs '8)'
+  parsed Lost task <*> in stage <*> (TID <*> <*> <*> <*> <*> <*> <*> <*>
+  gt     Lost task <*> in stage <*> (TID <*>, <*>): org.apache.spark.api.python.PythonException: Traceback (most recent call last):
+  gt     Lost task <*> in stage <*> (TID <*>) on executor <*>: java.lang.OutOfMemoryError (<*>) [duplicate <*>]
+
+MASK MERGE Thunderbird 6381 lines, rule digit-majority: 'audit(1131538441.365:1):' vs '3CA5951955D:'
+  parsed <*> <*>
+  gt     audit(<*>): initialized
+  gt     <*>: message-id=<*>
+
+MASK MERGE Thunderbird 460 lines, rule key=digit-majority: 'length=65536' vs '0x020038da11df0002(SM):'
+  parsed pan_sam: <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> (RPC: No response within the timeout period)
+  gt     pan_sam: <*>: error report: failure <*>: <*>(OBSD) osd_op=OP_WRITE offset=<*> length=<*> error=<*> (RPC: No response within the timeout period)
+  gt     pan_sam: <*>: unable to report I/O error(s) to SM <*>(SM): <*> (RPC: No response within the timeout period)
+
+MASK MERGE Thunderbird 197 lines, rule digit-majority: 'omsad32[2824]:' vs 'jAAB24FD021623:'
+  parsed <*> <*> <*> <*> <*> <*> <*> <*> <*> <*>
+  gt     <*>[<*>]: segfault at <*> rip <*> rsp <*> error <*>
+  gt     <*>: <*>: fl=<*>, mode=<*>: CHR: dev=<*>, ino=<*>, nlink=<*>, u/gid=<*>, size=<*>
+
+MASK MERGE BGL 68 lines, rule digit-majority: 'lr:003625f0' vs 'msr=0x00003000'
+  parsed <*> <*> <*> <*>
+  gt     lr:<*> cr:<*> xer:<*> ctr:<*>
+  gt     msr=<*> dear=<*> esr=<*> fpscr=<*>
+
+MASK MERGE BGL 3 lines, rule digit-majority: 'L3' vs 'L2'
+  parsed machine check interrupt <*> <*> <*> <*> <*>
+  gt     machine check interrupt (bit=<*>): L3 major internal error
+  gt     machine check interrupt (bit=<*>): L2 DCU read error
+
+MASK MERGE BGL 2 lines, rule key=digit-majority: 'ax=366' vs 'x=366'
+  parsed <*>
+  gt     ax=<*>
+  gt     x=<*>

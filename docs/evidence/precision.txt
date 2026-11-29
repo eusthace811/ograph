@@ -225,3 +225,29 @@ Pass rule for each candidate, judged alone against the baseline, then together:
   2. Every RCAEval suite and both distractor suites, fresh harvest: newly wrong <= newly right
      on chain rank 1, each suite (precision_run.sh, flips.py).
   3. similar_eval.py top-1 not lower; cargo test passes; the demo ranks ledger-db first.
+
+RESULT, log parsing lane (2026-11-29). D1 FAILS and is reverted; D3 PASSES and ships.
+Per-dataset tables: precision/drain/d1-vs-base.txt and d3-vs-base.txt
+(scripts/eval/loghub_compare.py over loghub_eval.py --json).
+
+D1, equal words only. Loghub average GA 0.773 -> 0.812, FGA 0.622 -> 0.595, PA 0.428 -> 0.430,
+FTA 0.342 -> 0.314. FAIL on rule 1: FGA is lower, Linux GA falls 0.924 -> 0.685 and HPC 0.843 ->
+0.793. Lines that are mostly variables (Linux stack frames, HPC "ambient=<*>" variants) stop
+joining any template: HPC goes from 149 to 541 templates, Linux from 309 to 524. OpenStack, the
+case the defect was found on, gains (GA 0.345 -> 0.882), but not enough to carry the rest.
+Reverted without RCAEval runs.
+
+D3, a first word with a digit goes to one wildcard branch.
+  1. Loghub: GA 0.773 -> 0.776, FGA 0.622 -> 0.759, PA 0.428 -> 0.437, FTA 0.342 -> 0.415.
+     Largest GA drop Thunderbird 0.823 -> 0.812 (0.011, within 0.02). Templates: Thunderbird
+     12,936 -> 1,542 (ground truth 1,241), Mac 2,510 -> 623 (626), HDFS 197 -> 44 (46),
+     Proxifier 1,587 -> 12 (11). Against the published Drain (0.843 / 0.554 / 0.468 / 0.282),
+     ograph is now above it on FGA and FTA and below it on GA and PA. PASS.
+  2. Fresh harvest of every suite: no rank-1 flip on any of 1,020 cases, top 5 identical, and
+     the same number of log events (RE2-OB 57, RE2-SS 256, RE2-TT 335, RE3-OB 87, RE3-SS 323,
+     RE3-TT 370, distractors 366): these logs rarely start with a digit. PASS.
+  3. similar_eval 82/89 as before; cargo test 200 passed; the demo's chains and before JSON for
+     every incident byte for byte the same as the baseline's; INC-5377 ranks ledger-db. PASS.
+What a user gets: on logs whose lines start with a host, port, address or id, one event per
+message kind instead of one per value, so a burst spread over hosts is one burst and a message
+is not "new" each time a new host writes it.
