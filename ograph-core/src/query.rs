@@ -111,9 +111,14 @@ pub struct BeforeEvent {
     pub chronic: Option<String>,
 }
 
+/// `seconds` in whole minutes when it is whole minutes, else in seconds.
+fn span(seconds: i64, min: &str, s: &str) -> String {
+    if seconds % 60 == 0 { format!("{}{min}", seconds / 60) } else { format!("{seconds}{s}") }
+}
+
 /// What a chronic mark says of the lookback before an incident.
 pub fn chronic_span(lookback_s: i64) -> String {
-    format!("in the {} min before the incident", lookback_s / 60)
+    format!("in the {} before the incident", span(lookback_s, " min", " s"))
 }
 
 /// Q1: which recent events could explain this incident. Events whose series fired again and
@@ -128,7 +133,7 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         let shown: FxHashSet<Id> = cands.iter().map(|c| c.id).collect();
         let (_, _, wider) = correlate::candidates(s, &ids, i, &Settings { window_s: lookback_s, ..st.clone() })?;
         let events = wider.iter().filter(|c| !shown.contains(&c.id)).count();
-        (events > 0).then(|| BeyondWindow { events, lookback: if lookback_s % 60 == 0 { format!("{}m", lookback_s / 60) } else { format!("{lookback_s}s") } })
+        (events > 0).then(|| BeyondWindow { events, lookback: span(lookback_s, "m", "s") })
     } else {
         None
     };
@@ -2011,6 +2016,11 @@ mod tests {
         st(&mut settings);
         let a = super::chains(&snap, &ids, super::lookup(&snap, incident).unwrap(), &settings, &mut Default::default()).unwrap();
         a.apps.into_iter().map(|r| (r.app, format!("{:.3}", r.score), r.precedent)).collect()
+    }
+
+    #[test]
+    fn a_lookback_that_is_not_whole_minutes_is_told_in_seconds() {
+        assert_eq!((super::chronic_span(1800), super::chronic_span(1290)), ("in the 30 min before the incident".to_owned(), "in the 1290 s before the incident".to_owned()));
     }
 
     #[test]
