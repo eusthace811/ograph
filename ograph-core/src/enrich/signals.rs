@@ -171,14 +171,15 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     Ok(b)
 }
 
-/// A cumulative counter: its name ends in `_total`, `_count` or `_sum`, and over its first
+/// A cumulative counter: its name ends in `_total`, `_count`, `_sum` or `_bucket`, and over its first
 /// baseline window at least 95% of the steps that change the value raise it, and it takes more
 /// than 5 values. Steps that do not change the value are left out, because a gauge sampled
 /// faster than it is scraped repeats most points. The name is required because a gauge can
 /// also rise at nearly every step, and as deltas a lasting jump in it is one point, not an
 /// episode.
 fn is_counter(name: &str, series: &[(i64, f64, usize)], d: &Detect) -> bool {
-    if !["_total", "_count", "_sum"].iter().any(|s| name.ends_with(s)) {
+    let name = name.to_ascii_lowercase();
+    if !["_total", "_count", "_sum", "_bucket"].iter().any(|s| name.ends_with(s)) {
         return false;
     }
     let Some(&(t0, ..)) = series.first() else { return false };

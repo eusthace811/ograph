@@ -272,17 +272,19 @@ pub struct ThreadRef {
     pub category: Option<String>,
 }
 
-/// The threads `disc:about` an incident that started before `before` (Unix ms), oldest first.
-fn threads_about(s: &Snapshot, incident: Id, before: i64) -> anyhow::Result<Vec<ThreadRef>> {
+/// The threads `disc:about` an incident, oldest first; with `before` (Unix ms), only those known
+/// to have started before it.
+fn threads_about(s: &Snapshot, incident: Id, before: Option<i64>) -> anyhow::Result<Vec<ThreadRef>> {
     let Some(about) = s.iri(disc::ABOUT)? else { return Ok(vec![]) };
     let (at_p, channel_p, category_p) = (s.iri(disc::AT)?, s.iri(disc::CHANNEL)?, s.iri(disc::CATEGORY)?);
     let value = |n: Id, p: Option<Id>| -> anyhow::Result<Option<String>> { Ok(match p { Some(p) => s.object(n, p)?.and_then(|v| literal(s, v)), None => None }) };
     let mut out: Vec<(i64, ThreadRef)> = Vec::new();
     for n in s.subjects(about, incident)? {
-        let at = match at_p { Some(p) => s.object(n, p)?.and_then(term::millis).unwrap_or(0), None => 0 };
-        if at >= before {
+        let at = match at_p { Some(p) => s.object(n, p)?.and_then(term::millis), None => None };
+        if before.is_some_and(|b| at.is_none_or(|at| at >= b)) {
             continue;
         }
+        let at = at.unwrap_or(0);
         let thread = ThreadRef { thread: vocab::compact(&literal(s, n).unwrap_or_default()), at: term::format_millis(at), channel: value(n, channel_p)?, category: value(n, category_p)? };
         out.push((at, thread));
     }
@@ -491,7 +493,7 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
     let ids = Ids::new(s)?;
     let i = lookup(s, incident)?;
     // A thread started once this incident opened may already discuss it.
-    let before = if st.past_any_time { i64::MAX } else { correlate::incident_anchor(s, &ids, i)?.1 };
+    let before = if st.past_any_time { None } else { Some(correlate::incident_anchor(s, &ids, i)?.1) };
     let (cause_p, mit_p, title_p) = (s.iri(inc::CAUSE)?, s.iri(inc::MITIGATION)?, s.iri(inc::TITLE)?);
     let mut out = Vec::new();
     for (other, similarity, app, at) in resembling(s, &ids, i, st, sigs)?.into_iter().take(limit) {

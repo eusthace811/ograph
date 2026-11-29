@@ -151,7 +151,12 @@ fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, Flat)>> {
     // Text that only looks like JSON, such as `[10:00:00] ERROR ...`, is not OTLP.
     let Ok(records) = super::json_record_texts(text) else { return Ok(None) };
     let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
-    let Ok([spans, logs]) = super::json_fields(first, ["resourceSpans", "resourceLogs"]) else { return Ok(None) };
+    let [spans, logs] = match super::json_fields(first, ["resourceSpans", "resourceLogs"]) {
+        Ok(fields) => fields,
+        // A first request still being written fails the file rather than reading as flat lines.
+        Err(e) if first.contains("\"resourceSpans\"") || first.contains("\"resourceLogs\"") => return Err(e),
+        Err(_) => return Ok(None),
+    };
     if spans.is_none() && logs.is_none() {
         return Ok(None);
     }
@@ -288,6 +293,7 @@ mod tests {
         let f = logs(&format!("{req}\n{{\"resourceLogs\": [{{\"reso")).unwrap().unwrap();
         assert_eq!((f.requests, f.bad_requests, lines(&f).len()), (2, 1, 1));
         assert!(logs(r#"{"resourceLogs": 7}"#).is_err());
+        assert!(logs(r#"{"resourceLogs": [{"reso"#).is_err());
     }
 
     #[test]
