@@ -41,3 +41,60 @@ M. Margin. Grid of tau: 0, .01, .02, .05, .10, .15, .20, .30. On dev, tau is the
    - Does not separate: no margin field; recorded as a negative result.
 
 Script: scripts/eval/chain_calibration.py. Results are appended below this line, unedited above.
+
+Results (2026-11-29, binary at 85f59df plus this script; one run, no model, deterministic).
+
+dev 65 cases, AC@1 0.908; held 210 cases, AC@1 0.948
+
+C. reliability of rank-1 confidence
+
+| split | bin | n | mean conf | hit rate |
+|---|---|---|---|---|
+| dev | [0.95, 1.00] | 65 | 0.996 | 0.908 |
+| held | [0.90, 0.95) | 2 | 0.942 | 1.000 |
+| held | [0.95, 1.00] | 208 | 0.996 | 0.947 |
+
+held Brier: confidence 0.0521, constant 0.908 (dev AC@1) 0.0512; 0 held cases ranked nothing
+
+M. rank-1 margin
+
+| split | tau | at or above: n | AC@1 | below: n | AC@1 |
+|---|---|---|---|---|---|
+| dev | 0.00 | 57 | 0.912 | 8 | 0.875 |
+| dev | 0.01 | 29 | 0.966 | 36 | 0.861 |
+| dev | 0.02 | 26 | 0.962 | 39 | 0.872 |
+| dev | 0.05 | 17 | 1.000 | 48 | 0.875 |
+| dev | 0.10 | 14 | 1.000 | 51 | 0.882 |
+| dev | 0.15 | 9 | 1.000 | 56 | 0.893 |
+| dev | 0.20 | 6 | 1.000 | 59 | 0.898 |
+| dev | 0.30 | 0 | nan | 65 | 0.908 |
+| held | 0.00 | 178 | 0.955 | 32 | 0.906 |
+| held | 0.01 | 79 | 1.000 | 131 | 0.916 |
+| held | 0.02 | 54 | 1.000 | 156 | 0.929 |
+| held | 0.05 | 26 | 1.000 | 184 | 0.940 |
+| held | 0.10 | 22 | 1.000 | 188 | 0.941 |
+| held | 0.15 | 14 | 1.000 | 196 | 0.944 |
+| held | 0.20 | 11 | 1.000 | 199 | 0.945 |
+| held | 0.30 | 1 | 1.000 | 209 | 0.947 |
+
+tau 0.05 from dev; held: coverage 0.124, AC@1 at or above 1.000 (26), below 0.940 (184): does not separate
+
+Per suite (AC@1, cases whose rank-1 conf is exactly 1.0, margin exactly 0, margin below 0):
+  dev  RCAEval rep 1        28/30    conf 1.0: 28   margin 0: 8    margin < 0: 0
+  dev  distractors 2026     31/35    conf 1.0: 25   margin 0: 12   margin < 0: 8 (1 wrong)
+  held RCAEval reps 2-3     56/60    conf 1.0: 53   margin 0: 25   margin < 0: 0
+  held distractors 31415   143/150   conf 1.0: 114  margin 0: 38   margin < 0: 32 (3 wrong)
+The held AC@1 matches docs/EVIDENCE.md (RCAEval held-out 56/60, distractor power suite 143/150),
+so the harness scores what the published numbers score.
+
+C: Brier(conf) 0.0521 >= Brier(constant 0.908) 0.0512. Confidence says nothing about being right
+beyond the base rate. The cause is saturation: rank-1 confidence is exactly 1.0 on 220 of 275
+cases, right or wrong, because strength saturates (docs/EVIDENCE.md, 87 of 90 winning roots at
+severity 1.0) and a geometric mean of 1.0 links is 1.0. Decision: REFERENCE, the investigation
+reference and SKILL.md now call it a ranking score, not a probability.
+
+M: tau 0.05 from dev; held coverage 0.124 (26 of 210), so the margin does not separate by the
+rule above. Decision: no margin field. Recorded as a negative result. Observation, not a decision:
+on held, every case with margin >= 0.01 was right (79 of 79), and 83 of the 275 cases tie at margin
+0, decided by breadth, onset and `explains`, which a score margin cannot see. A useful "how sure"
+signal would have to come from those rules, not from the score gap.

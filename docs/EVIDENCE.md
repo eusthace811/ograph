@@ -1213,3 +1213,7 @@ Verdict: DROP. The mark fixes the planted sparse distractor for both arms, but t
 The code stays on branch `lane-w-sparse` (4057f0a); only its evidence is on main.
 
 Lane X power extension, a cost the gate did not measure: with own_degradation on, rank 1 is unchanged on all 90 RCAEval cases, but on c-3a0809d8d0 (loss, rep 3, rank 1 already wrong) the true root falls from rank 5 to outside the top 5. Held-out (reps 2-3) Avg@5 goes from 0.98 to 0.97 and loss-fault Avg@5 from 0.92 to 0.91; AC@1 and AC@3 do not change (docs/evidence/rcaeval-final.txt, regenerated on this build).
+
+## Chain confidence calibration and rank-1 margin (`chain-calibration.txt`)
+
+The gate was committed before the run (ea68815). On RCAEval and two distractor suites (65 dev cases, 210 held), rank-1 chain confidence is exactly 1.0 on 220 of 275 cases, right or wrong: its Brier score on held, 0.0521, is no better than a constant at the dev AC@1 (0.0512). REFERENCE and the skill now call it a ranking score, not a probability. A rank-1 score margin chosen on dev (0.05) covers 12% of held cases, under the 50% the gate required, so no margin field ships. Every held case with a margin of at least 0.01 was right (79 of 79), but 83 of 275 cases tie at margin 0 and are ordered by breadth, onset and `explains`, which a score gap cannot see. Held AC@1 matches the published numbers (RCAEval held-out 56/60, distractors 143/150).

@@ -134,8 +134,8 @@ Inside SPARQL, escape a `/` in a prefixed name, and the dots of a version (`id:a
    series that kept firing before the incident: background, not the start of the fault. An
    application that `explains` others in `chains` ranks above
    them: their anomalies followed its own.
-2. A chain is a hypothesis. Say "the strongest candidate is" with its score and evidence, never
-   "the cause is", unless a verdict accepted it.
+2. A chain is a hypothesis. Say "the strongest candidate is" with its evidence, never
+   "the cause is", unless a verdict accepted it. Its score ranks it; it is not a probability.
 3. Check `similar` before proposing a fix: a mitigation that worked before is the best lead.
 4. Run `blast` on the suspected cause to say who else is affected.
 5. Run `why` on any fact you cite, and name its source record so a person can open it.
