@@ -61,8 +61,7 @@ The seen suites reproduce merged-14 exactly.
 
 The fresh suites land where the seen ones do: Sock Shop high, Online Boutique in the 0.8s,
 Train Ticket near 0.6. So the Train Ticket gap is not a fit to RE2: RE1-TT, metrics only and
-never looked at, scores 0.62. Published RE1-TT BARO is 0.60 (RCAEval Table 5), so on metrics
-alone ograph is level with it. RE3-SS has no traces in the Hugging Face copy.
+never looked at, scores 0.62. RE3-SS has no traces in the Hugging Face copy.
 
 Arm A, tie-break on per-source magnitude (TORAI). Among applications tied on score, the one
 with the larger share of the uncapped detector scores, per signal kind, ranks first. Dev only
