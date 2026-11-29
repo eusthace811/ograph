@@ -1,0 +1,228 @@
+# Derived by scripts/eval/openrca_export.py catalog from data/openrca/raw/Bank days 2021_03_05:
+# component A depends on B when at least 10 spans of A have a child span of B.
+# 'client' has no telemetry; it stands for the system's clients and depends on every
+# component nothing else calls, so that every component is in the incident's scope:
+# IG01, IG02, Mysql01, Mysql02, Redis01, Redis02, apache01, apache02.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: client
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:IG01
+    - component:IG02
+    - component:Mysql01
+    - component:Mysql02
+    - component:Redis01
+    - component:Redis02
+    - component:apache01
+    - component:apache02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: IG01
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:Tomcat01
+    - component:Tomcat02
+    - component:Tomcat03
+    - component:Tomcat04
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: IG02
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:Tomcat01
+    - component:Tomcat02
+    - component:Tomcat03
+    - component:Tomcat04
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: MG01
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:dockerA1
+    - component:dockerA2
+    - component:dockerB1
+    - component:dockerB2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: MG02
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:dockerA1
+    - component:dockerA2
+    - component:dockerB1
+    - component:dockerB2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Mysql01
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Mysql02
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Redis01
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Redis02
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Tomcat01
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Tomcat02
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Tomcat03
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: Tomcat04
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: apache01
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: apache02
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: dockerA1
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: dockerA2
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: dockerB1
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: dockerB2
+spec:
+  type: service
+  owner: openrca-bank
+  system: openrca-bank
+  dependsOn:
+    - component:MG01
+    - component:MG02

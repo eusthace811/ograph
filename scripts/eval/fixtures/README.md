@@ -57,3 +57,9 @@ There are 21 components and 36 edges, written by hand for ITBench-Lite (`scripts
 - `load-generator` depends on `frontend-proxy` (`LOCUST_HOST=http://${FRONTEND_PROXY_ADDR}` in `.env`) and `flagd`. Source: `docker-compose.yml` and `src/load-generator/locustfile.py`.
 
 `currency`, `quote`, `image-provider`, `flagd`, `kafka`, `postgresql`, `valkey-cart` and `otel-collector` have no edges. The collector's receivers reach `frontend-proxy` and `postgresql` to monitor them; those are monitoring paths, not request paths, so they are left out.
+
+## openrca-bank, openrca-telecom, openrca-market-cloudbed-1, openrca-market-cloudbed-2
+
+Unlike the fixtures above, these come from telemetry: OpenRCA's systems have no public source. `scripts/eval/openrca_export.py catalog` writes each one, and its header comment states the days read and the rules. A component depends on another when at least 10 of its spans have a child span of the other. The days read hold no labelled failure (Bank 2021_03_05, Telecom 2020_04_20). Market has no such day, so its two days are read without the spans within 5 minutes before to 30 minutes after any failure. Telecom adds the node each Redis and Docker component runs on, from `AppTelecomDeploymentList.xlsx` in OpenRCA's Google Drive folder. Market groups pods by service (`adservice-2` and `adservice2-0` are `adservice`). A service depends on its pods, and a pod depends on the node that `metric_container.csv` names for it (`node-5.adservice-2`). The 14 Market service edges equal those of `online-boutique` above. The one edge they lack is `cartservice -> redis`, because no span is written for Redis.
+
+`client` is not an OpenRCA component and has no telemetry. It stands for the system's users. The incident opens on it, and it depends on every component that nothing else calls, so every component is in scope.

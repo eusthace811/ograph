@@ -1,0 +1,622 @@
+# Derived by scripts/eval/openrca_export.py catalog from data/openrca/raw/Telecom days 2020_04_20:
+# component A depends on B when at least 10 spans of A have a child span of B, and on the node it runs on (20 pairs from AppTelecomDeploymentList.xlsx).
+# 'client' has no telemetry; it stands for the system's clients and depends on every
+# component nothing else calls, so that every component is in the incident's scope:
+# db-001, db-002, db-004, db-005, db-006, db-008, db-010, db-011, db-012, db-013, os-001, os-002, os-006, os-007, os-008, os-009, os-010, os-011, os-012, os-013, os-014, os-015, os-016, os-021, os-022, osb-001, redis-001, redis-002, redis-003, redis-004, redis-005, redis-006, redis-007, redis-008, redis-009, redis-010, redis-011, redis-012.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: client
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-001
+    - component:db-002
+    - component:db-004
+    - component:db-005
+    - component:db-006
+    - component:db-008
+    - component:db-010
+    - component:db-011
+    - component:db-012
+    - component:db-013
+    - component:os-001
+    - component:os-002
+    - component:os-006
+    - component:os-007
+    - component:os-008
+    - component:os-009
+    - component:os-010
+    - component:os-011
+    - component:os-012
+    - component:os-013
+    - component:os-014
+    - component:os-015
+    - component:os-016
+    - component:os-021
+    - component:os-022
+    - component:osb-001
+    - component:redis-001
+    - component:redis-002
+    - component:redis-003
+    - component:redis-004
+    - component:redis-005
+    - component:redis-006
+    - component:redis-007
+    - component:redis-008
+    - component:redis-009
+    - component:redis-010
+    - component:redis-011
+    - component:redis-012
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-001
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-002
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-003
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-004
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-005
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-006
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-007
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-008
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-009
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-010
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-011
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-012
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: db-013
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-001
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-007
+    - component:db-009
+    - component:docker-007
+    - component:docker-008
+    - component:os-017
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-002
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-007
+    - component:db-009
+    - component:docker-007
+    - component:docker-008
+    - component:os-018
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-003
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-007
+    - component:db-009
+    - component:docker-005
+    - component:docker-006
+    - component:os-019
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-004
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-007
+    - component:db-009
+    - component:docker-005
+    - component:docker-006
+    - component:os-020
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-005
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-003
+    - component:os-017
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-006
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-003
+    - component:os-018
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-007
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-003
+    - component:os-019
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: docker-008
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:db-003
+    - component:os-020
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-001
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-002
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-003
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-004
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-005
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-006
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-007
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-008
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-009
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-010
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-011
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-012
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-013
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-014
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-015
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-016
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-017
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-018
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-019
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-020
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-021
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:docker-003
+    - component:docker-004
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: os-022
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:docker-001
+    - component:docker-002
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: osb-001
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-001
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-003
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-002
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-003
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-003
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-003
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-004
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-003
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-005
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-004
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-006
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-004
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-007
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-004
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-008
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-004
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-009
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-005
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-010
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-005
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-011
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-005
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-012
+spec:
+  type: service
+  owner: openrca-telecom
+  system: openrca-telecom
+  dependsOn:
+    - component:os-005
