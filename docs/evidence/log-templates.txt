@@ -1,0 +1,62 @@
+Log templates: a stable id for a log event, then digit runs masked inside tokens. Written and
+committed before either change and before the runs that judge them (2026-11-29).
+
+Why. 1. A LOG_ERROR or LOG_NEW event's IRI hashes its template's final text, and a chain's id
+digests its incident and root event. When a log grows and Drain generalises a template further
+(a later line that differs in one word), the event gets a new IRI on the next harvest. A verdict
+on a chain rooted in it then names a chain the graph no longer produces: cite-check calls it
+stale and `uses` counts no verdict on the log file. Seen at a876928 with the test below: the event
+went from id:ev/log-payments-eacb528bddea-... to id:ev/log-payments-f8ef4b6a5ee1-..., cite-check
+said "stale ... no longer produced; a verdict still names it", and `uses logs.jsonl` listed
+"0 verdicts". `chronic` keys a log series on the same final text, so one message mined from two
+files can count as two series.
+2. Drain masks only whole tokens, so `/api/users/42/orders` and `/api/users/43/orders` are two
+templates. otelcontext's template miner (template_miner.go:767-786) also replaces each digit run
+inside a token that still has a digit. Risk: `http2`, `ec2`, `v1` become `http<*>`, `ec<*>`,
+`v<*>`.
+
+Order. Change 1 ships or not on its own gate, then change 2 is judged against the result of 1,
+because 2 changes template text.
+
+Change 1. A log event's IRI hashes the masked text of the first line of its template (the
+template as Drain created it), which later lines of the file cannot change. `series_of` keys a
+log event on the same thing. Displayed templates (evt:template) keep the final text.
+
+Change 2. In `is_variable`'s caller: a token that is not masked whole and holds a digit keeps
+its letters and has each run of digits replaced by `<*>`.
+
+Data and tools:
+  - ograph-core/tests/code.rs a_log_event_and_the_verdict_on_its_chain_survive_a_log_that_grew
+    (harvest, verdict on rank 1, append three lines that generalise the template, harvest).
+  - RCAEval RE2-OB, 90 cases (rep 1 tuning, reps 2-3 held out):
+    scripts/eval/rcaeval_score.py --bin target/release/ograph --cases data/rcaeval-cases --jobs 6
+    Rank-1 chain app per case, compared case by case with the baseline run.
+  - Distractor suites: generate.py --seed 2026 --per-type 7 (dev), --seed 31415 --per-type 30
+    (held), scored with scripts/eval/chain_calibration.py together with RCAEval.
+  - similar: scripts/eval/similar_eval.py --cases data/rcaeval-cases.
+  - Demo: examples/demo copied to a temp dir, harvested; `ograph chains INC --json` for each of
+    its four incidents; compared on apps (order) and scores, not ids.
+  - Templates: ograph-bench template_census over data/rcaeval-cases: distinct Drain templates
+    per service summed over the cases that log it.
+Baseline: a876928 (reference-review-fixes), release build. All runs are deterministic, no model.
+
+Pass rule, change 1, all of:
+  1a. The test above fails at the baseline and passes with the change.
+  1b. RCAEval chain AC@1 overall and held-out not lower; no case flips from right to wrong.
+  1c. Distractor held AC@1 not lower (chronic reads the series key).
+  1d. similar top-1 overall and held-out not lower.
+  1e. Demo: every incident's apps and scores identical; INC-5377 rank 1 ledger-db.
+  1f. cargo test --workspace --release passes.
+Any flip in 1b-1e is listed below whichever way it goes.
+
+Pass rule, change 2, all of:
+  2a. Templates TOTAL falls; per-service before and after are listed (none may rise).
+  2b. RCAEval chain AC@1 overall and held-out not lower, and flips to wrong <= flips to right.
+  2c. Distractor held AC@1 not lower; similar top-1 overall and held-out not lower.
+  2d. Demo: INC-5377 rank 1 ledger-db, and every demo incident's rank-1 app unchanged.
+  2e. cargo test --workspace --release passes.
+The tokens change 2 partly masks on RCAEval are listed, to show what it over-masks.
+A change that fails its rule is reverted from the product code; this file, its results and the
+census tool stay.
+
+Results are appended below this line, unedited above.
