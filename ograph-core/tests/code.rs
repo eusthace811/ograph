@@ -571,3 +571,23 @@ fn the_server_watches_the_head_log_of_a_code_repository() {
     std::fs::remove_dir_all(root.join("shop/.git")).unwrap();
     assert!(ograph_core::enrich::files(&ws.root, code).is_empty());
 }
+
+#[test]
+fn a_log_event_and_the_verdict_on_its_chain_survive_a_log_that_grew() {
+    let root = workspace("log-grows", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &logs())]);
+    harvest(&root);
+    let events = || values(&root, "SELECT ?e WHERE { ?e a evt:LogError }");
+    let before = events();
+    assert_eq!(before.len(), 1);
+    Workspace::open(&root).unwrap().verdict("id:chain/inc-1-1", true, "oncall", &[]).unwrap();
+    // Later lines that differ in one word generalise the burst's template.
+    let mut grown = logs();
+    for i in 0..3 {
+        grown += &format!("{{\"ts\":{},\"service\":\"payments\",\"level\":\"info\",\"message\":\"ledger-db connection pool drained after 3000ms waiting=7{i}\"}}\n", T - 50 + i);
+    }
+    std::fs::write(root.join("logs.jsonl"), grown).unwrap();
+    harvest(&root);
+    assert_eq!(values(&root, "SELECT ?t WHERE { ?e a evt:LogError ; evt:template ?t }"), ["ledger-db connection pool <*> after <*> <*>"]);
+    assert_eq!(events(), before);
+    assert_eq!(values(&root, "SELECT ?root WHERE { ?v rca:onChain ?c . ?c corr:rootCause ?root . ?c corr:rank 1 }"), before);
+}

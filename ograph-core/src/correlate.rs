@@ -545,7 +545,10 @@ pub const CHRONIC_EPISODES: usize = 2;
 /// Deployments, changes, alerts and other one-off records have none.
 fn series_of(s: &Snapshot, ids: &Ids, e: Id, kind: &str) -> Option<(String, String)> {
     let detail = |p: Option<Id>| p.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v));
-    match detail(ids.metric).or_else(|| detail(ids.template)) {
+    // A log event's IRI is its service and its template's first line, then its time: the final
+    // template text depends on the other lines of its file.
+    let log_series = || detail(ids.template).and(literal(s, e)).and_then(|iri| Some(iri.rsplit_once('-')?.0.to_owned()));
+    match detail(ids.metric).or_else(log_series) {
         Some(d) => Some((kind.to_owned(), d)),
         None if kind.starts_with("TRACE_") => Some((kind.to_owned(), String::new())),
         None => None,

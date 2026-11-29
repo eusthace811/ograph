@@ -1553,6 +1553,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn one_log_message_in_two_files_is_one_series_though_one_file_generalised_it() {
+        let line = |t: i64, level: &str, msg: &str| format!("{{\"ts\":{t},\"service\":\"ledger-db\",\"level\":\"{level}\",\"message\":\"{msg}\"}}\n");
+        let file = |start: i64, more: &str| {
+            let mut out: String = (0..10).map(|i| line(start + i * 30, "info", &format!("query ok id={i} took 8ms"))).collect();
+            out.extend((0..5).map(|i| line(start + 600 + i, "error", &format!("pool exhausted after 3000ms waiting=6{i}"))));
+            out.extend((0..3).map(|i| line(start + 650 + i, "info", &format!("pool {more} after 3000ms waiting=7{i}"))));
+            out
+        };
+        let root = fixture("log-series", &[("logs", "a.jsonl", &file(T - 1700, "exhausted")), ("logs", "b.jsonl", &file(T - 900, "drained"))]);
+        harvest(&root, None);
+        assert_eq!(sparql(&root, "SELECT ?t WHERE { ?e a evt:LogError ; evt:template ?t } ORDER BY ?t"), [["pool <*> after <*> <*>"], ["pool exhausted after <*> <*>"]]);
+        let ws = Workspace::open(&root).unwrap();
+        let before = crate::query::before(&ws.store.snapshot().unwrap(), "INC-1", 1800, 4, 1800).unwrap();
+        let marks: Vec<(&str, bool)> = before.events.iter().map(|e| (e.signal.as_str(), e.chronic.is_some())).collect();
+        assert_eq!(marks, [("LOG_ERROR", true), ("LOG_ERROR", true)]);
+    }
+
+    #[test]
     fn two_applications_claiming_one_alias_get_neither() {
         let root = fixture("alias", &[("ownership", "ownership.jsonl", "{\"app\":\"ledger-db\",\"alias\":\"shared\"}\n{\"app\":\"checkout\",\"alias\":\"shared\"}\n")]);
         harvest(&root, None);
