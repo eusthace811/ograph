@@ -1,0 +1,56 @@
+Bundle arm: do graph facts in one prompt beat a model that calls ograph's tools?
+Written and committed before the arm's code and before any run (2026-11-29).
+
+Why. The ontology-driven-observability notebook found that graph facts placed in one prompt beat
+a tool-using specialist team at a seventeenth of the cost. Here the mcp arm (Claude Code with only
+ograph's MCP tools) scores below the chains floor (docs/EVIDENCE.md lane F;
+agent-rca-haiku.txt, distractor-haiku.txt). This tells whether the tool loop or the facts are the
+problem: a model that gets the same facts with no tools either matches the floor, beats mcp, or
+does neither.
+
+Arms (scripts/eval/agent_rca_eval.py):
+  bundle  new. One headless `claude -p` call with no tools (`--tools ""`, no MCP server, the
+          harness's isolation flags and init check). Its prompt is the agent arms' question and
+          ROOT line, with the output of `ograph chains INC --json --top 5` and
+          `ograph before INC --json`, run in the case's harvested workspace, pasted below it.
+          Nothing else from the workspace reaches the model. The pasted text goes through the
+          same leak scan as tool output.
+  mcp     as it is: Claude Code with only ograph's MCP tools and scripts/agent/SKILL.md.
+  chains  as it is: rank 1 of `ograph chains --rank chain`, no model.
+Scoring is the harness's own: the application on the reply's last `ROOT:` line against the label
+(AC@1). Tokens and cost are claude's own report (result event, total_cost_usd).
+
+Settings: --runner claude, --model claude-haiku-5-5, --runs 1, binary a release build of this
+branch, configuration as each case ships.
+
+Data:
+  R  RCAEval RE2-OB reps 2-3, the 60 held-out cases (new option --reps 2,3 selects them).
+  D  distractor dev suite: examples/distractors/generate.py --seed 2026 --per-type 7 (35 cases),
+     run through scripts/eval/distractor_eval.py run.
+
+Budget. The whole lane stays under $15 of model spend. First a pilot of 3 RCAEval cases with
+bundle and mcp, in its own --out (not counted). If the mean cost per run times the model runs
+still to do (95 cases x 2 arms) exceeds $13, the case set is cut, R first to its first rep (30
+cases), and that cut is stated with the results. --run-budget is set to 0.50 per run as a cap,
+which no run of either arm has come near (mcp median $0.004 per run in distractor-haiku.txt).
+
+Reported, per suite and pooled over R and D: AC@1 per arm; the exact two-sided sign test on
+per-case outcomes for bundle against mcp and bundle against chains (better, worse, equal; voided
+cases dropped from that pair); median tokens and total cost per arm; for bundle and mcp, how many
+runs departed from chains rank 1 and how many of those were right, and how often rank 1 was right
+on them.
+
+Decision, on the pooled 95 cases (or the cut set), bundle against mcp:
+  - Recommend bundle as the investigation pattern in the skill (a proposal written below; the
+    skill does not change in this lane) if either
+      (a) bundle is better on more cases than it is worse, with sign test p < 0.05, or
+      (b) bundle AC@1 >= mcp AC@1, the sign test gives p >= 0.05, and bundle's cost per run is
+          lower than mcp's.
+  - Otherwise do not recommend it; the result is recorded as it is.
+Bundle against chains is reported and read, not gated: if bundle departs from rank 1 and is
+wrong more often than right, the facts alone mislead the model too, and the proposal says so.
+
+The arm and the --reps option stay in the harness whichever way the decision goes: they are eval
+code, not product code.
+
+Results are appended below this line, unedited above.
