@@ -1,0 +1,177 @@
+78 cases in 19 s; 0 errors []
+harvest per case: median 0.55 s, max 1.67 s
+
+All OpenRCA-market-cloudbed-2 (78 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.10 | 0.17 | 0.18 |
+| propagation | 0.05 | 0.22 | 0.20 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.27 | 0.38 | 0.36 |
+
+Tuning split (rep 1) (78 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.10 | 0.17 | 0.18 |
+| propagation | 0.05 | 0.22 | 0.20 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.27 | 0.38 | 0.36 |
+
+Held-out split (reps 2-3) (0 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault container CPU load (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.17 | 0.13 |
+| propagation | 0.17 | 0.33 | 0.30 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.33 | 0.67 | 0.60 |
+
+Fault container memory load (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.03 |
+| propagation | 0.17 | 0.17 | 0.20 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.67 | 0.67 | 0.67 |
+
+Fault container network latency (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.25 | 0.20 |
+| propagation | 0.00 | 0.50 | 0.45 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.25 | 0.20 |
+
+Fault container network packet corruption (7 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.14 | 0.14 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.14 | 0.29 | 0.26 |
+
+Fault container network packet retransmission (8 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault container packet loss (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.17 | 0.17 | 0.20 |
+| propagation | 0.17 | 0.33 | 0.30 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.17 | 0.10 |
+
+Fault container process termination (3 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.07 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.33 | 0.67 | 0.53 |
+
+Fault container read I/O load (9 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.04 |
+| propagation | 0.00 | 0.22 | 0.16 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.44 | 0.56 | 0.53 |
+
+Fault container write I/O load (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.25 | 0.15 |
+| propagation | 0.00 | 0.50 | 0.35 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.75 | 0.75 | 0.75 |
+
+Fault node CPU load (5 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.40 | 0.40 | 0.48 |
+| propagation | 0.00 | 0.20 | 0.16 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.20 | 0.20 | 0.28 |
+
+Fault node CPU spike (2 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.10 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.50 | 0.50 | 0.50 |
+
+Fault node disk read I/O consumption (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.25 | 0.25 | 0.35 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.50 | 0.75 | 0.65 |
+
+Fault node disk space consumption (5 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.40 | 0.40 | 0.48 |
+| propagation | 0.00 | 0.00 | 0.16 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.20 | 0.20 | 0.28 |
+
+Fault node disk write I/O consumption (5 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.20 | 0.40 | 0.36 |
+| propagation | 0.00 | 0.40 | 0.28 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.20 | 0.40 | 0.36 |
+
+Fault node memory consumption (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.25 | 0.50 | 0.45 |
+| propagation | 0.25 | 0.50 | 0.45 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Cases with traces (78 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.10 | 0.17 | 0.18 |
+| propagation | 0.05 | 0.22 | 0.20 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.27 | 0.38 | 0.36 |
+
+chain: 78 cases; component 0.10, onset within 60 s 0.05, both 0.00; rank-1 root minus label: median -4027 s, within 300 s 0.06, after the label 0.01; no chain 0
+propagation: 78 cases; component 0.05, onset within 60 s 0.12, both 0.03; rank-1 root minus label: median -3701 s, within 300 s 0.13, after the label 0.08; no chain 0
+78 cases: 78 pass, 0 fail; labelled components not in the catalog: none

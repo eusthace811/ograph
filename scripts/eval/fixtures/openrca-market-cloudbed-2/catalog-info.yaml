@@ -1,0 +1,702 @@
+# Derived by scripts/eval/openrca_export.py catalog from data/openrca/raw/Market/cloudbed-2 days 2022_03_20,2022_03_21:
+# component A depends on B when at least 10 spans of A have a child span of B (spans grouped by service), and on the node it runs on (42 pairs from metric_container.csv names); a service depends on each of its 42 pods. Spans within [t - 300 s, t + 1800 s] of any failure are left out (1391160 of 1813909); 1 trace in 10 read.
+# 'client' has no telemetry; it stands for the system's clients and depends on every
+# component nothing else calls, so that every component is in the incident's scope:
+# frontend, node-1, node-2, node-3, node-4, redis-cart.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: client
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:frontend
+    - component:node-1
+    - component:node-2
+    - component:node-3
+    - component:node-4
+    - component:redis-cart
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: adservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:adservice-0
+    - component:adservice-1
+    - component:adservice-2
+    - component:adservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: adservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: adservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: adservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: adservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cartservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:cartservice-0
+    - component:cartservice-1
+    - component:cartservice-2
+    - component:cartservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cartservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cartservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cartservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cartservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkoutservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:cartservice
+    - component:checkoutservice-0
+    - component:checkoutservice-1
+    - component:checkoutservice-2
+    - component:checkoutservice2-0
+    - component:currencyservice
+    - component:emailservice
+    - component:paymentservice
+    - component:productcatalogservice
+    - component:shippingservice
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkoutservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkoutservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkoutservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: checkoutservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currencyservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:currencyservice-0
+    - component:currencyservice-1
+    - component:currencyservice-2
+    - component:currencyservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currencyservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currencyservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currencyservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: currencyservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emailservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:emailservice-0
+    - component:emailservice-1
+    - component:emailservice-2
+    - component:emailservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emailservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emailservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emailservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: emailservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:adservice
+    - component:cartservice
+    - component:checkoutservice
+    - component:currencyservice
+    - component:frontend-0
+    - component:frontend-1
+    - component:frontend-2
+    - component:frontend2-0
+    - component:productcatalogservice
+    - component:recommendationservice
+    - component:shippingservice
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: node-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: node-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: node-3
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: node-4
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: node-5
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: node-6
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: paymentservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:paymentservice-0
+    - component:paymentservice-1
+    - component:paymentservice-2
+    - component:paymentservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: paymentservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: paymentservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: paymentservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: paymentservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: productcatalogservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:productcatalogservice-0
+    - component:productcatalogservice-1
+    - component:productcatalogservice-2
+    - component:productcatalogservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: productcatalogservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: productcatalogservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: productcatalogservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: productcatalogservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendationservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:productcatalogservice
+    - component:recommendationservice-0
+    - component:recommendationservice-1
+    - component:recommendationservice-2
+    - component:recommendationservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendationservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendationservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendationservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendationservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-6
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-cart
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:redis-cart-0
+    - component:redis-cart2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-cart-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redis-cart2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shippingservice
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:shippingservice-0
+    - component:shippingservice-1
+    - component:shippingservice-2
+    - component:shippingservice2-0
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shippingservice-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shippingservice-1
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shippingservice-2
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shippingservice2-0
+spec:
+  type: service
+  owner: openrca-market-cloudbed-2
+  system: openrca-market-cloudbed-2
+  dependsOn:
+    - component:node-5

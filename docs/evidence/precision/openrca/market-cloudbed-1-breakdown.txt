@@ -1,0 +1,31 @@
+group, cases, then AC@1 AC@3 Avg@5 per method (chain, propagation, sparql_meanshift)
+another failure in [t-1800, t+300]: no            28 | 0.00 0.18 0.17 | 0.07 0.07 0.14 | 0.21 0.25 0.26
+another failure in [t-1800, t+300]: yes           42 | 0.05 0.19 0.17 | 0.02 0.14 0.17 | 0.21 0.24 0.26
+kind adservice                                     2 | 0.00 0.50 0.30 | 0.00 0.00 0.00 | 0.00 0.00 0.10
+kind adservice (pod)                               1 | 0.00 1.00 0.80 | 1.00 1.00 1.00 | 1.00 1.00 1.00
+kind cartservice                                   4 | 0.00 0.00 0.10 | 0.25 0.25 0.25 | 0.00 0.00 0.00
+kind cartservice (pod)                             2 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 1.00 1.00 1.00
+kind checkoutservice                               2 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 0.00 0.00 0.20
+kind checkoutservice (pod)                         1 | 0.00 0.00 0.00 | 0.00 0.00 0.40 | 1.00 1.00 1.00
+kind currencyservice                               1 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 0.00 0.00 0.00
+kind currencyservice (pod)                         1 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 0.00 0.00 0.00
+kind emailservice                                  4 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 0.00 0.00 0.00
+kind emailservice (pod)                            1 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 1.00 1.00 1.00
+kind frontend                                      1 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 0.00 0.00 0.00
+kind frontend (pod)                                4 | 0.00 0.00 0.00 | 0.00 0.00 0.05 | 0.25 0.25 0.25
+kind node (node)                                  26 | 0.00 0.23 0.21 | 0.00 0.08 0.08 | 0.12 0.15 0.18
+kind paymentservice                                2 | 0.00 0.00 0.00 | 0.00 0.00 0.00 | 0.00 0.00 0.00
+kind productcatalogservice                         3 | 0.00 0.00 0.00 | 0.00 0.33 0.40 | 0.00 0.00 0.00
+kind productcatalogservice (pod)                   2 | 0.50 1.00 0.90 | 0.00 0.00 0.30 | 0.50 1.00 0.90
+kind recommendationservice                         3 | 0.00 0.00 0.07 | 0.33 0.33 0.33 | 0.00 0.00 0.00
+kind recommendationservice (pod)                   1 | 0.00 0.00 0.00 | 0.00 1.00 0.80 | 1.00 1.00 1.00
+kind shippingservice                               3 | 0.00 0.00 0.00 | 0.00 0.00 0.13 | 0.00 0.00 0.00
+kind shippingservice (pod)                         6 | 0.17 0.50 0.47 | 0.00 0.17 0.33 | 0.67 0.67 0.67
+level node                                        26 | 0.00 0.23 0.21 | 0.00 0.08 0.08 | 0.12 0.15 0.18
+level pod                                         19 | 0.11 0.32 0.28 | 0.05 0.16 0.26 | 0.63 0.68 0.67
+level service                                     25 | 0.00 0.04 0.05 | 0.08 0.12 0.14 | 0.00 0.00 0.02
+chain rank-1 applications: [('node-6', 21), ('adservice2-0', 6), ('adservice', 5), ('productcatalogservice2-0', 5), ('node-5', 5), ('node-1', 4), ('shippingservice2-0', 3), ('paymentservice-0', 2)]
+chain rank-1 root event kinds: [('METRIC_ANOMALY', 69), ('TRACE_SLOW', 1)]
+propagation rank-1 applications: [('adservice2-0', 16), ('node-6', 6), ('shippingservice2-0', 6), ('paymentservice2-0', 5), ('currencyservice-0', 4), ('paymentservice-0', 3), ('cartservice2-0', 3), ('emailservice-0', 3)]
+propagation rank-1 root event kinds: [('METRIC_ANOMALY', 69), ('TRACE_SLOW', 1)]
+cases with another failure in [t-1800, t+300]: 42; chain rank 1 is one of those other failures' components in 2
