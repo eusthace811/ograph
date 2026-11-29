@@ -1,0 +1,41 @@
+Precision lanes: ideas taken from other RCA tools, each gated before it ships.
+Written and committed before any candidate was scored on the held-out data (2026-11-29).
+
+Why. A survey of similar projects (RCAEval's TORAI, BARO and MicroRank, coroot, kwatch,
+HolmesGPT, Aurora, ongrid, graphiti, cognee) suggested changes to the ranking, to what agents
+are told, and to the graph. Every RCAEval suite ograph had has been read while tuning (the
+tt-ranking lane says so), so ranking changes need data no lane has looked at.
+
+Fresh data, downloaded for this lane. Only the baseline build had scored it when this file
+was committed, and no case of it was read (Hugging Face phamquiluan/RCAEval, every file's sha256 equal to its LFS oid):
+  RE1-OB, RE1-SS, RE1-TT   125 cases each, metrics only, 5 reps
+  RE3-SS, RE3-TT            30 cases each, code-level faults, metrics, logs and traces
+Exported by scripts/eval/rcaeval_export.py with the same rules as the other suites (opaque
+case ids, incident "Storefront degraded" on the entry service 300 s after the injection).
+
+Splits.
+  dev (may be read while building):  RE2-OB, RE2-SS, RE2-TT rep 1; distractors seed 2026
+  seen (regression only):            RE2-OB, RE2-SS, RE2-TT reps 2-3; RE3-OB; distractors
+                                     seed 31415 (150 cases)
+  fresh held-out (scored once per arm, after the arm is frozen):
+                                     RE1-OB, RE1-SS, RE1-TT, RE3-SS, RE3-TT (435 cases)
+
+Method. scripts/eval/precision_run.sh BIN WORK runs rcaeval_score.py (chain mode, top 5) on
+every suite. The baseline is a release build of main (56d20fc). An arm that changes only
+ranking scores the baseline's stores with --reuse; an arm that changes what harvest writes
+harvests afresh into its own WORK. Per case, right means chain rank 1 equals the labelled
+root. scripts/eval/flips.py gives newly right, newly wrong and the exact two-sided sign test.
+
+Pass rule for a ranking arm, fixed now:
+  1. Fresh held-out, pooled: newly right > newly wrong, sign test p < 0.05.
+  2. Seen and fresh suites, each: newly wrong <= newly right.
+  3. The demo (examples/demo, fresh harvest) still ranks ledger-db first for INC-5377, and
+     cargo test --workspace --release passes.
+An arm that fails is reverted; its numbers stay below. Arms are judged one at a time against
+the baseline; the arms that pass are then merged and the merged build is checked against
+rule 2 and 3 only (the held-out data has then been seen, so it is no longer a test of power).
+
+Non-ranking lanes (agent output, graph, benchmarks) each name their own check in their
+section below, written before their code.
+
+Results are appended below this line, unedited above.
