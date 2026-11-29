@@ -30,11 +30,6 @@ ns!(ops, "https://ograph.dev/ops#", {
     CALLEE = "callee",
     VALID_FROM = "validFrom",
     ADDED_IN = "addedIn",
-    COVERAGE = "Coverage",
-    COVERAGE_OF = "coverageOf",
-    TELEMETRY = "telemetry",
-    COVERED_FROM = "coveredFrom",
-    COVERED_UNTIL = "coveredUntil",
 });
 
 ns!(evt, "https://ograph.dev/evt#", {

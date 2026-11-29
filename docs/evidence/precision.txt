@@ -167,3 +167,41 @@ Not built, no data to measure them:
   - `blast` grouped by what was observed (HolmesGPT). No labelled impact questions exist to
     score it; `before`'s `unobserved` now says which dependents have no data.
   - OpenRCA (about 80 GB) and SREGym (needs a live cluster): out of reach on this machine.
+
+RESULT, coverage lane (2026-11-29): FAIL on both agent checks. The product code is reverted;
+the scripts, the gate and the runs stay (precision/coverage/).
+
+Deterministic checks passed on the candidate (bf00cf6 plus its test fix): rank 1 and top 5
+identical to the baseline on 1,020 and 920 cases; coverage_gate.py 0 differences on 920 cases
+(8,710 unobserved application and kind pairs); harvest median within noise (RE2-TT 1.75 s
+against 1.73 s); cargo test 201 passed; the demo still ranks ledger-db first, with 4 facts
+quarantined as before, and a workspace with the old ontology gets no coverage facts.
+
+Agent runs (mcp arm, runner claude, claude-haiku-5-5, 2 runs per case, $2.42 in all;
+scripts/eval/agent_ab.py):
+  | suite                     | cases | base runs passed | candidate | better | worse | sign p |
+  | blind RE2-OB rep 1        | 30    | 0 of 60          | 0 of 60   | 0      | 0     | 1      |
+  | blind RE2-SS rep 1        | 30    | 0 of 60          | 0 of 60   | 0      | 0     | 1      |
+  | control RE2-TT rep 2      | 30    | 41 of 60         | 36 of 60  | 1      | 6     | 0.125  |
+  | control RE2-OB rep 2      | 30    | 54 of 60         | 55 of 60  | 2      | 1     | 1      |
+Blind: FAIL (no gain). Control: FAIL (Train Ticket 5 runs below the baseline, the tolerance was 3).
+
+Why. On the blind cases the agents read the field (c-011f3b9bc3: "Redis, cartservice and
+emailservice have no trace data") but did not see that the root, emailservice, had no metrics
+or logs either, and kept chains rank 1 as the rank-1 guidance tells them. On Train Ticket,
+before lists dozens of applications per kind (many ts-*-mongo and admin services have no logs
+or traces), and the extra names cost runs that the baseline got right.
+
+A second design was built and measured without agents: `silent`, the scope applications no
+kind covers, in before and chains. Its first version had a bug the census caught: it
+intersected only the kinds that had a missing application, so productcatalogservice, which has
+metrics and no logs, was called silent in 10 RE2-OB cases whose rank 1 it is. Fixed, its gate
+passed (375 silent applications on 920 normal cases, 0 differences). It was not run with
+agents: on Train Ticket it lists about ten applications per case with no telemetry at all
+(services the metrics file has no column for), the noise the control already penalised. Not
+shipped.
+
+What this says. Telling an agent what was not observed does not help when the ranking it is
+told to trust cannot use it, and it costs runs on applications whose telemetry is uneven. A
+version worth trying would act in the ranking (a silent application in scope as a candidate),
+which needs a ranking gate on fresh data.

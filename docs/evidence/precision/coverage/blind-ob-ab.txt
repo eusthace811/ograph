@@ -1,0 +1,3 @@
+30 cases, 60 base runs, 60 new runs; errors base 0 new 0; cost base $0.25 new $0.26
+runs passed: base 0  new 0
+cases better 0  worse 0  sign p 1.0000

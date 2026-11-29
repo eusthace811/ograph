@@ -43,43 +43,6 @@ struct Episode {
 
 const MIN_BASELINE_POINTS: i64 = 12;
 
-/// First and last record time of each service in one telemetry file, and the row of its first.
-type Spans = BTreeMap<String, (i64, i64, usize)>;
-
-fn seen(spans: &mut Spans, svc: &str, t: i64, row: usize) {
-    match spans.get_mut(svc) {
-        Some(e) => {
-            if t < e.0 {
-                (e.0, e.2) = (t, row);
-            }
-            e.1 = e.1.max(t);
-        }
-        None => {
-            spans.insert(svc.to_owned(), (t, t, row));
-        }
-    }
-}
-
-/// One `ops:Coverage` per service: the span the file holds data for it, anomalous or not.
-fn coverage(b: &mut Batch, key: &str, telemetry: &str, spans: Spans) {
-    let m = Extraction::Rule { extractor: "coverage".into() };
-    for (svc, (from, until, row)) in spans {
-        let ev = b.record(format!("{key}:{row}"));
-        let s = known("coverage", &format!("{telemetry}/{}/{}", slug(key), slug(&svc)));
-        b.add(s.clone(), crate::vocab::RDF_TYPE, crate::model::obj(NamedNode::new_unchecked(ops::COVERAGE)), &ev, &m);
-        b.add(s.clone(), ops::COVERAGE_OF, app(&svc), &ev, &m);
-        b.add(s.clone(), ops::TELEMETRY, lit(telemetry), &ev, &m);
-        b.add(s.clone(), ops::COVERED_FROM, dt(from), &ev, &m);
-        b.add(s, ops::COVERED_UNTIL, dt(until), &ev, &m);
-    }
-}
-
-/// Whether a fact is one [`coverage`] writes, for a workspace whose ontology predates them.
-pub fn is_coverage(predicate: &str, object: &crate::model::Object) -> bool {
-    [ops::COVERAGE_OF, ops::TELEMETRY, ops::COVERED_FROM, ops::COVERED_UNTIL].contains(&predicate)
-        || (predicate == crate::vocab::RDF_TYPE && matches!(object, crate::model::Object::Entity(EntityRef::Known(n)) if n.as_str() == ops::COVERAGE))
-}
-
 fn median(v: &mut [f64]) -> f64 {
     let n = v.len();
     let (below, mid, _) = v.select_nth_unstable_by(n / 2, f64::total_cmp);
@@ -183,14 +146,6 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         }
     }
     b.skipped(skipped, rows, "rows", &format!("no time ograph can read in column {}", header[tcol].trim()));
-    let mut spans = Spans::new();
-    for (c, series) in cols.iter().enumerate() {
-        if let (false, Some((svc, _)), Some(first), Some(last)) = (c == tcol, header[c].trim().split_once('_'), series.iter().min_by_key(|x| x.0), series.iter().map(|x| x.0).max()) {
-            seen(&mut spans, svc, first.0, first.2);
-            seen(&mut spans, svc, last, first.2);
-        }
-    }
-    coverage(&mut b, key, "metrics", spans);
     let m = Extraction::Rule { extractor: "robust-z".into() };
     for (c, series) in cols.iter_mut().enumerate() {
         if c == tcol || series.len() < 40 {
@@ -268,7 +223,6 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     type Lines = Vec<(i64, usize, bool)>;
     let mut per: BTreeMap<String, (Drain, Lines, Vec<String>)> = BTreeMap::new();
     let (mut read, mut timed) = (0, 0);
-    let mut spans = Spans::new();
     for line in text.lines() {
         if line.trim().is_empty() {
             continue;
@@ -284,7 +238,6 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             (Cow::Borrowed(&stem), t * 1000, Cow::Borrowed(rest), None)
         };
         timed += 1;
-        seen(&mut spans, &svc, t, read);
         let errorish = level.is_some_and(|l| ["error", "err", "fatal", "critical", "warn", "warning"].iter().any(|k| l.eq_ignore_ascii_case(k))) || error_like().is_match(&msg);
         let entry = per.entry(svc.into_owned()).or_default();
         let Some(idx) = entry.0.add(&msg) else { continue };
@@ -303,7 +256,6 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     if timed == 0 {
         b.skipped(read, read, "lines", "none starts with a time ograph can read, or is JSON with ts, timestamp or time");
     }
-    coverage(&mut b, key, "logs", spans);
     let (m, new_m) = (Extraction::Rule { extractor: "drain-burst".into() }, Extraction::Rule { extractor: "drain-new-message".into() });
     let (log_burst, new_message) = (("log", "LOG_ERROR", &m), ("log-new", "LOG_NEW", &new_m));
     let mut fired = Vec::new();
@@ -499,11 +451,6 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         spans.push(Span { service, start, dur_us: dur, error, row: i + 1 });
     }
     b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
-    let mut spans_seen = Spans::new();
-    for sp in &spans {
-        seen(&mut spans_seen, &services[sp.service as usize], sp.start, sp.row);
-    }
-    coverage(&mut b, key, "traces", spans_seen);
     let rule = Extraction::Rule { extractor: "span-stats".into() };
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for (i, p) in parents.iter().enumerate() {
@@ -624,7 +571,6 @@ mod tests {
             let mut found: Vec<String> = b
                 .facts
                 .iter()
-                .filter(|f| !is_coverage(f.predicate.as_str(), &f.object))
                 .filter_map(|f| match &f.subject {
                     EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id.to_owned()),
                     _ => None,
@@ -647,39 +593,12 @@ mod tests {
         let path = std::env::temp_dir().join(format!("ograph-gauge-test-{}.csv", std::process::id()));
         std::fs::write(&path, rows.join("\n")).unwrap();
         let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
-        let mut found: Vec<&str> = b.facts.iter().filter(|f| !is_coverage(f.predicate.as_str(), &f.object)).filter_map(|f| match &f.subject {
+        let mut found: Vec<&str> = b.facts.iter().filter_map(|f| match &f.subject {
             EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id),
             _ => None,
         }).collect();
         found.dedup();
         assert_eq!(found, ["metric-api-mem-1795388400000"]);
-    }
-
-    #[test]
-    fn a_metrics_file_says_which_services_it_covers_and_when() {
-        let rows = ["time,api_cpu,api_mem,db_cpu", "1795386000,1,2,", "1795386060,1,2,3", "1795386120,1,,3"];
-        let path = std::env::temp_dir().join(format!("ograph-coverage-test-{}.csv", std::process::id()));
-        std::fs::write(&path, rows.join("\n")).unwrap();
-        let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
-        let mut spans: Vec<(String, String)> = b
-            .facts
-            .iter()
-            .filter(|f| [ops::COVERED_FROM, ops::COVERED_UNTIL].contains(&f.predicate.as_str()))
-            .map(|f| match (&f.subject, &f.object) {
-                (EntityRef::Known(n), crate::model::Object::Literal(l)) => (n.as_str().rsplit_once('/').unwrap().1.to_owned(), l.value().to_owned()),
-                _ => unreachable!(),
-            })
-            .collect();
-        spans.sort();
-        assert_eq!(
-            spans,
-            [
-                ("metrics-m.csv-api".to_owned(), "2026-11-22T22:20:00Z".to_owned()),
-                ("metrics-m.csv-api".to_owned(), "2026-11-22T22:22:00Z".to_owned()),
-                ("metrics-m.csv-db".to_owned(), "2026-11-22T22:21:00Z".to_owned()),
-                ("metrics-m.csv-db".to_owned(), "2026-11-22T22:22:00Z".to_owned()),
-            ]
-        );
     }
 
     #[test]

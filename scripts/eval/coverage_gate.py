@@ -6,7 +6,8 @@ logs.jsonl and traces.jsonl, the services each file has records for, as the firs
 record time of each, under the application an `alias` row of the case's ownership.jsonl
 names. A scope application is expected under `unobserved[kind]` when a file of
 that kind exists in the case and the application's span in it does not overlap
-[incident - 10 min, incident]. Reports every case where the two differ.
+[incident - 10 min, incident], and under `silent` when no file's span of it does. Reports
+every case where they differ.
 
 Usage: coverage_gate.py --bin target/release/ograph --cases DIR [--cases DIR ...]
 """
@@ -65,7 +66,7 @@ def main():
     ap.add_argument("--cases", action="append", required=True)
     a = ap.parse_args()
     binp = str(pathlib.Path(a.bin).resolve())
-    checked = bad = listed = 0
+    checked = bad = listed = silent = 0
     for root in map(pathlib.Path, a.cases):
         labels = json.loads((root / "labels.json").read_text())
         for cid, lab in sorted(labels.items()):
@@ -104,12 +105,14 @@ def main():
                 if miss:
                     want[kind] = miss
             got = b.get("unobserved", {})
+            want_silent = sorted(x for x in scope if spans and all(not (x in sp and sp[x][0] <= t and sp[x][1] >= lo) for sp in spans.values()))
             checked += 1
             listed += sum(len(v) for v in got.values())
-            if got != want:
+            silent += len(want_silent)
+            if got != want or b.get("silent", []) != want_silent:
                 bad += 1
-                print(f"DIFF {root.name}/{cid}: got {got} want {want}")
-    print(f"{checked} cases, {listed} unobserved (application, kind) pairs listed, {bad} differ")
+                print(f"DIFF {root.name}/{cid}: got {got} silent {b.get('silent', [])} want {want} silent {want_silent}")
+    print(f"{checked} cases, {listed} unobserved (application, kind) pairs listed, {silent} silent applications, {bad} differ")
     sys.exit(1 if bad or not checked else 0)
 
 
