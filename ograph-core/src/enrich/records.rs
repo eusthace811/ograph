@@ -488,7 +488,7 @@ mod tests {
         let (b, deploys) = super::deployments(&path, "d.jsonl").unwrap();
         let at: Vec<(String, String)> = deploys.iter().map(|d| (d.service.clone(), crate::term::format_millis(d.at))).collect();
         assert_eq!(at, [("pay".to_owned(), "2026-11-20T10:00:00Z".to_owned()), ("cart".to_owned(), "2026-11-20T11:00:00Z".to_owned())]);
-        assert_eq!(b.degraded, ["d.jsonl: 2 of 4 deployments left out: no service (service or app) or no time ograph can read (at, time, started_at, start_time, finished_at)"]);
+        assert_eq!(b.left_out, ["d.jsonl: 2 of 4 deployments left out: no service (service or app) or no time ograph can read (at, time, started_at, start_time, finished_at)"]);
         let _ = std::fs::remove_file(&path);
     }
 }

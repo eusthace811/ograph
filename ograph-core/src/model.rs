@@ -76,6 +76,10 @@ pub struct Batch {
     /// Record ids this batch read. Evidence must point at one of them or at an existing fact.
     pub records: std::collections::HashSet<String>,
     pub degraded: Vec<String>,
+    /// Records the source held but the enricher could not use, from [`Batch::skipped`]. They
+    /// mark the harvest degraded like `degraded`, but the file was read, so the batch replaces
+    /// its graph as usual: a quiet file with one bad row must not keep last harvest's events.
+    pub left_out: Vec<String>,
     /// Files a batch that spans several files read, kept as `harv:file`.
     pub files: Vec<String>,
     /// Facts the enricher itself refuses, with the reason: the gateway quarantines them
@@ -85,7 +89,7 @@ pub struct Batch {
 
 impl Batch {
     pub fn new(source: &str, key: &str, extractor: &str) -> Self {
-        Self { source: source.into(), key: key.into(), extractor: extractor.into(), facts: vec![], records: Default::default(), degraded: vec![], files: vec![], withheld: vec![] }
+        Self { source: source.into(), key: key.into(), extractor: extractor.into(), facts: vec![], records: Default::default(), degraded: vec![], left_out: vec![], files: vec![], withheld: vec![] }
     }
 
     pub fn graph(&self) -> NamedNode {
@@ -105,7 +109,7 @@ impl Batch {
     /// times ograph cannot read would otherwise look like one where nothing happened.
     pub fn skipped(&mut self, skipped: usize, of: usize, what: &str, why: &str) {
         if skipped > 0 {
-            self.degraded.push(format!("{}: {skipped} of {of} {what} left out: {why}", self.key));
+            self.left_out.push(format!("{}: {skipped} of {of} {what} left out: {why}", self.key));
         }
     }
 

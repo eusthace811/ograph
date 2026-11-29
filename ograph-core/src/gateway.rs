@@ -707,9 +707,10 @@ pub fn submit_with(store: &Store, ont: &Ontology, batch: &Batch, now_ms: i64, ca
     triples.push(h(RDF_TYPE, NamedNode::new_unchecked(harv::HARVEST).into()));
     triples.push(h(harv::SOURCE, s(&batch.source)));
     triples.push(h(harv::EXTRACTOR, s(&batch.extractor)));
-    triples.push(h(harv::STATUS, s(if batch.degraded.is_empty() { "complete" } else { "degraded" })));
+    let notes: Vec<&String> = batch.degraded.iter().chain(&batch.left_out).collect();
+    triples.push(h(harv::STATUS, s(if notes.is_empty() { "complete" } else { "degraded" })));
     triples.push(h(harv::AT, Literal::new_typed_literal(term::format_millis(now_ms), xsd::DATE_TIME).into()));
-    for d in &batch.degraded {
+    for d in &notes {
         triples.push(h(harv::REASON, s(d)));
     }
     for f in &batch.files {
@@ -751,7 +752,7 @@ pub fn submit_with(store: &Store, ont: &Ontology, batch: &Batch, now_ms: i64, ca
         removed,
         added,
         fuzzy_matches: fuzzy,
-        degraded: batch.degraded.clone(),
+        degraded: notes.iter().map(|d| d.to_string()).collect(),
     };
     // Every commit syncs the disk, so a batch that changes nothing but its time commits nothing,
     // and `harv:at` stays the time the graph last changed.

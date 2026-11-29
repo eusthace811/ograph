@@ -542,14 +542,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ograph-unread-times-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("m.csv"), "time,pay_cpu\n2026-11-20T10:00:00Z,1\n20/11/2026 10:01,2\n\n").unwrap();
-        assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default()).unwrap().degraded, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
+        assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default()).unwrap().left_out, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
         let ontology = crate::ontology::Ontology::load_default().unwrap();
         let merge = super::super::records::Merge::default();
         let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[] };
         std::fs::write(dir.join("unread.log"), "20/11/2026 10:00 ERROR pool exhausted\n20/11/2026 10:01 ERROR pool exhausted\n").unwrap();
-        assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx).unwrap().0.degraded, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
+        assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx).unwrap().0.left_out, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
         std::fs::write(dir.join("frames.log"), "2026-11-20T10:00:00Z ERROR pool exhausted\n    at Pool.get(pool.rs:10)\n").unwrap();
-        assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.degraded.is_empty());
+        assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.left_out.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

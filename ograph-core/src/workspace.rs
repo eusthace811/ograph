@@ -1497,6 +1497,26 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_quiet_file_with_one_unreadable_row_drops_last_harvests_events() {
+        let series = |spike: bool| {
+            let mut csv = String::from("time,ledger-db_latency\n");
+            for i in 0..480 {
+                csv += &format!("{},{}\n", T - 7200 + 15 * i, if spike && i >= 320 { 1000.0 } else { 100.0 + (i % 7) as f64 * 0.3 });
+            }
+            csv
+        };
+        let root = fixture("left-out", &[("metrics", "metrics.csv", &series(true))]);
+        harvest(&root, None);
+        let anomalies = |root: &Path| sparql(root, "SELECT ?e WHERE { ?e a evt:MetricAnomaly }").len();
+        assert_eq!(anomalies(&root), 1);
+        std::fs::write(root.join("metrics.csv"), series(false) + "20/11/2026 10:01,2\n").unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(anomalies(&root), 0);
+        let notes: Vec<&String> = out.iter().flat_map(|o| &o.degraded).collect();
+        assert_eq!(notes, ["metrics.csv: 1 of 481 rows left out: no time ograph can read in column time"]);
+    }
+
+    #[test]
     fn a_series_that_keeps_firing_before_the_incident_is_chronic() {
         let mut csv = String::from("time,ledger-db_diskio,ledger-db_latency\n");
         for i in 0..240 {
