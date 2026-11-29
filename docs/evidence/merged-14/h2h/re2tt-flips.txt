@@ -1,0 +1,1 @@
+n 90  base 55/90 = 0.611  new 55/90 = 0.611  newly right 0  newly wrong 0  sign p 1.0000

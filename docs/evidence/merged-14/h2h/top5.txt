@@ -1,0 +1,4 @@
+re2ob cases 90 chain: top-5 differs on 0 propagation: top-5 differs on 0 zmax: top-5 differs on 0 sparql_meanshift: top-5 differs on 0 
+re2ss cases 90 chain: top-5 differs on 0 propagation: top-5 differs on 0 zmax: top-5 differs on 0 sparql_meanshift: top-5 differs on 0 
+re2tt cases 90 chain: top-5 differs on 0 propagation: top-5 differs on 0 zmax: top-5 differs on 0 sparql_meanshift: top-5 differs on 0 
+re3ob cases 30 chain: top-5 differs on 0 propagation: top-5 differs on 0 zmax: top-5 differs on 0 sparql_meanshift: top-5 differs on 0 

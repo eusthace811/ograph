@@ -1,0 +1,15 @@
+## no .ograph/
+  no workspace                               median    4.8 ms  max    5.6 ms  ok  (silent)
+## demo (harvest 1.1 s, store 0.6 MB)
+  harvested, chains unjudged                 median   12.7 ms  max   25.7 ms  ok  ograph: 4 incidents have chains but no verdict (INC-5377, INC-4501, INC-4388, INC-4120).
+  every incident judged                      median   12.7 ms  max   14.5 ms  ok  (silent)
+  alerts.json edited after the harvest       median   12.8 ms  max   14.7 ms  ok  ograph: the graph is stale: 1 source files changed since the harvest at 2026-11-29T02:21:26.102Z (alerts.json); run `ograph harvest`.
+  harvested again                            median   13.6 ms  max   15.4 ms  ok  (silent)
+## rcaeval case (harvest 0.3 s, store 0.5 MB)
+  harvested, chains unjudged                 median   12.5 ms  max   14.1 ms  ok  ograph: 1 incidents have chains but no verdict (INC-011F3B).
+  every incident judged                      median   12.5 ms  max   14.2 ms  ok  (silent)
+  logs.jsonl edited after the harvest        median   12.5 ms  max   14.6 ms  ok  ograph: the graph is stale: 1 source files changed since the harvest at 2026-11-29T02:21:29.428Z (logs.jsonl); run `ograph harvest`.
+  harvested again                            median   12.6 ms  max   29.9 ms  ok  (silent)
+
+slowest run 29.9 ms (gate: under 200 ms)
+HOOK GATE: PASS

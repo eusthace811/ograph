@@ -1,0 +1,4 @@
+dev distractors-2026: n 35  base 31  new 31  newly right 0  newly wrong 0  sign p 1.0000
+dev rcaeval-cases: n 30  base 28  new 28  newly right 0  newly wrong 0  sign p 1.0000
+held distractors-31415: n 150  base 143  new 143  newly right 0  newly wrong 0  sign p 1.0000
+held rcaeval-cases: n 60  base 56  new 56  newly right 0  newly wrong 0  sign p 1.0000
