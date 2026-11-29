@@ -110,3 +110,23 @@ rank 1 is wrong and Parent sometimes left it for the label; the fifth (x-fc631d7
 one run that left a right rank 1. Sparse remains the type where mcp is fooled most (24 of 60
 runs). Says hypothesis fell from 402/420 to 375/420; the "A chain is a hypothesis. Say so."
 sentence is unchanged, and the gate does not judge this.
+
+Follow-up (2026-11-29): does the mcp arm receive the `investigate` prompt? No, so the
+investigation.md change is inert for that arm and needs no A/B.
+The question. Both held arms ran one binary, and the binary serves investigation.md as the MCP
+prompt `investigate`, so that file's change was not varied. It only matters if the arm sees it.
+Code. INVESTIGATION (include_str of investigation.md, ograph-core/src/serve.rs) is read only by
+prompt(), which answers `prompts/get`. No tool description, `initialize` reply or resource
+carries it.
+Run. The harness's mcp arm (runner claude, Haiku, 2 distractor dev cases, $0.01) was pointed at
+a wrapper that logs every JSON-RPC request before passing it to the server. Requests: initialize
+3, notifications/initialized 2, server/discover 2, tools/list 3, resources/list 2, prompts/list
+2, tools/call 11, prompts/get 0. Claude Code lists the prompt (it shows as slash command
+mcp__ograph__investigate in each run's init), but only a user can invoke one. The harness sends
+the question as plain text, and the arm's tools are the 13 ograph tools with no tool that
+invokes a slash command. No held transcript contains the prompt's opening sentence ("The guide
+below is written for the command line"); the 240 RCAEval transcripts that mention `investigate`
+do so only in the init line.
+So the arm the gate measured read only scripts/agent/SKILL.md. What investigation.md now says
+reaches an MCP client whose user invokes the prompt, and agents that read the skill's reference
+file (the skill arm, not measured here). It is untested for both.
