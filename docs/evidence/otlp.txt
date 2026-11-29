@@ -52,3 +52,33 @@ adapter for no case we can score). OTLP protobuf. Pre-1.0 field names such as
 instrumentationLibrarySpans.
 
 Script: scripts/eval/otlp_parity.py. Results are appended below this line, unedited above.
+
+Results (2026-11-29, binary at this branch's final commit, release build; one run, no model,
+deterministic). Mirror: `otlp_parity.py mirror --cases data/rcaeval-cases --out data/rcaeval-otlp`.
+The converter asserted every flat status is 0 or null (so no span carries code 2), every log ts
+is whole seconds and no log line has a level.
+
+E. `otlp_parity.py compare`: 90 cases, 0 differ. Both sides hold, over all cases, 2924
+   METRIC_ANOMALY, 100 TRACE_SLOW (on the 30 trace cases), 46 LOG_ERROR, 11 LOG_NEW and 90
+   INCIDENT events, with equal (signal, application, time, value) multisets and equal dependsOn
+   sets per case. No TRACE_FAILED: RCAEval spans never fail, so status.code 2 is covered only by
+   the unit test. No harvest left anything out on either side.
+
+A. `rcaeval_score.py --modes chain`, flat and mirror:
+   | split | flat AC@1 | OTLP AC@1 |
+   |---|---|---|
+   | all (90) | 0.93 | 0.93 |
+   | tuning, rep 1 (30) | 0.93 | 0.93 |
+   | held out, reps 2-3 (60) | 0.93 (56/60) | 0.93 (56/60) |
+   | cases with traces (30) | 0.93 | 0.93 |
+   Rank 1 differs on 0 cases; the whole top 5 differs on 0 cases.
+
+T. otlp::tests: five tests, one per pitfall group, pass; the end-to-end one (an OTLP file through
+   `traces`: TRACE_FAILED from status.code 2, and "1 of 56 spans left out") fails with the
+   reader unwired (no events). `cargo test --workspace --release` passes.
+
+Differences: none, so no cause to report. One choice differs from the flat reader on purpose:
+an OTLP WARN record (severityNumber 13-16) is not error-like by severity, while a flat
+`"level": "warn"` is; the message's error words apply to both.
+
+Decision: all three hold. The reader ships, documented in docs/REFERENCE.md.
