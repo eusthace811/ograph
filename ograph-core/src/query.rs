@@ -85,6 +85,16 @@ pub struct Before {
     pub events: Vec<BeforeEvent>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub withheld: Vec<correlate::Withheld>,
+    /// Events the correlation window holds that this shorter window leaves out: `chains` can
+    /// rank a root that `before` does not list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beyond_window: Option<BeyondWindow>,
+}
+
+#[derive(Serialize)]
+pub struct BeyondWindow {
+    pub events: usize,
+    pub lookback: String,
 }
 
 #[derive(Serialize)]
@@ -114,6 +124,14 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
     let st = Settings { window_s, depth, ..Settings::default() };
     let (app, t, mut cands) = correlate::candidates(s, &ids, i, &st)?;
     correlate::mark_chronic(s, &ids, t - lookback_s * 1000, t, &chronic_span(lookback_s), cands.iter_mut())?;
+    let beyond_window = if lookback_s > window_s {
+        let shown: FxHashSet<Id> = cands.iter().map(|c| c.id).collect();
+        let (_, _, wider) = correlate::candidates(s, &ids, i, &Settings { window_s: lookback_s, ..st.clone() })?;
+        let events = wider.iter().filter(|c| !shown.contains(&c.id)).count();
+        (events > 0).then(|| BeyondWindow { events, lookback: format!("{}m", lookback_s / 60) })
+    } else {
+        None
+    };
     let src = s.iri(evt::SOURCE_RECORD)?;
     let mut scope: Vec<(String, usize)> = correlate::downstream(s, &ids, app, depth, Some(t))?.into_iter().map(|(a, d)| (app_name(s, &ids, a), d)).collect();
     scope.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
@@ -123,6 +141,7 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         at: term::format_millis(t),
         scope,
         withheld: correlate::withheld(s, &ids, app, depth, t)?,
+        beyond_window,
         events: cands
             .iter()
             .rev()

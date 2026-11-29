@@ -1483,6 +1483,19 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn before_counts_what_the_wider_correlation_window_holds() {
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 1200), alert("payments-api", "ErrorRate", T - 300)];
+        let root = fixture("beyond-window", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(",")))]);
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let before = |window_s| crate::query::before(&snap, "INC-1", window_s, 4, 1800).unwrap();
+        let (narrow, wide) = (before(600), before(1800));
+        assert_eq!((narrow.events.len(), narrow.beyond_window.map(|w| (w.events, w.lookback))), (1, Some((1, "30m".to_owned()))));
+        assert_eq!((wide.events.len(), wide.beyond_window.is_none()), (2, true));
+    }
+
+    #[test]
     fn an_episode_under_way_before_the_window_is_a_candidate() {
         let mut csv = String::from("time,ledger-db_latency\n");
         for i in 0..480 {
