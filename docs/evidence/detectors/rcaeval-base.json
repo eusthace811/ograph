@@ -1,0 +1,4743 @@
+{
+ "results": {
+  "c-011f3b9bc3": {
+   "harvest_s": 1.5575618743896484,
+   "chain": [
+    "emailservice",
+    "redis",
+    "currencyservice",
+    "cartservice",
+    "checkoutservice"
+   ],
+   "propagation": [
+    "redis",
+    "emailservice",
+    "cartservice",
+    "currencyservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "currencyservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "redis",
+    "frontend",
+    "adservice",
+    "shippingservice",
+    "cartservice",
+    "paymentservice",
+    "frontend-external",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "recommendationservice",
+    "cartservice",
+    "checkoutservice",
+    "adservice",
+    "currencyservice",
+    "paymentservice",
+    "productcatalogservice",
+    "shippingservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-025a43e8ef": {
+   "harvest_s": 0.7931580543518066,
+   "chain": [
+    "checkoutservice",
+    "emailservice",
+    "redis",
+    "cartservice",
+    "recommendationservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "emailservice",
+    "redis",
+    "cartservice",
+    "recommendationservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "redis",
+    "emailservice",
+    "currencyservice",
+    "paymentservice",
+    "productcatalogservice",
+    "cartservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "redis",
+    "checkoutservice",
+    "paymentservice",
+    "adservice",
+    "emailservice",
+    "frontend",
+    "recommendationservice",
+    "currencyservice",
+    "cartservice",
+    "shippingservice",
+    "productcatalogservice"
+   ]
+  },
+  "c-073e220e96": {
+   "harvest_s": 0.7874419689178467,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "cartservice",
+    "productcatalogservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "adservice",
+    "redis"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "productcatalogservice",
+    "paymentservice",
+    "adservice",
+    "redis",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "emailservice",
+    "paymentservice",
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "frontend-external",
+    "adservice",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-0776f54cd9": {
+   "harvest_s": 0.8869292736053467,
+   "chain": [
+    "checkoutservice",
+    "paymentservice",
+    "redis"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "redis",
+    "paymentservice",
+    "frontend",
+    "productcatalogservice",
+    "cartservice",
+    "adservice",
+    "currencyservice",
+    "recommendationservice",
+    "emailservice",
+    "frontend-external",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "paymentservice",
+    "shippingservice",
+    "productcatalogservice",
+    "adservice",
+    "recommendationservice",
+    "emailservice",
+    "cartservice",
+    "frontend",
+    "currencyservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-0abf02c950": {
+   "harvest_s": 1.4563772678375244,
+   "chain": [
+    "emailservice",
+    "redis"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "paymentservice",
+    "productcatalogservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "redis",
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "cartservice",
+    "recommendationservice",
+    "shippingservice",
+    "productcatalogservice",
+    "adservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "adservice",
+    "paymentservice",
+    "frontend",
+    "currencyservice",
+    "recommendationservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "shippingservice",
+    "cartservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-0ae1ec693f": {
+   "harvest_s": 0.8834249973297119,
+   "chain": [
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "redis",
+    "paymentservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "redis",
+    "paymentservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "paymentservice",
+    "frontend",
+    "currencyservice",
+    "redis",
+    "shippingservice",
+    "adservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend",
+    "emailservice",
+    "cartservice",
+    "shippingservice",
+    "paymentservice",
+    "currencyservice",
+    "redis",
+    "adservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend-external"
+   ]
+  },
+  "c-0db34b4c7e": {
+   "harvest_s": 0.431898832321167,
+   "chain": [
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "productcatalogservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "redis",
+    "shippingservice",
+    "cartservice",
+    "emailservice",
+    "frontend-external",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "frontend-external",
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "paymentservice",
+    "emailservice",
+    "recommendationservice",
+    "adservice",
+    "cartservice",
+    "productcatalogservice",
+    "redis",
+    "shippingservice"
+   ]
+  },
+  "c-17329102bc": {
+   "harvest_s": 0.45706772804260254,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "adservice",
+    "redis"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "adservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "productcatalogservice",
+    "emailservice",
+    "checkoutservice",
+    "frontend-external",
+    "cartservice",
+    "paymentservice",
+    "redis",
+    "currencyservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "productcatalogservice",
+    "paymentservice",
+    "adservice",
+    "emailservice",
+    "cartservice",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-177092bf56": {
+   "harvest_s": 0.6643428802490234,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "redis",
+    "cartservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "cartservice",
+    "redis"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "paymentservice",
+    "currencyservice",
+    "shippingservice",
+    "cartservice",
+    "frontend-external",
+    "productcatalogservice",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "emailservice",
+    "checkoutservice",
+    "adservice",
+    "currencyservice",
+    "paymentservice",
+    "redis",
+    "cartservice",
+    "shippingservice",
+    "productcatalogservice",
+    "frontend-external"
+   ]
+  },
+  "c-18804bdd7f": {
+   "harvest_s": 0.559258222579956,
+   "chain": [
+    "emailservice",
+    "redis",
+    "currencyservice",
+    "cartservice",
+    "paymentservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "currencyservice",
+    "paymentservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "cartservice",
+    "currencyservice",
+    "redis",
+    "frontend",
+    "adservice",
+    "frontend-external",
+    "productcatalogservice",
+    "shippingservice",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "paymentservice",
+    "recommendationservice",
+    "adservice",
+    "cartservice",
+    "currencyservice",
+    "frontend",
+    "shippingservice",
+    "productcatalogservice",
+    "redis",
+    "checkoutservice",
+    "frontend-external"
+   ]
+  },
+  "c-1d28b06708": {
+   "harvest_s": 0.40970587730407715,
+   "chain": [
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "adservice",
+    "emailservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "redis",
+    "emailservice"
+   ],
+   "zmax": [
+    "frontend-external",
+    "checkoutservice",
+    "emailservice",
+    "paymentservice",
+    "frontend",
+    "cartservice",
+    "adservice",
+    "currencyservice",
+    "redis",
+    "shippingservice",
+    "recommendationservice",
+    "productcatalogservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "emailservice",
+    "redis",
+    "currencyservice",
+    "cartservice",
+    "shippingservice",
+    "productcatalogservice",
+    "adservice",
+    "recommendationservice",
+    "frontend-external"
+   ]
+  },
+  "c-1d389615b3": {
+   "harvest_s": 0.504072904586792,
+   "chain": [
+    "cartservice",
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "recommendationservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "recommendationservice",
+    "frontend"
+   ],
+   "zmax": [
+    "frontend-external",
+    "frontend",
+    "currencyservice",
+    "recommendationservice",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice",
+    "emailservice",
+    "productcatalogservice",
+    "redis",
+    "adservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "currencyservice",
+    "frontend-external",
+    "recommendationservice",
+    "checkoutservice",
+    "adservice",
+    "cartservice",
+    "productcatalogservice",
+    "paymentservice",
+    "shippingservice",
+    "emailservice",
+    "redis"
+   ]
+  },
+  "c-1f89afb4ec": {
+   "harvest_s": 0.48200201988220215,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "cartservice",
+    "productcatalogservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "cartservice",
+    "recommendationservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "paymentservice",
+    "productcatalogservice",
+    "frontend",
+    "currencyservice",
+    "cartservice",
+    "adservice",
+    "frontend-external",
+    "recommendationservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "checkoutservice",
+    "frontend",
+    "adservice",
+    "productcatalogservice",
+    "shippingservice",
+    "recommendationservice",
+    "cartservice",
+    "currencyservice",
+    "paymentservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-22a7556181": {
+   "harvest_s": 0.6128420829772949,
+   "chain": [
+    "productcatalogservice",
+    "cartservice",
+    "currencyservice",
+    "adservice",
+    "frontend"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "cartservice",
+    "currencyservice",
+    "recommendationservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "adservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "emailservice",
+    "paymentservice",
+    "frontend-external",
+    "redis",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "shippingservice",
+    "paymentservice",
+    "frontend-external",
+    "emailservice",
+    "redis"
+   ]
+  },
+  "c-2951888112": {
+   "harvest_s": 0.5011789798736572,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "cartservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "productcatalogservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "adservice",
+    "emailservice",
+    "paymentservice",
+    "redis",
+    "frontend-external",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "currencyservice",
+    "cartservice",
+    "checkoutservice",
+    "shippingservice",
+    "paymentservice",
+    "frontend-external",
+    "redis",
+    "emailservice"
+   ]
+  },
+  "c-2bb29befe5": {
+   "harvest_s": 1.4150679111480713,
+   "chain": [
+    "emailservice",
+    "cartservice",
+    "currencyservice",
+    "redis"
+   ],
+   "propagation": [
+    "emailservice",
+    "cartservice",
+    "currencyservice",
+    "paymentservice",
+    "redis"
+   ],
+   "zmax": [
+    "emailservice",
+    "redis",
+    "paymentservice",
+    "currencyservice",
+    "checkoutservice",
+    "adservice",
+    "shippingservice",
+    "recommendationservice",
+    "cartservice",
+    "productcatalogservice",
+    "frontend",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "cartservice",
+    "adservice",
+    "productcatalogservice",
+    "currencyservice",
+    "checkoutservice",
+    "recommendationservice",
+    "shippingservice",
+    "paymentservice",
+    "redis",
+    "frontend",
+    "frontend-external"
+   ]
+  },
+  "c-2cd85ef30d": {
+   "harvest_s": 0.6116011142730713,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "shippingservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "redis",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "adservice",
+    "redis",
+    "emailservice",
+    "paymentservice",
+    "cartservice",
+    "frontend-external",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "frontend",
+    "recommendationservice",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "shippingservice",
+    "emailservice",
+    "paymentservice",
+    "redis",
+    "frontend-external",
+    "cartservice"
+   ]
+  },
+  "c-2cf334d2e0": {
+   "harvest_s": 1.4674689769744873,
+   "chain": [
+    "emailservice",
+    "adservice",
+    "redis",
+    "paymentservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "adservice",
+    "paymentservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "adservice",
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "cartservice",
+    "currencyservice",
+    "productcatalogservice",
+    "shippingservice",
+    "frontend",
+    "frontend-external",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "adservice",
+    "redis",
+    "paymentservice",
+    "recommendationservice",
+    "shippingservice",
+    "frontend",
+    "productcatalogservice",
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "frontend-external"
+   ]
+  },
+  "c-2e930efa74": {
+   "harvest_s": 1.3958120346069336,
+   "chain": [
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "emailservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "frontend",
+    "emailservice",
+    "cartservice",
+    "paymentservice"
+   ],
+   "zmax": [
+    "frontend",
+    "frontend-external",
+    "checkoutservice",
+    "paymentservice",
+    "emailservice",
+    "currencyservice",
+    "redis",
+    "shippingservice",
+    "adservice",
+    "productcatalogservice",
+    "cartservice",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "frontend-external",
+    "checkoutservice",
+    "emailservice",
+    "productcatalogservice",
+    "paymentservice",
+    "shippingservice",
+    "recommendationservice",
+    "adservice",
+    "cartservice",
+    "currencyservice",
+    "redis"
+   ]
+  },
+  "c-34a5398b52": {
+   "harvest_s": 0.5976409912109375,
+   "chain": [
+    "checkoutservice",
+    "adservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "adservice",
+    "currencyservice",
+    "paymentservice",
+    "frontend"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "adservice",
+    "paymentservice",
+    "currencyservice",
+    "redis",
+    "frontend",
+    "emailservice",
+    "recommendationservice",
+    "cartservice",
+    "productcatalogservice",
+    "shippingservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend-external",
+    "adservice",
+    "paymentservice",
+    "emailservice",
+    "frontend",
+    "currencyservice",
+    "shippingservice",
+    "cartservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "redis"
+   ]
+  },
+  "c-37a5303b48": {
+   "harvest_s": 0.48549985885620117,
+   "chain": [
+    "currencyservice",
+    "cartservice",
+    "checkoutservice",
+    "redis",
+    "frontend"
+   ],
+   "propagation": [
+    "currencyservice",
+    "cartservice",
+    "redis",
+    "checkoutservice",
+    "frontend"
+   ],
+   "zmax": [
+    "currencyservice",
+    "cartservice",
+    "checkoutservice",
+    "frontend",
+    "recommendationservice",
+    "productcatalogservice",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "shippingservice",
+    "adservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "recommendationservice",
+    "shippingservice",
+    "adservice",
+    "paymentservice",
+    "emailservice",
+    "redis",
+    "productcatalogservice",
+    "frontend-external"
+   ]
+  },
+  "c-3a0764b124": {
+   "harvest_s": 0.6297330856323242,
+   "chain": [
+    "emailservice",
+    "currencyservice",
+    "adservice",
+    "checkoutservice",
+    "redis"
+   ],
+   "propagation": [
+    "emailservice",
+    "currencyservice",
+    "checkoutservice",
+    "adservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "adservice",
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "frontend",
+    "cartservice",
+    "currencyservice",
+    "shippingservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "adservice",
+    "currencyservice",
+    "emailservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "shippingservice",
+    "cartservice",
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-3a0809d8d0": {
+   "harvest_s": 0.4691452980041504,
+   "chain": [
+    "cartservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend"
+   ],
+   "propagation": [
+    "cartservice",
+    "checkoutservice",
+    "recommendationservice",
+    "currencyservice",
+    "redis"
+   ],
+   "zmax": [
+    "currencyservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "productcatalogservice",
+    "adservice",
+    "paymentservice",
+    "frontend-external",
+    "shippingservice",
+    "redis"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "productcatalogservice",
+    "adservice",
+    "frontend-external",
+    "shippingservice",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-3bb38f3165": {
+   "harvest_s": 1.17927885055542,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "cartservice",
+    "adservice",
+    "frontend"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "cartservice",
+    "redis",
+    "productcatalogservice",
+    "frontend"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "adservice",
+    "checkoutservice",
+    "emailservice",
+    "shippingservice",
+    "currencyservice",
+    "paymentservice",
+    "frontend-external",
+    "redis"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "cartservice",
+    "checkoutservice",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external",
+    "emailservice",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-3cc10cccb6": {
+   "harvest_s": 0.4972238540649414,
+   "chain": [
+    "checkoutservice",
+    "frontend",
+    "redis",
+    "cartservice",
+    "adservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "redis",
+    "frontend",
+    "adservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "frontend-external",
+    "checkoutservice",
+    "productcatalogservice",
+    "emailservice",
+    "recommendationservice",
+    "adservice",
+    "currencyservice",
+    "cartservice",
+    "frontend",
+    "redis",
+    "shippingservice",
+    "paymentservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend-external",
+    "currencyservice",
+    "paymentservice",
+    "recommendationservice",
+    "cartservice",
+    "emailservice",
+    "productcatalogservice",
+    "adservice",
+    "frontend",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-407a9f7eba": {
+   "harvest_s": 1.1480672359466553,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "cartservice",
+    "frontend"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "productcatalogservice",
+    "redis",
+    "cartservice",
+    "emailservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "currencyservice",
+    "frontend",
+    "cartservice",
+    "shippingservice",
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "adservice",
+    "paymentservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "emailservice",
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "cartservice",
+    "checkoutservice",
+    "currencyservice",
+    "paymentservice",
+    "shippingservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-498b272d09": {
+   "harvest_s": 0.4995241165161133,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "currencyservice",
+    "redis",
+    "checkoutservice",
+    "adservice",
+    "emailservice",
+    "paymentservice",
+    "shippingservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "frontend",
+    "recommendationservice",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "emailservice",
+    "paymentservice",
+    "shippingservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-4d387bea1c": {
+   "harvest_s": 0.5347881317138672,
+   "chain": [
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "frontend",
+    "redis"
+   ],
+   "propagation": [
+    "currencyservice",
+    "redis",
+    "checkoutservice",
+    "cartservice",
+    "frontend"
+   ],
+   "zmax": [
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "frontend",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "recommendationservice",
+    "adservice",
+    "productcatalogservice",
+    "shippingservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend-external",
+    "checkoutservice",
+    "frontend",
+    "shippingservice",
+    "cartservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "paymentservice",
+    "adservice",
+    "redis",
+    "emailservice"
+   ]
+  },
+  "c-50e3775f48": {
+   "harvest_s": 1.0291898250579834,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "redis",
+    "checkoutservice",
+    "adservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "adservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "emailservice",
+    "redis",
+    "shippingservice",
+    "cartservice",
+    "adservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "currencyservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "currencyservice",
+    "paymentservice",
+    "productcatalogservice",
+    "cartservice",
+    "emailservice",
+    "adservice",
+    "checkoutservice",
+    "shippingservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-52eb6b0c94": {
+   "harvest_s": 0.4419589042663574,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "redis",
+    "cartservice",
+    "paymentservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "cartservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "redis",
+    "frontend-external",
+    "currencyservice",
+    "shippingservice",
+    "adservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "cartservice",
+    "currencyservice",
+    "shippingservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "emailservice",
+    "paymentservice",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-54eaff8bb0": {
+   "harvest_s": 0.7263779640197754,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "frontend",
+    "currencyservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "adservice",
+    "currencyservice",
+    "paymentservice",
+    "frontend"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "shippingservice",
+    "paymentservice",
+    "cartservice",
+    "frontend-external",
+    "redis",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "recommendationservice",
+    "currencyservice",
+    "productcatalogservice",
+    "adservice",
+    "shippingservice",
+    "checkoutservice",
+    "frontend-external",
+    "cartservice",
+    "paymentservice",
+    "emailservice",
+    "redis"
+   ]
+  },
+  "c-5930118bc1": {
+   "harvest_s": 0.8974277973175049,
+   "chain": [
+    "checkoutservice",
+    "redis",
+    "frontend",
+    "adservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "redis",
+    "frontend",
+    "adservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "frontend",
+    "redis",
+    "adservice",
+    "currencyservice",
+    "paymentservice",
+    "cartservice",
+    "productcatalogservice",
+    "shippingservice",
+    "emailservice",
+    "frontend-external",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "redis",
+    "checkoutservice",
+    "paymentservice",
+    "frontend",
+    "recommendationservice",
+    "adservice",
+    "productcatalogservice",
+    "shippingservice",
+    "emailservice",
+    "currencyservice",
+    "cartservice",
+    "frontend-external"
+   ]
+  },
+  "c-5ad5f3d0de": {
+   "harvest_s": 0.4333159923553467,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "cartservice",
+    "checkoutservice",
+    "recommendationservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "checkoutservice",
+    "adservice",
+    "recommendationservice",
+    "frontend"
+   ],
+   "zmax": [
+    "currencyservice",
+    "adservice",
+    "checkoutservice",
+    "frontend",
+    "recommendationservice",
+    "cartservice",
+    "productcatalogservice",
+    "paymentservice",
+    "shippingservice",
+    "redis",
+    "emailservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "adservice",
+    "frontend",
+    "checkoutservice",
+    "recommendationservice",
+    "cartservice",
+    "emailservice",
+    "productcatalogservice",
+    "frontend-external",
+    "shippingservice",
+    "redis",
+    "paymentservice"
+   ]
+  },
+  "c-648fd48698": {
+   "harvest_s": 0.8002839088439941,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "cartservice",
+    "recommendationservice",
+    "paymentservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "recommendationservice",
+    "cartservice",
+    "checkoutservice",
+    "paymentservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "paymentservice",
+    "shippingservice",
+    "productcatalogservice",
+    "frontend",
+    "currencyservice",
+    "cartservice",
+    "adservice",
+    "recommendationservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "checkoutservice",
+    "recommendationservice",
+    "adservice",
+    "currencyservice",
+    "cartservice",
+    "productcatalogservice",
+    "paymentservice",
+    "frontend-external",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-6775d676c8": {
+   "harvest_s": 0.31890296936035156,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "adservice"
+   ],
+   "propagation": [
+    "cartservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "productcatalogservice",
+    "frontend",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "shippingservice",
+    "frontend-external",
+    "paymentservice",
+    "emailservice",
+    "redis"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend-external",
+    "productcatalogservice",
+    "frontend",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "shippingservice",
+    "cartservice",
+    "paymentservice",
+    "emailservice",
+    "redis"
+   ]
+  },
+  "c-6ab11c1b3d": {
+   "harvest_s": 0.3240478038787842,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "paymentservice",
+    "emailservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "emailservice",
+    "frontend",
+    "adservice",
+    "paymentservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "redis",
+    "paymentservice",
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "frontend-external",
+    "productcatalogservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "paymentservice",
+    "emailservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "shippingservice",
+    "currencyservice",
+    "redis",
+    "cartservice",
+    "frontend-external"
+   ]
+  },
+  "c-6e0dc58425": {
+   "harvest_s": 0.9488942623138428,
+   "chain": [
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice",
+    "frontend"
+   ],
+   "propagation": [
+    "currencyservice",
+    "cartservice",
+    "checkoutservice",
+    "paymentservice",
+    "recommendationservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "checkoutservice",
+    "paymentservice",
+    "frontend",
+    "recommendationservice",
+    "emailservice",
+    "redis",
+    "cartservice",
+    "frontend-external",
+    "productcatalogservice",
+    "shippingservice",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend",
+    "recommendationservice",
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "adservice",
+    "productcatalogservice",
+    "frontend-external",
+    "paymentservice",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-6e97052d57": {
+   "harvest_s": 0.35330796241760254,
+   "chain": [
+    "emailservice",
+    "checkoutservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "cartservice",
+    "recommendationservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "currencyservice",
+    "cartservice",
+    "paymentservice",
+    "frontend",
+    "shippingservice",
+    "recommendationservice",
+    "frontend-external",
+    "productcatalogservice",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "shippingservice",
+    "currencyservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "cartservice",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-6f03d011b8": {
+   "harvest_s": 0.44574594497680664,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "currencyservice",
+    "cartservice",
+    "frontend"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "checkoutservice",
+    "adservice",
+    "currencyservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "adservice",
+    "shippingservice",
+    "cartservice",
+    "emailservice",
+    "paymentservice",
+    "frontend-external",
+    "redis"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "recommendationservice",
+    "productcatalogservice",
+    "adservice",
+    "shippingservice",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "emailservice",
+    "frontend-external",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-7041399641": {
+   "harvest_s": 0.5530209541320801,
+   "chain": [
+    "productcatalogservice",
+    "frontend",
+    "recommendationservice",
+    "checkoutservice",
+    "redis"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "redis"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "redis",
+    "adservice",
+    "frontend-external",
+    "currencyservice",
+    "cartservice",
+    "paymentservice",
+    "shippingservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "adservice",
+    "cartservice",
+    "frontend-external",
+    "currencyservice",
+    "shippingservice",
+    "emailservice",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-75d480fc3d": {
+   "harvest_s": 0.6257908344268799,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "paymentservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "paymentservice",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "shippingservice",
+    "redis",
+    "adservice",
+    "paymentservice",
+    "currencyservice",
+    "frontend",
+    "recommendationservice",
+    "frontend-external",
+    "cartservice"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "shippingservice",
+    "paymentservice",
+    "adservice",
+    "recommendationservice",
+    "checkoutservice",
+    "cartservice",
+    "productcatalogservice",
+    "currencyservice",
+    "frontend",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-7c01c92782": {
+   "harvest_s": 0.6308498382568359,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "redis",
+    "cartservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "cartservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "checkoutservice",
+    "redis",
+    "paymentservice",
+    "currencyservice",
+    "emailservice",
+    "shippingservice",
+    "adservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "redis",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "adservice",
+    "shippingservice",
+    "emailservice",
+    "frontend-external"
+   ]
+  },
+  "c-7c907c38ac": {
+   "harvest_s": 0.5881578922271729,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "redis"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "adservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "frontend-external",
+    "redis",
+    "productcatalogservice",
+    "shippingservice",
+    "paymentservice",
+    "currencyservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "frontend-external",
+    "redis",
+    "adservice",
+    "checkoutservice",
+    "shippingservice",
+    "paymentservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "currencyservice",
+    "cartservice"
+   ]
+  },
+  "c-847b7ca578": {
+   "harvest_s": 0.7276730537414551,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "paymentservice",
+    "recommendationservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "recommendationservice",
+    "paymentservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "redis",
+    "frontend",
+    "paymentservice",
+    "productcatalogservice",
+    "cartservice",
+    "recommendationservice",
+    "currencyservice",
+    "shippingservice",
+    "adservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice",
+    "adservice",
+    "recommendationservice",
+    "shippingservice",
+    "productcatalogservice",
+    "currencyservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-8610a6ecab": {
+   "harvest_s": 0.6943149566650391,
+   "chain": [
+    "currencyservice",
+    "recommendationservice",
+    "redis",
+    "productcatalogservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "recommendationservice",
+    "checkoutservice",
+    "redis",
+    "paymentservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "frontend",
+    "redis",
+    "cartservice",
+    "shippingservice",
+    "paymentservice",
+    "checkoutservice",
+    "emailservice",
+    "frontend-external",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "recommendationservice",
+    "frontend-external",
+    "adservice",
+    "emailservice",
+    "frontend",
+    "cartservice",
+    "productcatalogservice",
+    "paymentservice",
+    "checkoutservice",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-870814bb24": {
+   "harvest_s": 0.3680391311645508,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "redis",
+    "productcatalogservice",
+    "cartservice"
+   ],
+   "propagation": [
+    "redis",
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "frontend-external",
+    "cartservice",
+    "shippingservice",
+    "redis",
+    "currencyservice",
+    "emailservice",
+    "checkoutservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "productcatalogservice",
+    "paymentservice",
+    "adservice",
+    "emailservice",
+    "checkoutservice",
+    "shippingservice",
+    "cartservice",
+    "frontend-external",
+    "currencyservice"
+   ]
+  },
+  "c-8e8d35d164": {
+   "harvest_s": 0.33971405029296875,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "currencyservice",
+    "redis"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "currencyservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "currencyservice",
+    "redis",
+    "frontend",
+    "frontend-external",
+    "productcatalogservice",
+    "cartservice",
+    "paymentservice",
+    "shippingservice",
+    "adservice",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "productcatalogservice",
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "adservice",
+    "shippingservice",
+    "recommendationservice",
+    "redis",
+    "cartservice",
+    "frontend-external",
+    "currencyservice"
+   ]
+  },
+  "c-90376d73d9": {
+   "harvest_s": 0.3878059387207031,
+   "chain": [
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "frontend"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "frontend"
+   ],
+   "zmax": [
+    "paymentservice",
+    "checkoutservice",
+    "emailservice",
+    "frontend",
+    "adservice",
+    "redis",
+    "cartservice",
+    "productcatalogservice",
+    "currencyservice",
+    "shippingservice",
+    "frontend-external",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "redis",
+    "checkoutservice",
+    "paymentservice",
+    "emailservice",
+    "adservice",
+    "cartservice",
+    "productcatalogservice",
+    "shippingservice",
+    "recommendationservice",
+    "currencyservice",
+    "frontend",
+    "frontend-external"
+   ]
+  },
+  "c-92c08bd0d2": {
+   "harvest_s": 0.6482181549072266,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "currencyservice",
+    "cartservice",
+    "redis"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "frontend",
+    "currencyservice",
+    "redis",
+    "cartservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "cartservice",
+    "redis",
+    "currencyservice",
+    "productcatalogservice",
+    "paymentservice",
+    "shippingservice",
+    "adservice",
+    "frontend",
+    "checkoutservice",
+    "emailservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "currencyservice",
+    "paymentservice",
+    "shippingservice",
+    "frontend",
+    "adservice",
+    "emailservice",
+    "productcatalogservice",
+    "cartservice",
+    "checkoutservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-94e5ae21b2": {
+   "harvest_s": 0.3354520797729492,
+   "chain": [
+    "productcatalogservice",
+    "frontend",
+    "recommendationservice",
+    "checkoutservice",
+    "currencyservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "frontend",
+    "recommendationservice",
+    "checkoutservice",
+    "currencyservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "emailservice",
+    "adservice",
+    "redis",
+    "cartservice",
+    "shippingservice",
+    "paymentservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "currencyservice",
+    "emailservice",
+    "checkoutservice",
+    "frontend-external",
+    "paymentservice",
+    "cartservice",
+    "redis",
+    "shippingservice"
+   ]
+  },
+  "c-963cb0c461": {
+   "harvest_s": 0.29358911514282227,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "redis"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "cartservice",
+    "checkoutservice",
+    "currencyservice",
+    "redis",
+    "adservice",
+    "shippingservice",
+    "emailservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "redis",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "adservice",
+    "currencyservice",
+    "paymentservice",
+    "emailservice",
+    "shippingservice",
+    "cartservice",
+    "frontend-external"
+   ]
+  },
+  "c-97bf1c72d2": {
+   "harvest_s": 0.7077498435974121,
+   "chain": [
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "adservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "adservice",
+    "redis"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "emailservice",
+    "shippingservice",
+    "redis",
+    "paymentservice",
+    "frontend",
+    "recommendationservice",
+    "frontend-external",
+    "adservice",
+    "productcatalogservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend",
+    "adservice",
+    "recommendationservice",
+    "emailservice",
+    "productcatalogservice",
+    "shippingservice",
+    "paymentservice",
+    "frontend-external",
+    "cartservice",
+    "currencyservice",
+    "redis"
+   ]
+  },
+  "c-98649a36b0": {
+   "harvest_s": 0.30953216552734375,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "adservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "cartservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "checkoutservice",
+    "currencyservice",
+    "redis",
+    "adservice",
+    "emailservice",
+    "frontend-external",
+    "paymentservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "emailservice",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "paymentservice",
+    "shippingservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-99fc833ae8": {
+   "harvest_s": 0.34911513328552246,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "paymentservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "redis"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "checkoutservice",
+    "frontend-external",
+    "adservice",
+    "cartservice",
+    "redis",
+    "currencyservice",
+    "shippingservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "paymentservice",
+    "adservice",
+    "currencyservice",
+    "emailservice",
+    "frontend-external",
+    "cartservice",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-9a8d5cecc6": {
+   "harvest_s": 0.30832600593566895,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "redis"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "redis",
+    "paymentservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "productcatalogservice",
+    "adservice",
+    "frontend-external",
+    "checkoutservice",
+    "currencyservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "currencyservice",
+    "adservice",
+    "cartservice",
+    "productcatalogservice",
+    "shippingservice",
+    "checkoutservice",
+    "redis",
+    "emailservice",
+    "frontend-external"
+   ]
+  },
+  "c-9fa5601eb7": {
+   "harvest_s": 0.6388709545135498,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "adservice",
+    "cartservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "adservice",
+    "productcatalogservice",
+    "frontend",
+    "cartservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "adservice",
+    "productcatalogservice",
+    "frontend",
+    "cartservice",
+    "frontend-external",
+    "currencyservice",
+    "shippingservice",
+    "redis",
+    "checkoutservice",
+    "paymentservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "recommendationservice",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "emailservice",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external",
+    "cartservice",
+    "checkoutservice",
+    "redis"
+   ]
+  },
+  "c-a0cadd712c": {
+   "harvest_s": 0.33256101608276367,
+   "chain": [
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "cartservice",
+    "currencyservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "cartservice",
+    "currencyservice",
+    "frontend",
+    "shippingservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "frontend",
+    "shippingservice",
+    "currencyservice",
+    "checkoutservice",
+    "recommendationservice",
+    "paymentservice",
+    "cartservice",
+    "adservice",
+    "productcatalogservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-a254fd4742": {
+   "harvest_s": 0.47158288955688477,
+   "chain": [
+    "checkoutservice",
+    "frontend",
+    "paymentservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "frontend",
+    "paymentservice",
+    "productcatalogservice",
+    "emailservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "paymentservice",
+    "emailservice",
+    "redis",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "shippingservice",
+    "adservice",
+    "currencyservice",
+    "frontend-external",
+    "cartservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend",
+    "frontend-external",
+    "emailservice",
+    "paymentservice",
+    "adservice",
+    "cartservice",
+    "currencyservice",
+    "productcatalogservice",
+    "shippingservice",
+    "recommendationservice",
+    "redis"
+   ]
+  },
+  "c-a28d1285e7": {
+   "harvest_s": 0.33304905891418457,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "paymentservice",
+    "cartservice",
+    "frontend",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "frontend-external",
+    "cartservice",
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "recommendationservice",
+    "productcatalogservice",
+    "redis",
+    "paymentservice",
+    "shippingservice",
+    "adservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend-external",
+    "cartservice",
+    "checkoutservice",
+    "frontend",
+    "recommendationservice",
+    "shippingservice",
+    "adservice",
+    "productcatalogservice",
+    "paymentservice",
+    "emailservice",
+    "redis"
+   ]
+  },
+  "c-aae861ca51": {
+   "harvest_s": 0.5288689136505127,
+   "chain": [
+    "checkoutservice",
+    "redis",
+    "cartservice",
+    "emailservice",
+    "currencyservice"
+   ],
+   "propagation": [
+    "redis",
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "currencyservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "emailservice",
+    "redis",
+    "recommendationservice",
+    "shippingservice",
+    "frontend",
+    "adservice",
+    "frontend-external",
+    "productcatalogservice",
+    "paymentservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "frontend",
+    "currencyservice",
+    "emailservice",
+    "cartservice",
+    "recommendationservice",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "shippingservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-b0f876b48e": {
+   "harvest_s": 0.3282129764556885,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "shippingservice",
+    "currencyservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "shippingservice",
+    "paymentservice",
+    "redis"
+   ],
+   "zmax": [
+    "emailservice",
+    "shippingservice",
+    "paymentservice",
+    "checkoutservice",
+    "cartservice",
+    "adservice",
+    "redis",
+    "currencyservice",
+    "frontend",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "emailservice",
+    "shippingservice",
+    "checkoutservice",
+    "paymentservice",
+    "adservice",
+    "cartservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-b8a8899e63": {
+   "harvest_s": 0.47855520248413086,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "emailservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "emailservice",
+    "currencyservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "emailservice",
+    "paymentservice",
+    "productcatalogservice",
+    "redis",
+    "checkoutservice",
+    "cartservice",
+    "adservice",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "emailservice",
+    "productcatalogservice",
+    "adservice",
+    "paymentservice",
+    "currencyservice",
+    "shippingservice",
+    "cartservice",
+    "frontend-external",
+    "checkoutservice",
+    "redis"
+   ]
+  },
+  "c-b9ecf644af": {
+   "harvest_s": 0.2773919105529785,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "cartservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "cartservice",
+    "productcatalogservice",
+    "redis",
+    "adservice",
+    "frontend",
+    "recommendationservice",
+    "paymentservice",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice",
+    "currencyservice",
+    "adservice",
+    "frontend",
+    "recommendationservice",
+    "redis",
+    "shippingservice",
+    "productcatalogservice",
+    "frontend-external"
+   ]
+  },
+  "c-ba7c71dce5": {
+   "harvest_s": 0.2616152763366699,
+   "chain": [
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "cartservice",
+    "paymentservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "redis",
+    "cartservice",
+    "frontend",
+    "paymentservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "redis",
+    "checkoutservice",
+    "productcatalogservice",
+    "frontend-external",
+    "shippingservice",
+    "currencyservice",
+    "emailservice",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "emailservice",
+    "currencyservice",
+    "adservice",
+    "cartservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "shippingservice",
+    "frontend-external",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-bba0bc25ab": {
+   "harvest_s": 0.2629408836364746,
+   "chain": [
+    "checkoutservice",
+    "paymentservice",
+    "redis",
+    "emailservice",
+    "adservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "redis",
+    "paymentservice",
+    "emailservice",
+    "adservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "emailservice",
+    "adservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "redis",
+    "shippingservice",
+    "frontend",
+    "currencyservice",
+    "cartservice",
+    "paymentservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "adservice",
+    "emailservice",
+    "shippingservice",
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "productcatalogservice",
+    "currencyservice",
+    "redis"
+   ]
+  },
+  "c-bd0ab7fc84": {
+   "harvest_s": 0.23059988021850586,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "adservice",
+    "redis"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "frontend",
+    "redis",
+    "productcatalogservice",
+    "adservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "paymentservice",
+    "redis",
+    "cartservice",
+    "frontend-external",
+    "adservice",
+    "currencyservice",
+    "checkoutservice",
+    "emailservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "adservice",
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "shippingservice",
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "frontend-external",
+    "emailservice",
+    "redis"
+   ]
+  },
+  "c-bdf8aad8af": {
+   "harvest_s": 0.43620920181274414,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "adservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "frontend",
+    "adservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "adservice",
+    "frontend-external",
+    "redis",
+    "currencyservice",
+    "cartservice",
+    "emailservice",
+    "paymentservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "productcatalogservice",
+    "shippingservice",
+    "recommendationservice",
+    "checkoutservice",
+    "currencyservice",
+    "adservice",
+    "emailservice",
+    "cartservice",
+    "frontend-external",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-be290185f2": {
+   "harvest_s": 0.4549839496612549,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "cartservice",
+    "currencyservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "cartservice",
+    "currencyservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "currencyservice",
+    "redis",
+    "checkoutservice",
+    "adservice",
+    "emailservice",
+    "paymentservice",
+    "shippingservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "recommendationservice",
+    "adservice",
+    "emailservice",
+    "paymentservice",
+    "checkoutservice",
+    "shippingservice",
+    "frontend",
+    "currencyservice",
+    "cartservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-c4a56b7233": {
+   "harvest_s": 0.5642333030700684,
+   "chain": [
+    "productcatalogservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "checkoutservice"
+   ],
+   "propagation": [
+    "productcatalogservice",
+    "recommendationservice",
+    "redis",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "productcatalogservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "checkoutservice",
+    "currencyservice",
+    "paymentservice",
+    "adservice",
+    "redis",
+    "frontend-external",
+    "shippingservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "recommendationservice",
+    "frontend",
+    "currencyservice",
+    "paymentservice",
+    "emailservice",
+    "adservice",
+    "cartservice",
+    "checkoutservice",
+    "frontend-external",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-c91fd2df9f": {
+   "harvest_s": 0.2742421627044678,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "paymentservice",
+    "emailservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "checkoutservice",
+    "paymentservice",
+    "frontend",
+    "redis"
+   ],
+   "zmax": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "emailservice",
+    "redis",
+    "recommendationservice",
+    "adservice",
+    "productcatalogservice",
+    "cartservice",
+    "frontend-external",
+    "paymentservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "paymentservice",
+    "productcatalogservice",
+    "adservice",
+    "cartservice",
+    "frontend-external",
+    "recommendationservice",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-c923bc4f2d": {
+   "harvest_s": 0.34276485443115234,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "cartservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "redis",
+    "adservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "productcatalogservice",
+    "emailservice",
+    "redis",
+    "adservice",
+    "checkoutservice",
+    "currencyservice",
+    "frontend-external",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "redis",
+    "adservice",
+    "productcatalogservice",
+    "emailservice",
+    "paymentservice",
+    "shippingservice",
+    "currencyservice",
+    "checkoutservice",
+    "frontend-external"
+   ]
+  },
+  "c-c9e38942cb": {
+   "harvest_s": 0.3168630599975586,
+   "chain": [
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "redis",
+    "frontend"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "redis",
+    "cartservice",
+    "emailservice",
+    "frontend"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "redis",
+    "productcatalogservice",
+    "currencyservice",
+    "shippingservice",
+    "adservice",
+    "frontend-external",
+    "recommendationservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "emailservice",
+    "frontend",
+    "cartservice",
+    "recommendationservice",
+    "shippingservice",
+    "adservice",
+    "paymentservice",
+    "productcatalogservice",
+    "currencyservice",
+    "frontend-external",
+    "redis"
+   ]
+  },
+  "c-cc8c3892e2": {
+   "harvest_s": 0.3228778839111328,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "checkoutservice",
+    "redis",
+    "paymentservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "paymentservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "redis",
+    "productcatalogservice",
+    "currencyservice",
+    "emailservice",
+    "frontend-external",
+    "adservice",
+    "checkoutservice",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "shippingservice",
+    "cartservice",
+    "adservice",
+    "checkoutservice",
+    "paymentservice",
+    "emailservice",
+    "currencyservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-ce14e33b0b": {
+   "harvest_s": 0.24510693550109863,
+   "chain": [
+    "checkoutservice",
+    "emailservice",
+    "paymentservice",
+    "shippingservice",
+    "redis"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "paymentservice",
+    "shippingservice",
+    "redis"
+   ],
+   "zmax": [
+    "emailservice",
+    "shippingservice",
+    "paymentservice",
+    "checkoutservice",
+    "cartservice",
+    "redis",
+    "frontend-external",
+    "recommendationservice",
+    "productcatalogservice",
+    "frontend",
+    "currencyservice",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "shippingservice",
+    "paymentservice",
+    "checkoutservice",
+    "adservice",
+    "productcatalogservice",
+    "cartservice",
+    "currencyservice",
+    "recommendationservice",
+    "redis",
+    "frontend-external"
+   ]
+  },
+  "c-d1059aa9c3": {
+   "harvest_s": 0.293978214263916,
+   "chain": [
+    "checkoutservice",
+    "currencyservice",
+    "cartservice",
+    "frontend",
+    "redis"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "currencyservice",
+    "redis",
+    "cartservice",
+    "frontend"
+   ],
+   "zmax": [
+    "currencyservice",
+    "frontend-external",
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "redis",
+    "productcatalogservice",
+    "shippingservice",
+    "recommendationservice",
+    "paymentservice",
+    "adservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend-external",
+    "checkoutservice",
+    "cartservice",
+    "frontend",
+    "shippingservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "adservice",
+    "redis",
+    "paymentservice",
+    "emailservice"
+   ]
+  },
+  "c-d20ce82152": {
+   "harvest_s": 0.5780081748962402,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "paymentservice",
+    "adservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "paymentservice",
+    "adservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "adservice",
+    "redis",
+    "paymentservice",
+    "productcatalogservice",
+    "emailservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend-external",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "productcatalogservice",
+    "adservice",
+    "cartservice",
+    "emailservice",
+    "recommendationservice",
+    "paymentservice",
+    "frontend-external",
+    "shippingservice",
+    "redis"
+   ]
+  },
+  "c-d7fc5dfaee": {
+   "harvest_s": 0.49009203910827637,
+   "chain": [
+    "cartservice",
+    "currencyservice",
+    "frontend",
+    "recommendationservice",
+    "redis"
+   ],
+   "propagation": [
+    "cartservice",
+    "recommendationservice",
+    "redis",
+    "currencyservice",
+    "frontend"
+   ],
+   "zmax": [
+    "frontend-external",
+    "frontend",
+    "currencyservice",
+    "recommendationservice",
+    "cartservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "adservice",
+    "shippingservice",
+    "paymentservice",
+    "redis",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "currencyservice",
+    "frontend-external",
+    "recommendationservice",
+    "cartservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "adservice",
+    "shippingservice",
+    "emailservice",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-db856d2c9b": {
+   "harvest_s": 0.28290295600891113,
+   "chain": [
+    "emailservice",
+    "checkoutservice",
+    "recommendationservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "checkoutservice",
+    "adservice",
+    "recommendationservice",
+    "productcatalogservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "checkoutservice",
+    "recommendationservice",
+    "frontend",
+    "adservice",
+    "productcatalogservice",
+    "currencyservice",
+    "paymentservice",
+    "redis",
+    "cartservice",
+    "shippingservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "emailservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "shippingservice",
+    "cartservice",
+    "adservice",
+    "paymentservice",
+    "frontend-external",
+    "redis",
+    "currencyservice"
+   ]
+  },
+  "c-e26fc30ca6": {
+   "harvest_s": 0.5977590084075928,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "recommendationservice",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "emailservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "frontend",
+    "recommendationservice",
+    "checkoutservice",
+    "emailservice",
+    "cartservice",
+    "redis",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "frontend-external",
+    "shippingservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "currencyservice",
+    "adservice",
+    "recommendationservice",
+    "checkoutservice",
+    "cartservice",
+    "productcatalogservice",
+    "emailservice",
+    "paymentservice",
+    "frontend-external",
+    "redis",
+    "shippingservice"
+   ]
+  },
+  "c-e375de9cb8": {
+   "harvest_s": 0.6385269165039062,
+   "chain": [
+    "checkoutservice",
+    "productcatalogservice",
+    "redis",
+    "emailservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "redis",
+    "productcatalogservice",
+    "paymentservice",
+    "emailservice"
+   ],
+   "zmax": [
+    "checkoutservice",
+    "emailservice",
+    "paymentservice",
+    "frontend",
+    "frontend-external",
+    "cartservice",
+    "productcatalogservice",
+    "currencyservice",
+    "redis",
+    "shippingservice",
+    "recommendationservice",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "checkoutservice",
+    "emailservice",
+    "paymentservice",
+    "adservice",
+    "cartservice",
+    "frontend",
+    "shippingservice",
+    "recommendationservice",
+    "redis",
+    "currencyservice",
+    "productcatalogservice",
+    "frontend-external"
+   ]
+  },
+  "c-e38b7757b4": {
+   "harvest_s": 0.39379119873046875,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "redis"
+   ],
+   "propagation": [
+    "currencyservice",
+    "redis",
+    "frontend",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "frontend-external",
+    "frontend",
+    "checkoutservice",
+    "cartservice",
+    "redis",
+    "adservice",
+    "productcatalogservice",
+    "shippingservice",
+    "paymentservice",
+    "recommendationservice",
+    "emailservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend-external",
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "paymentservice",
+    "adservice",
+    "shippingservice",
+    "recommendationservice",
+    "productcatalogservice",
+    "redis",
+    "emailservice"
+   ]
+  },
+  "c-e39c7bb9d6": {
+   "harvest_s": 0.46026086807250977,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "cartservice",
+    "checkoutservice",
+    "recommendationservice"
+   ],
+   "propagation": [
+    "checkoutservice",
+    "currencyservice",
+    "redis",
+    "recommendationservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "recommendationservice",
+    "cartservice",
+    "paymentservice",
+    "productcatalogservice",
+    "redis",
+    "shippingservice",
+    "adservice",
+    "emailservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "recommendationservice",
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "adservice",
+    "productcatalogservice",
+    "shippingservice",
+    "redis",
+    "frontend-external",
+    "paymentservice",
+    "emailservice"
+   ]
+  },
+  "c-e425dee775": {
+   "harvest_s": 0.6462991237640381,
+   "chain": [
+    "paymentservice",
+    "checkoutservice",
+    "emailservice",
+    "shippingservice",
+    "cartservice"
+   ],
+   "propagation": [
+    "paymentservice",
+    "emailservice",
+    "shippingservice",
+    "redis",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "shippingservice",
+    "paymentservice",
+    "checkoutservice",
+    "cartservice",
+    "frontend",
+    "redis",
+    "productcatalogservice",
+    "currencyservice",
+    "recommendationservice",
+    "adservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "frontend-external",
+    "emailservice",
+    "shippingservice",
+    "checkoutservice",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "currencyservice",
+    "recommendationservice",
+    "cartservice",
+    "frontend",
+    "redis"
+   ]
+  },
+  "c-e5abfe8ebd": {
+   "harvest_s": 0.3598918914794922,
+   "chain": [
+    "currencyservice",
+    "frontend",
+    "checkoutservice",
+    "redis",
+    "cartservice"
+   ],
+   "propagation": [
+    "currencyservice",
+    "redis",
+    "frontend",
+    "checkoutservice",
+    "cartservice"
+   ],
+   "zmax": [
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "frontend",
+    "productcatalogservice",
+    "emailservice",
+    "redis",
+    "shippingservice",
+    "recommendationservice",
+    "adservice",
+    "frontend-external",
+    "paymentservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "frontend-external",
+    "frontend",
+    "cartservice",
+    "checkoutservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "emailservice",
+    "adservice",
+    "shippingservice",
+    "paymentservice",
+    "redis"
+   ]
+  },
+  "c-e9781b0ed5": {
+   "harvest_s": 0.4479029178619385,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "checkoutservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "productcatalogservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "redis",
+    "adservice",
+    "shippingservice",
+    "currencyservice",
+    "checkoutservice",
+    "cartservice",
+    "emailservice",
+    "paymentservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "recommendationservice",
+    "frontend",
+    "productcatalogservice",
+    "cartservice",
+    "shippingservice",
+    "emailservice",
+    "currencyservice",
+    "adservice",
+    "checkoutservice",
+    "frontend-external",
+    "redis",
+    "paymentservice"
+   ]
+  },
+  "c-ec15cb00cd": {
+   "harvest_s": 0.3982710838317871,
+   "chain": [
+    "emailservice",
+    "redis",
+    "checkoutservice",
+    "cartservice",
+    "paymentservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "productcatalogservice",
+    "paymentservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "cartservice",
+    "checkoutservice",
+    "adservice",
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "paymentservice",
+    "productcatalogservice",
+    "shippingservice",
+    "currencyservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "paymentservice",
+    "adservice",
+    "productcatalogservice",
+    "checkoutservice",
+    "cartservice",
+    "currencyservice",
+    "recommendationservice",
+    "redis",
+    "frontend",
+    "shippingservice",
+    "frontend-external"
+   ]
+  },
+  "c-ec9e76a45d": {
+   "harvest_s": 0.32498669624328613,
+   "chain": [
+    "emailservice",
+    "redis",
+    "paymentservice",
+    "frontend",
+    "checkoutservice"
+   ],
+   "propagation": [
+    "emailservice",
+    "redis",
+    "cartservice",
+    "paymentservice",
+    "checkoutservice"
+   ],
+   "zmax": [
+    "emailservice",
+    "paymentservice",
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "redis",
+    "currencyservice",
+    "adservice",
+    "productcatalogservice",
+    "recommendationservice",
+    "shippingservice",
+    "frontend-external"
+   ],
+   "sparql_meanshift": [
+    "emailservice",
+    "adservice",
+    "checkoutservice",
+    "cartservice",
+    "shippingservice",
+    "recommendationservice",
+    "paymentservice",
+    "productcatalogservice",
+    "frontend-external",
+    "frontend",
+    "redis",
+    "currencyservice"
+   ]
+  },
+  "c-f07bba6dfd": {
+   "harvest_s": 0.7686178684234619,
+   "chain": [
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "currencyservice",
+    "redis"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "currencyservice",
+    "redis",
+    "frontend",
+    "paymentservice"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "paymentservice",
+    "frontend",
+    "productcatalogservice",
+    "redis",
+    "emailservice",
+    "checkoutservice",
+    "shippingservice",
+    "frontend-external",
+    "cartservice",
+    "adservice",
+    "currencyservice"
+   ],
+   "sparql_meanshift": [
+    "productcatalogservice",
+    "currencyservice",
+    "recommendationservice",
+    "frontend",
+    "paymentservice",
+    "cartservice",
+    "shippingservice",
+    "adservice",
+    "frontend-external",
+    "checkoutservice",
+    "redis",
+    "emailservice"
+   ]
+  },
+  "c-f9278c4f7b": {
+   "harvest_s": 0.6633260250091553,
+   "chain": [
+    "currencyservice",
+    "cartservice",
+    "redis",
+    "checkoutservice",
+    "frontend"
+   ],
+   "propagation": [
+    "currencyservice",
+    "redis",
+    "cartservice",
+    "checkoutservice",
+    "frontend"
+   ],
+   "zmax": [
+    "currencyservice",
+    "cartservice",
+    "checkoutservice",
+    "frontend",
+    "recommendationservice",
+    "productcatalogservice",
+    "emailservice",
+    "paymentservice",
+    "redis",
+    "shippingservice",
+    "frontend-external",
+    "adservice"
+   ],
+   "sparql_meanshift": [
+    "currencyservice",
+    "checkoutservice",
+    "frontend",
+    "cartservice",
+    "recommendationservice",
+    "emailservice",
+    "productcatalogservice",
+    "shippingservice",
+    "paymentservice",
+    "frontend-external",
+    "adservice",
+    "redis"
+   ]
+  },
+  "c-fc745c5f4c": {
+   "harvest_s": 0.7872250080108643,
+   "chain": [
+    "recommendationservice",
+    "currencyservice",
+    "cartservice",
+    "frontend",
+    "adservice"
+   ],
+   "propagation": [
+    "recommendationservice",
+    "currencyservice",
+    "cartservice",
+    "adservice",
+    "frontend"
+   ],
+   "zmax": [
+    "recommendationservice",
+    "currencyservice",
+    "frontend",
+    "adservice",
+    "redis",
+    "productcatalogservice",
+    "cartservice",
+    "emailservice",
+    "checkoutservice",
+    "frontend-external",
+    "shippingservice",
+    "paymentservice"
+   ],
+   "sparql_meanshift": [
+    "frontend",
+    "currencyservice",
+    "cartservice",
+    "recommendationservice",
+    "adservice",
+    "emailservice",
+    "paymentservice",
+    "checkoutservice",
+    "shippingservice",
+    "productcatalogservice",
+    "redis",
+    "frontend-external"
+   ]
+  }
+ },
+ "labels": {
+  "c-97bf1c72d2": {
+   "root": "checkoutservice",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705354566,
+   "incident": "INC-97BF1C",
+   "traces": true
+  },
+  "c-3cc10cccb6": {
+   "root": "checkoutservice",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1708475361,
+   "incident": "INC-3CC10C",
+   "traces": false
+  },
+  "c-34a5398b52": {
+   "root": "checkoutservice",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705623539,
+   "incident": "INC-34A539",
+   "traces": false
+  },
+  "c-e425dee775": {
+   "root": "checkoutservice",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705666511,
+   "incident": "INC-E425DE",
+   "traces": true
+  },
+  "c-b0f876b48e": {
+   "root": "checkoutservice",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705668921,
+   "incident": "INC-B0F876",
+   "traces": false
+  },
+  "c-ce14e33b0b": {
+   "root": "checkoutservice",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705671342,
+   "incident": "INC-CE14E3",
+   "traces": false
+  },
+  "c-aae861ca51": {
+   "root": "checkoutservice",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705373910,
+   "incident": "INC-AAE861",
+   "traces": true
+  },
+  "c-025a43e8ef": {
+   "root": "checkoutservice",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705765528,
+   "incident": "INC-025A43",
+   "traces": false
+  },
+  "c-bba0bc25ab": {
+   "root": "checkoutservice",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705767825,
+   "incident": "INC-BBA0BC",
+   "traces": false
+  },
+  "c-2e930efa74": {
+   "root": "checkoutservice",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705376266,
+   "incident": "INC-2E930E",
+   "traces": true
+  },
+  "c-c9e38942cb": {
+   "root": "checkoutservice",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705673762,
+   "incident": "INC-C9E389",
+   "traces": false
+  },
+  "c-90376d73d9": {
+   "root": "checkoutservice",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1708489141,
+   "incident": "INC-90376D",
+   "traces": false
+  },
+  "c-e375de9cb8": {
+   "root": "checkoutservice",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705462070,
+   "incident": "INC-E375DE",
+   "traces": true
+  },
+  "c-1d28b06708": {
+   "root": "checkoutservice",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705626077,
+   "incident": "INC-1D28B0",
+   "traces": false
+  },
+  "c-0ae1ec693f": {
+   "root": "checkoutservice",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705627856,
+   "incident": "INC-0AE1EC",
+   "traces": false
+  },
+  "c-5930118bc1": {
+   "root": "checkoutservice",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705656313,
+   "incident": "INC-593011",
+   "traces": true
+  },
+  "c-0776f54cd9": {
+   "root": "checkoutservice",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705660355,
+   "incident": "INC-0776F5",
+   "traces": false
+  },
+  "c-a254fd4742": {
+   "root": "checkoutservice",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705664091,
+   "incident": "INC-A254FD",
+   "traces": false
+  },
+  "c-f9278c4f7b": {
+   "root": "currencyservice",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705682817,
+   "incident": "INC-F9278C",
+   "traces": true
+  },
+  "c-4d387bea1c": {
+   "root": "currencyservice",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705685216,
+   "incident": "INC-4D387B",
+   "traces": false
+  },
+  "c-e5abfe8ebd": {
+   "root": "currencyservice",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705687618,
+   "incident": "INC-E5ABFE",
+   "traces": false
+  },
+  "c-d20ce82152": {
+   "root": "currencyservice",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705702012,
+   "incident": "INC-D20CE8",
+   "traces": true
+  },
+  "c-0db34b4c7e": {
+   "root": "currencyservice",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705704343,
+   "incident": "INC-0DB34B",
+   "traces": false
+  },
+  "c-c91fd2df9f": {
+   "root": "currencyservice",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705706604,
+   "incident": "INC-C91FD2",
+   "traces": false
+  },
+  "c-6e0dc58425": {
+   "root": "currencyservice",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705386669,
+   "incident": "INC-6E0DC5",
+   "traces": true
+  },
+  "c-e38b7757b4": {
+   "root": "currencyservice",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705692434,
+   "incident": "INC-E38B77",
+   "traces": false
+  },
+  "c-d1059aa9c3": {
+   "root": "currencyservice",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705694833,
+   "incident": "INC-D1059A",
+   "traces": false
+  },
+  "c-d7fc5dfaee": {
+   "root": "currencyservice",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705388941,
+   "incident": "INC-D7FC5D",
+   "traces": true
+  },
+  "c-1d389615b3": {
+   "root": "currencyservice",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705708871,
+   "incident": "INC-1D3896",
+   "traces": false
+  },
+  "c-3a0809d8d0": {
+   "root": "currencyservice",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705711158,
+   "incident": "INC-3A0809",
+   "traces": false
+  },
+  "c-e26fc30ca6": {
+   "root": "currencyservice",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705464519,
+   "incident": "INC-E26FC3",
+   "traces": true
+  },
+  "c-5ad5f3d0de": {
+   "root": "currencyservice",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705749889,
+   "incident": "INC-5AD5F3",
+   "traces": false
+  },
+  "c-e39c7bb9d6": {
+   "root": "currencyservice",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705690057,
+   "incident": "INC-E39C7B",
+   "traces": false
+  },
+  "c-8610a6ecab": {
+   "root": "currencyservice",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705479661,
+   "incident": "INC-8610A6",
+   "traces": true
+  },
+  "c-37a5303b48": {
+   "root": "currencyservice",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705697241,
+   "incident": "INC-37A530",
+   "traces": false
+  },
+  "c-a28d1285e7": {
+   "root": "currencyservice",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705699619,
+   "incident": "INC-A28D12",
+   "traces": false
+  },
+  "c-0abf02c950": {
+   "root": "emailservice",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705350165,
+   "incident": "INC-0ABF02",
+   "traces": true
+  },
+  "c-7c907c38ac": {
+   "root": "emailservice",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705592998,
+   "incident": "INC-7C907C",
+   "traces": false
+  },
+  "c-a0cadd712c": {
+   "root": "emailservice",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705595469,
+   "incident": "INC-A0CADD",
+   "traces": false
+  },
+  "c-648fd48698": {
+   "root": "emailservice",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705733346,
+   "incident": "INC-648FD4",
+   "traces": true
+  },
+  "c-3a0764b124": {
+   "root": "emailservice",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705735702,
+   "incident": "INC-3A0764",
+   "traces": false
+  },
+  "c-8e8d35d164": {
+   "root": "emailservice",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705738059,
+   "incident": "INC-8E8D35",
+   "traces": false
+  },
+  "c-2bb29befe5": {
+   "root": "emailservice",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705370095,
+   "incident": "INC-2BB29B",
+   "traces": true
+  },
+  "c-75d480fc3d": {
+   "root": "emailservice",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705602964,
+   "incident": "INC-75D480",
+   "traces": false
+  },
+  "c-ec15cb00cd": {
+   "root": "emailservice",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705719294,
+   "incident": "INC-EC15CB",
+   "traces": false
+  },
+  "c-011f3b9bc3": {
+   "root": "emailservice",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705351632,
+   "incident": "INC-011F3B",
+   "traces": true
+  },
+  "c-1f89afb4ec": {
+   "root": "emailservice",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705740414,
+   "incident": "INC-1F89AF",
+   "traces": false
+  },
+  "c-b9ecf644af": {
+   "root": "emailservice",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705742773,
+   "incident": "INC-B9ECF6",
+   "traces": false
+  },
+  "c-847b7ca578": {
+   "root": "emailservice",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705475505,
+   "incident": "INC-847B7C",
+   "traces": true
+  },
+  "c-db856d2c9b": {
+   "root": "emailservice",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705597985,
+   "incident": "INC-DB856D",
+   "traces": false
+  },
+  "c-6e97052d57": {
+   "root": "emailservice",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705600502,
+   "incident": "INC-6E9705",
+   "traces": false
+  },
+  "c-2cf334d2e0": {
+   "root": "emailservice",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705726260,
+   "incident": "INC-2CF334",
+   "traces": true
+  },
+  "c-ec9e76a45d": {
+   "root": "emailservice",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705728625,
+   "incident": "INC-EC9E76",
+   "traces": false
+  },
+  "c-18804bdd7f": {
+   "root": "emailservice",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705730978,
+   "incident": "INC-18804B",
+   "traces": false
+  },
+  "c-be290185f2": {
+   "root": "productcatalogservice",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705340542,
+   "incident": "INC-BE2901",
+   "traces": true
+  },
+  "c-94e5ae21b2": {
+   "root": "productcatalogservice",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705486848,
+   "incident": "INC-94E5AE",
+   "traces": false
+  },
+  "c-498b272d09": {
+   "root": "productcatalogservice",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705489222,
+   "incident": "INC-498B27",
+   "traces": false
+  },
+  "c-bdf8aad8af": {
+   "root": "productcatalogservice",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705394578,
+   "incident": "INC-BDF8AA",
+   "traces": true
+  },
+  "c-99fc833ae8": {
+   "root": "productcatalogservice",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705514496,
+   "incident": "INC-99FC83",
+   "traces": false
+  },
+  "c-7041399641": {
+   "root": "productcatalogservice",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705516829,
+   "incident": "INC-704139",
+   "traces": false
+  },
+  "c-407a9f7eba": {
+   "root": "productcatalogservice",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705360699,
+   "incident": "INC-407A9F",
+   "traces": true
+  },
+  "c-2cd85ef30d": {
+   "root": "productcatalogservice",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705496111,
+   "incident": "INC-2CD85E",
+   "traces": false
+  },
+  "c-963cb0c461": {
+   "root": "productcatalogservice",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1708472972,
+   "incident": "INC-963CB0",
+   "traces": false
+  },
+  "c-54eaff8bb0": {
+   "root": "productcatalogservice",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705342830,
+   "incident": "INC-54EAFF",
+   "traces": true
+  },
+  "c-6f03d011b8": {
+   "root": "productcatalogservice",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705519114,
+   "incident": "INC-6F03D0",
+   "traces": false
+  },
+  "c-6775d676c8": {
+   "root": "productcatalogservice",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705717097,
+   "incident": "INC-6775D6",
+   "traces": false
+  },
+  "c-3bb38f3165": {
+   "root": "productcatalogservice",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705357616,
+   "incident": "INC-3BB38F",
+   "traces": true
+  },
+  "c-2951888112": {
+   "root": "productcatalogservice",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705491651,
+   "incident": "INC-295188",
+   "traces": false
+  },
+  "c-22a7556181": {
+   "root": "productcatalogservice",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705493908,
+   "incident": "INC-22A755",
+   "traces": false
+  },
+  "c-c4a56b7233": {
+   "root": "productcatalogservice",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705392233,
+   "incident": "INC-C4A56B",
+   "traces": true
+  },
+  "c-7c01c92782": {
+   "root": "productcatalogservice",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705509677,
+   "incident": "INC-7C01C9",
+   "traces": false
+  },
+  "c-98649a36b0": {
+   "root": "productcatalogservice",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705512067,
+   "incident": "INC-98649A",
+   "traces": false
+  },
+  "c-fc745c5f4c": {
+   "root": "recommendationservice",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705345765,
+   "incident": "INC-FC745C",
+   "traces": true
+  },
+  "c-9a8d5cecc6": {
+   "root": "recommendationservice",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705525832,
+   "incident": "INC-9A8D5C",
+   "traces": false
+  },
+  "c-177092bf56": {
+   "root": "recommendationservice",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705528257,
+   "incident": "INC-177092",
+   "traces": false
+  },
+  "c-f07bba6dfd": {
+   "root": "recommendationservice",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705400377,
+   "incident": "INC-F07BBA",
+   "traces": true
+  },
+  "c-073e220e96": {
+   "root": "recommendationservice",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705545315,
+   "incident": "INC-073E22",
+   "traces": false
+  },
+  "c-e9781b0ed5": {
+   "root": "recommendationservice",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705547762,
+   "incident": "INC-E9781B",
+   "traces": false
+  },
+  "c-92c08bd0d2": {
+   "root": "recommendationservice",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705366522,
+   "incident": "INC-92C08B",
+   "traces": true
+  },
+  "c-c923bc4f2d": {
+   "root": "recommendationservice",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705535461,
+   "incident": "INC-C923BC",
+   "traces": false
+  },
+  "c-ba7c71dce5": {
+   "root": "recommendationservice",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705537934,
+   "incident": "INC-BA7C71",
+   "traces": false
+  },
+  "c-9fa5601eb7": {
+   "root": "recommendationservice",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705347231,
+   "incident": "INC-9FA560",
+   "traces": true
+  },
+  "c-17329102bc": {
+   "root": "recommendationservice",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705583459,
+   "incident": "INC-173291",
+   "traces": false
+  },
+  "c-870814bb24": {
+   "root": "recommendationservice",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705757332,
+   "incident": "INC-870814",
+   "traces": false
+  },
+  "c-50e3775f48": {
+   "root": "recommendationservice",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705458232,
+   "incident": "INC-50E377",
+   "traces": true
+  },
+  "c-bd0ab7fc84": {
+   "root": "recommendationservice",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705530692,
+   "incident": "INC-BD0AB7",
+   "traces": false
+  },
+  "c-cc8c3892e2": {
+   "root": "recommendationservice",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705533073,
+   "incident": "INC-CC8C38",
+   "traces": false
+  },
+  "c-b8a8899e63": {
+   "root": "recommendationservice",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705398242,
+   "incident": "INC-B8A889",
+   "traces": true
+  },
+  "c-52eb6b0c94": {
+   "root": "recommendationservice",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705540396,
+   "incident": "INC-52EB6B",
+   "traces": false
+  },
+  "c-6ab11c1b3d": {
+   "root": "recommendationservice",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705542843,
+   "incident": "INC-6AB11C",
+   "traces": false
+  }
+ }
+}

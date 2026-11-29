@@ -76,3 +76,51 @@ Common gates (chain mode; per change alone against base, then the shipped set ag
   and the scripts kept.
 
 Results are appended below this line, unedited above.
+
+Results (2026-11-29; binaries: base a876928, then each change alone on it, then the shipped set
+at bc890be; one run each, no model, deterministic). Per-case rows: docs/evidence/detectors/
+rcaeval-NAME.json (rcaeval_score.py) and calibration-NAME.json (chain_calibration.py). Event
+dumps were compared with scripts/eval/detector_compare.py; rcaeval-NAME.json files are compared
+without their harvest_s field, which is wall-clock time.
+
+Base: RCAEval chain AC@1 84/90 overall, 56/60 held-out; distractor held 143/150; demo INC-5377
+rank 1 ledger-db. 9 same-second TRACE_SLOW ties (1 of them in the 6 cases base gets wrong).
+Only 30 RCAEval cases hold traces, and they are exactly rep 1, the tuning split. Changes 1 and 2
+cannot move the held-out split, the distractors or the demo; their RCAEval effect is all in rep 1.
+
+| change | RCAEval overall | held-out | newly right / wrong | sign p | distractor held | demo rank 1 | events vs base |
+|---|---|---|---|---|---|---|---|
+| 1 (4xx) | 84/90 | 56/60 | 0 / 0 | 1.000 | 143/150 | ledger-db | identical |
+| 2 (entry spans) | 84/90 | 56/60 | 0 / 0 | 1.000 | 143/150 | ledger-db | 51 TRACE_SLOW differ |
+| 3a (rule as proposed) | 83/90 | 55/60 | 1 / 2 | 1.000 | 143/150 | ledger-db | 955 METRIC_ANOMALY gone, 140 new |
+| 3b (changed steps) | 84/90 | 56/60 | 0 / 0 | 1.000 | 143/150 | ledger-db | identical |
+| shipped (1 + 2 + 3b) | 84/90 | 56/60 | 0 / 0 | 1.000 | 143/150 | ledger-db | equal to change 2's |
+
+1. Results identical to base apart from harvest_s, events byte-identical, as predicted. Unit test
+   a_failed_span_is_told_by_its_status_as_a_number_or_a_string now lists 404 and "499" as not
+   failed; it fails on base. PASS. Ships.
+
+2. No chain ranking changes in any case; in propagation mode (not gated) two cases reorder
+   positions 2 to 5. Of the 51 TRACE_SLOW events that differ, 36 keep their application and second
+   and change only their value; 15 (9 frontend, 6 checkoutservice) move to another second.
+   Same-second TRACE_SLOW ties: 9 before, 10 after; none disappears. 7 of the 10 pair frontend
+   with recommendationservice. frontend's entry spans are its server spans, and they contain the
+   time it waits on recommendationservice, so frontend is slow at the same second without its
+   client spans. The ties the lane meant to remove are not caused by client spans on this data.
+   Unit test a_slow_callee_does_not_make_its_callers_client_spans_slow fires TRACE_SLOW on db
+   only; without the filter it fires on web too. PASS by the pass rule, which gates on the common
+   gates only, so it ships. It changes what a service's p95 means (its own work as its callers
+   see it) and buys no measured ranking or tie gain.
+
+3a. Fails gates a and b: 83/90 overall, 55/60 held-out, 2 newly wrong against 1 newly right.
+   Newly right c-b0f876b48e (rep 2, checkoutservice: emailservice -> checkoutservice). Newly wrong
+   c-3a0764b124 (rep 2, emailservice -> currencyservice) and c-b9ecf644af (rep 3,
+   emailservice -> checkoutservice). 51 cases change their top 5. It did not ship in any case;
+   it is reverted (it was never committed).
+
+3b. Results identical apart from harvest_s, events byte-identical. Unit test
+   a_counter_is_judged_by_how_fast_it_grows finds one episode on api_errors_total at the first
+   fast point (1795388400000) with and without a reset; without the change the episode starts
+   40 s late and the test fails. PASS. Ships.
+
+Shipped set: 1 + 2 + 3b passes every common gate. cargo test --workspace --release passes.
