@@ -1,0 +1,15 @@
+| case | fault | rep | root | root pos | winner | relation | cause | root first (s after inject) | winning root (s after inject) | root peak | winner peak | score gap |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| c-1a610fe9a5 | f3 | 3 | emailservice | 2 | frontend | unrelated | outranked | 8 | 199 | mem:101 | error:67000 | 0.0448 |
+| c-456b07c2f2 | f3 | 1 | emailservice | 2 | frontend | unrelated | outranked | 6 | 293 | cpu:143 | error:67000 | 0.0566 |
+| c-4ab015b271 | f1 | 2 | emailservice | 3 | frontend | unrelated | outranked | 21 | 235 | latency-50:3612 | error:67000 | 0.0480 |
+| c-588f5902fb | f5 | 1 | emailservice | 2 | frontend | unrelated | outranked | 6 | 239 | latency-90:4621 | error:67000 | 0.0127 |
+| c-76a3d52b04 | f1 | 2 | cartservice | 2 | frontend | caller | near_tie | 11 | 22 | LOG_ERROR:400 | error:933000 | 0.0008 |
+| c-a334ddf217 | f1 | 3 | cartservice | 2 | frontend | caller | outranked | 8 | 29 | LOG_ERROR:200 | error:1067000 | 0.0181 |
+| c-c58c9aa7bd | f1 | 3 | currencyservice | 4 | frontend | caller | outranked | -13 | 15 | socket:100 | LOG_ERROR:3975 | 0.0752 |
+
+7 misses: outranked 6, near_tie 1
+  f1: outranked 3, near_tie 1
+  f3: outranked 2
+  f5: outranked 1
+winner relation: unrelated 4, caller 3

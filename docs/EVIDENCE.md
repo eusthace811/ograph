@@ -1217,3 +1217,39 @@ Lane X power extension, a cost the gate did not measure: with own_degradation on
 ## Chain confidence calibration and rank-1 margin (`chain-calibration.txt`)
 
 The gate was committed before the run (ea68815). On RCAEval and two distractor suites (65 dev cases, 210 held), rank-1 chain confidence is exactly 1.0 on 220 of 275 cases, right or wrong: its Brier score on held, 0.0521, is no better than a constant at the dev AC@1 (0.0512). REFERENCE and the skill now call it a ranking score, not a probability. A rank-1 score margin chosen on dev (0.05) covers 12% of held cases, under the 50% the gate required, so no margin field ships. Every held case with a margin of at least 0.01 was right (79 of 79), but 83 of 275 cases tie at margin 0 and are ordered by breadth, onset and `explains`, which a score gap cannot see. Held AC@1 matches the published numbers (RCAEval held-out 56/60, distractors 143/150).
+
+## RCAEval beyond Online Boutique (`rcaeval-more.txt`, `rcaeval-more/`)
+
+Every default was chosen on RE2-OB, so a high RE2-OB score could be a fit to one application. This lane scored two other RCAEval applications with nothing changed. The gate was committed before any of them was scored (0f81d25).
+
+- **Data.** RE2-TT (Train Ticket, 90 cases, 68 components, traces for all 90) and RE2-SS (Sock Shop, 90 cases, 15 components, no traces) came from the Hugging Face copy. Each file's sha256 matched its LFS oid. RE3-OB (30 code-level faults on Online Boutique) is reported without a gate, because no published baseline exists for it.
+- **Export.** `scripts/eval/rcaeval_export.py` now takes the suite from the data directory's name. The label rules are unchanged. Re-exporting RE2-OB reproduced the earlier export byte for byte.
+- **Catalogs.** They come from each application's source, not from telemetry (`scripts/eval/fixtures/README.md`). Train Ticket edges are derived from v0.2.1 by `derive.py`. Sock Shop edges are written by hand, with a source cited for each one.
+- **Entry service.** The incident opens on `ts-ui-dashboard` (Train Ticket) or `front-end` (Sock Shop), 300 s after the injection.
+
+| Suite | Chain AC@1 / AC@3 / Avg@5 | Propagation | z-max (oracle) | Published |
+|---|---|---|---|---|
+| RE2-OB, this build | **0.93 / 0.99 / 0.98** | 0.83 / 0.94 / 0.94 | 0.84 / 0.97 / 0.94 | TORAI 0.83 / 0.95 / 0.93 |
+| RE2-SS | **0.84 / 0.98 / 0.95** | 0.68 / 0.96 / 0.90 | 0.82 / 0.99 / 0.95 | TORAI 0.84 / 0.96 / 0.94, CIRCA 0.74 / 0.92 / 0.90, BARO 0.07 / 0.96 / 0.76 |
+| RE2-TT | **0.61 / 0.84 / 0.82** | 0.43 / 0.77 / 0.73 | 0.61 / 0.82 / 0.80 | TORAI 0.77 / 0.92 / 0.89, multi-source BARO 0.69 / 0.82 / 0.81, BARO 0.67 / 0.82 / 0.80, TraceRCA 0.66 / 0.79 / 0.77 |
+| RE3-OB (30) | 0.77 / 0.97 / 0.93 | 0.77 / 0.97 / 0.93 | 0.73 / 1.00 / 0.91 | none |
+
+Published Train Ticket numbers come from RCAEval Table 6 (arXiv 2412.17015v5), and TORAI from TORAI Table 4. Sock Shop numbers come from TORAI Table 3, because the RCAEval paper reports only Train Ticket.
+
+**Verdict: PARTIAL.** A suite passed if chain AC@1 was within 0.10 of RE2-OB on the same build and above published metric BARO.
+
+- **Sock Shop passes.** It scores 0.844 against a bar of 0.833, two cases of slack, which is level with TORAI.
+- **Train Ticket fails both criteria.** It scores 0.61 against 0.83 and against BARO's 0.67. Its AC@3 and Avg@5 are above every published Train Ticket row except TORAI.
+
+Per fault on Train Ticket, disk scores 0.93 and loss 0.40. On Sock Shop, delay scores 0.60 and every other fault scores at least 0.80.
+
+**Why Train Ticket misses (`rcaeval_diag.py`, not fixed here).**
+
+- **Two root services hold most misses.** `ts-auth-service` (6/18) and `ts-train-service` (7/18) hold 23 of the 35 misses. On auth, the oracle z-max also scores 7/18: the fault barely moves auth's own metrics.
+- **The entry service is a gateway.** `ts-ui-dashboard` depends on 38 services, where Online Boutique's `frontend` depends on 7. So every anomalous service is one catalog hop from the incident, and many tie at score 1.000. 15 misses lose at a gap of 0.0000, and the earlier onset decides them.
+- **An admin caller wins often.** `ts-admin-travel-service` wins 11 misses. It calls the travel services, which call train and route, so it is an upstream symptom whose band can break first.
+- **Winners are often callers.** 17 of the 35 winners are transitive callers of the true service.
+
+On Sock Shop, faults on orders and user account for 11 of 14 misses. On RE3-OB, `frontend` itself wins all 7 misses on its error metric.
+
+**Next.** The causes above are candidates for a ranking lane. That lane needs its own gate. This lane read Train Ticket's misses, so the suite is no longer untouched: a lane that tunes on it should tune on rep 1 and hold out reps 2-3. RE3-SS (30 cases) and RE3-TT (30 cases, with traces) are the next suites to add.

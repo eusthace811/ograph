@@ -1,0 +1,46 @@
+| case | fault | rep | root | root pos | winner | relation | cause | root first (s after inject) | winning root (s after inject) | root peak | winner peak | score gap |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| c-0b728fd172 | delay | 2 | ts-train-service | 2 | ts-train-mongo | callee | late | 13 | 8 | latency-90:9752 | socket:44 | -0.0350 |
+| c-0ba2dc57f9 | cpu | 3 | ts-train-service | 2 | ts-admin-travel-service | unrelated | near_tie | -24 | 16 | latency-90:820 | latency-90:209 | 0.0000 |
+| c-13bf5273da | mem | 2 | ts-train-service | 2 | ts-train-mongo | callee | pre_fault | -16 | -95 | diskio:1685 | - | -0.0836 |
+| c-1aea25a654 | socket | 1 | ts-auth-service | 2 | ts-security-service | unrelated | outranked | -7 | 220 | latency-50:81 | latency-90:321 | 0.0908 |
+| c-1d7171dd93 | mem | 1 | ts-train-service | 2 | ts-route-service | unrelated | near_tie | 8 | 9 | latency-90:3322 | diskio:214 | 0.0000 |
+| c-1e2cce9904 | delay | 3 | ts-travel-service | 3 | ts-order-service | callee | near_tie | -29 | 23 | error:133000 | latency-90:278 | 0.0000 |
+| c-27151a44d6 | delay | 1 | ts-auth-service | 3 | ts-inside-payment-service | unrelated | outranked | -4 | 131 | latency-50:136 | error:133000 | 0.0155 |
+| c-2b828164cf | delay | 1 | ts-train-service | 4 | ts-travel2-service | caller | late | 16 | 11 | latency-90:9609 | latency-50:3230 | 0.0000 |
+| c-37367fdc13 | loss | 3 | ts-auth-service | None | ts-order-service | unrelated | no_chain | -29 | -90 | latency-50:8 | socket:6 | 0.8884 |
+| c-3cfc8cf70d | cpu | 1 | ts-auth-service | 5 | ts-order-service | unrelated | outranked | -24 | 237 | latency-50:66 | latency-90:280 | 0.0742 |
+| c-46cff2fd1e | loss | 1 | ts-travel-service | 5 | ts-admin-travel-service | caller | outranked | -15 | 23 | TRACE_SLOW:25 | latency-90:1389 | 0.1195 |
+| c-50e28a1929 | socket | 1 | ts-travel-service | 2 | ts-admin-travel-service | caller | near_tie | -3 | 13 | latency-90:592 | latency-50:329 | 0.0000 |
+| c-58e8f1bed0 | loss | 3 | ts-travel-service | 2 | ts-admin-travel-service | caller | outranked | 0 | 11 | error:733000 | error:267000 | 0.0181 |
+| c-5fc7eecbf1 | socket | 3 | ts-order-service | 5 | ts-preserve-service | caller | outranked | -2 | 10 | latency-90:139 | latency-90:742 | 0.0396 |
+| c-602eb7dcc9 | loss | 2 | ts-train-service | 2 | ts-admin-travel-service | unrelated | near_tie | -16 | 14 | latency-90:2308 | latency-90:1389 | 0.0000 |
+| c-6ce822751f | mem | 1 | ts-travel-service | 4 | ts-admin-travel-service | caller | near_tie | 0 | 20 | diskio:1556 | latency-90:836 | 0.0000 |
+| c-78faf393b2 | loss | 1 | ts-train-service | 5 | ts-travel-service | caller | late | 17 | 16 | latency-90:2153 | error:133000 | 0.0000 |
+| c-7bf780462a | delay | 1 | ts-travel-service | None | ts-order-service | callee | no_chain | 14 | 35 | latency-50:668 | latency-90:1041 | 0.0000 |
+| c-8029dc51d6 | cpu | 3 | ts-auth-service | 4 | ts-consign-service | unrelated | pre_fault | 21 | -66 | latency-50:31 | socket:6 | 0.1055 |
+| c-80d015d089 | loss | 2 | ts-route-service | 2 | ts-admin-travel-service | unrelated | near_tie | 1 | 15 | latency-90:512 | latency-90:709 | 0.0000 |
+| c-98f82d6449 | socket | 2 | ts-travel-service | 3 | ts-food-service | caller | near_tie | -3 | 14 | latency-50:474 | latency-90:91 | -0.0436 |
+| c-9c2c3dbeeb | loss | 2 | ts-auth-service | None | ts-admin-user-service | unrelated | no_chain | 19 | 265 | latency-50:16 | socket:33 | 0.0733 |
+| c-a601c8faf7 | delay | 2 | ts-auth-service | 5 | ts-order-other-service | unrelated | outranked | 33 | 260 | latency-50:36 | latency-90:201 | 0.1858 |
+| c-aaa2d8deaf | socket | 2 | ts-auth-service | 4 | ts-consign-service | unrelated | outranked | 2 | 243 | diskio:141 | latency-90:270 | 0.1166 |
+| c-ab56c585ef | loss | 1 | ts-auth-service | None | ts-travel2-service | unrelated | no_chain | 8 | -24 | diskio:130 | error:133000 | 0.0775 |
+| c-b22c4e1832 | disk | 1 | ts-train-service | 2 | ts-admin-travel-service | unrelated | late | 13 | 11 | diskio:951635 | latency-90:291 | 0.0000 |
+| c-b6165ab45d | socket | 3 | ts-auth-service | 3 | ts-admin-travel-service | unrelated | pre_fault | -24 | -117 | latency-50:92 | - | 0.0153 |
+| c-b66e057676 | loss | 3 | ts-train-service | 2 | ts-admin-travel-service | unrelated | near_tie | -2 | 21 | latency-90:2232 | latency-50:266 | 0.0000 |
+| c-b89a399959 | cpu | 2 | ts-train-service | 2 | ts-seat-service | unrelated | near_tie | 3 | 14 | latency-90:568 | error:133000 | 0.0000 |
+| c-be71b41b30 | socket | 1 | ts-route-service | 2 | ts-admin-travel-service | unrelated | near_tie | 4 | 17 | latency-90:1160 | latency-90:884 | 0.0000 |
+| c-d20372a3be | delay | 3 | ts-auth-service | 4 | ts-payment-service | unrelated | outranked | 22 | 66 | latency-50:29 | latency-90:240 | 0.1502 |
+| c-d7f4bf8b1d | mem | 2 | ts-auth-service | 2 | ts-verification-code-service | callee | near_tie | -5 | 5 | diskio:1455 | diskio:104 | -0.0362 |
+| c-dcfca094a2 | socket | 1 | ts-order-service | 3 | ts-security-service | caller | near_tie | 8 | 10 | latency-50:193 | latency-90:59 | -0.0666 |
+| c-e6636091f1 | delay | 3 | ts-train-service | 3 | ts-order-service | unrelated | late | 17 | 1 | latency-90:9694 | latency-90:403 | 0.0000 |
+| c-f7cc787f05 | cpu | 3 | ts-order-service | 2 | ts-order-other-service | unrelated | pre_fault | -20 | -414 | cpu:79 | latency-50:7 | 0.0165 |
+
+35 misses: near_tie 13, outranked 9, late 5, pre_fault 4, no_chain 4
+  cpu: near_tie 2, pre_fault 2, outranked 1
+  delay: late 3, outranked 3, near_tie 1, no_chain 1
+  disk: late 1
+  loss: no_chain 3, near_tie 3, outranked 2, late 1
+  mem: near_tie 3, pre_fault 1
+  socket: near_tie 4, outranked 3, pre_fault 1
+winner relation: unrelated 21, caller 9, callee 5

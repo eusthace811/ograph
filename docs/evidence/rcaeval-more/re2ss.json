@@ -1,0 +1,5394 @@
+{
+ "results": {
+  "c-01781f30fe": {
+   "harvest_s": 0.5870473384857178,
+   "chain": [
+    "user",
+    "orders",
+    "front-end",
+    "carts",
+    "shipping"
+   ],
+   "propagation": [
+    "orders",
+    "user",
+    "front-end",
+    "carts",
+    "shipping"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "carts",
+    "shipping",
+    "session-db",
+    "catalogue",
+    "user-db",
+    "carts-db",
+    "queue-master",
+    "payment",
+    "orders-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "orders",
+    "front-end",
+    "user-db",
+    "queue-master",
+    "orders-db",
+    "carts-db",
+    "payment",
+    "carts",
+    "catalogue",
+    "session-db",
+    "shipping",
+    "rabbitmq",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-0320c9b146": {
+   "harvest_s": 0.4510831832885742,
+   "chain": [
+    "payment",
+    "user",
+    "session-db",
+    "orders",
+    "carts"
+   ],
+   "propagation": [
+    "payment",
+    "session-db",
+    "user",
+    "orders",
+    "carts"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "carts",
+    "user",
+    "user-db",
+    "session-db",
+    "shipping",
+    "carts-db",
+    "catalogue",
+    "rabbitmq",
+    "front-end",
+    "queue-master",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "user-db",
+    "rabbitmq",
+    "user",
+    "shipping",
+    "orders",
+    "carts-db",
+    "orders-db",
+    "carts",
+    "queue-master",
+    "front-end",
+    "catalogue",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "session-db"
+   ]
+  },
+  "c-064f8949c0": {
+   "harvest_s": 0.45326900482177734,
+   "chain": [
+    "catalogue",
+    "carts",
+    "front-end",
+    "orders",
+    "shipping"
+   ],
+   "propagation": [
+    "catalogue",
+    "carts",
+    "orders",
+    "front-end",
+    "session-db"
+   ],
+   "zmax": [
+    "catalogue",
+    "front-end",
+    "shipping",
+    "session-db",
+    "carts",
+    "payment",
+    "orders",
+    "user",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db",
+    "queue-master"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "orders-db",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "front-end",
+    "queue-master",
+    "user-db",
+    "carts-db",
+    "carts",
+    "user",
+    "payment",
+    "orders",
+    "shipping",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-0794fee4f8": {
+   "harvest_s": 0.5865681171417236,
+   "chain": [
+    "orders",
+    "shipping",
+    "carts",
+    "user",
+    "front-end"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "shipping",
+    "catalogue",
+    "user"
+   ],
+   "zmax": [
+    "orders",
+    "shipping",
+    "front-end",
+    "carts",
+    "session-db",
+    "carts-db",
+    "payment",
+    "user",
+    "user-db",
+    "catalogue",
+    "queue-master",
+    "orders-db",
+    "rabbitmq",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "queue-master",
+    "orders",
+    "rabbitmq",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "shipping",
+    "user",
+    "carts",
+    "catalogue",
+    "payment",
+    "front-end",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-0820bc493c": {
+   "harvest_s": 0.602935791015625,
+   "chain": [
+    "orders",
+    "front-end",
+    "carts",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "orders",
+    "front-end",
+    "carts",
+    "shipping",
+    "session-db"
+   ],
+   "zmax": [
+    "front-end",
+    "orders",
+    "carts",
+    "session-db",
+    "shipping",
+    "catalogue",
+    "payment",
+    "user-db",
+    "user",
+    "queue-master",
+    "carts-db",
+    "orders-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "user",
+    "front-end",
+    "orders",
+    "carts",
+    "shipping",
+    "queue-master",
+    "orders-db",
+    "carts-db",
+    "payment",
+    "rabbitmq",
+    "catalogue",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-0a008a7608": {
+   "harvest_s": 0.4716370105743408,
+   "chain": [
+    "orders",
+    "shipping",
+    "session-db",
+    "front-end",
+    "carts"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "shipping",
+    "front-end",
+    "user"
+   ],
+   "zmax": [
+    "orders",
+    "shipping",
+    "queue-master",
+    "session-db",
+    "carts",
+    "user-db",
+    "payment",
+    "user",
+    "front-end",
+    "carts-db",
+    "catalogue",
+    "rabbitmq-exporter",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "orders-db",
+    "user-db",
+    "payment",
+    "carts-db",
+    "carts",
+    "user",
+    "catalogue-db",
+    "queue-master",
+    "front-end",
+    "rabbitmq",
+    "catalogue",
+    "shipping",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-107547061e": {
+   "harvest_s": 0.7095417976379395,
+   "chain": [
+    "payment",
+    "orders",
+    "front-end",
+    "carts",
+    "shipping"
+   ],
+   "propagation": [
+    "payment",
+    "orders",
+    "front-end",
+    "carts",
+    "shipping"
+   ],
+   "zmax": [
+    "orders",
+    "payment",
+    "shipping",
+    "carts-db",
+    "front-end",
+    "session-db",
+    "carts",
+    "catalogue",
+    "queue-master",
+    "user-db",
+    "user",
+    "rabbitmq-exporter",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "carts-db",
+    "orders",
+    "user-db",
+    "user",
+    "shipping",
+    "orders-db",
+    "catalogue",
+    "queue-master",
+    "rabbitmq",
+    "carts",
+    "front-end",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-10b772fdf9": {
+   "harvest_s": 0.4827699661254883,
+   "chain": [
+    "payment",
+    "orders",
+    "front-end",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "payment",
+    "orders",
+    "front-end",
+    "user",
+    "user-db"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "queue-master",
+    "session-db",
+    "user",
+    "user-db",
+    "shipping",
+    "front-end",
+    "catalogue",
+    "carts",
+    "carts-db",
+    "rabbitmq-exporter",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "user",
+    "payment",
+    "orders",
+    "carts",
+    "orders-db",
+    "carts-db",
+    "rabbitmq",
+    "shipping",
+    "catalogue",
+    "catalogue-db",
+    "front-end",
+    "queue-master",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-140b34b777": {
+   "harvest_s": 0.4604971408843994,
+   "chain": [
+    "payment",
+    "orders",
+    "carts",
+    "shipping"
+   ],
+   "propagation": [
+    "payment",
+    "carts",
+    "orders",
+    "shipping",
+    "session-db"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "front-end",
+    "session-db",
+    "catalogue",
+    "carts",
+    "queue-master",
+    "user-db",
+    "user",
+    "carts-db",
+    "orders-db",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "carts",
+    "user",
+    "carts-db",
+    "catalogue",
+    "orders-db",
+    "user-db",
+    "queue-master",
+    "front-end",
+    "shipping",
+    "catalogue-db",
+    "rabbitmq",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-14125add2c": {
+   "harvest_s": 0.5052690505981445,
+   "chain": [
+    "user",
+    "front-end",
+    "orders",
+    "session-db",
+    "shipping"
+   ],
+   "propagation": [
+    "orders",
+    "user",
+    "session-db",
+    "front-end",
+    "shipping"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "user-db",
+    "queue-master",
+    "rabbitmq-exporter",
+    "session-db",
+    "shipping",
+    "carts",
+    "payment",
+    "carts-db",
+    "rabbitmq",
+    "catalogue",
+    "orders-db",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "orders",
+    "front-end",
+    "rabbitmq",
+    "orders-db",
+    "carts-db",
+    "payment",
+    "rabbitmq-exporter",
+    "carts",
+    "catalogue",
+    "queue-master",
+    "shipping",
+    "session-db",
+    "catalogue-db"
+   ]
+  },
+  "c-15700773fd": {
+   "harvest_s": 0.4649078845977783,
+   "chain": [
+    "carts",
+    "orders",
+    "payment",
+    "shipping",
+    "user"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "shipping",
+    "payment",
+    "carts"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "user",
+    "carts",
+    "front-end",
+    "queue-master",
+    "session-db",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "catalogue",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "payment",
+    "user",
+    "shipping",
+    "carts",
+    "carts-db",
+    "orders-db",
+    "front-end",
+    "catalogue",
+    "queue-master",
+    "user-db",
+    "rabbitmq",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-1735bd7168": {
+   "harvest_s": 0.53448486328125,
+   "chain": [
+    "carts",
+    "payment",
+    "user",
+    "orders",
+    "carts-db"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "session-db",
+    "payment",
+    "user"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "carts-db",
+    "front-end",
+    "user-db",
+    "payment",
+    "user",
+    "shipping",
+    "catalogue",
+    "queue-master",
+    "session-db",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "carts",
+    "user-db",
+    "user",
+    "shipping",
+    "orders",
+    "carts-db",
+    "orders-db",
+    "front-end",
+    "queue-master",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "catalogue",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-1a3ec8165d": {
+   "harvest_s": 0.6763403415679932,
+   "chain": [
+    "orders",
+    "user",
+    "payment",
+    "user-db",
+    "carts"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "user",
+    "payment",
+    "user-db"
+   ],
+   "zmax": [
+    "orders",
+    "payment",
+    "catalogue",
+    "carts",
+    "front-end",
+    "shipping",
+    "user",
+    "user-db",
+    "carts-db",
+    "session-db",
+    "queue-master",
+    "rabbitmq-exporter",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "payment",
+    "orders",
+    "user",
+    "carts-db",
+    "orders-db",
+    "rabbitmq",
+    "queue-master",
+    "carts",
+    "shipping",
+    "front-end",
+    "catalogue",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-1c26d3422b": {
+   "harvest_s": 0.42935872077941895,
+   "chain": [
+    "catalogue",
+    "front-end",
+    "session-db",
+    "user",
+    "orders"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "front-end",
+    "user",
+    "catalogue-db"
+   ],
+   "zmax": [
+    "catalogue",
+    "front-end",
+    "orders",
+    "catalogue-db",
+    "queue-master",
+    "user",
+    "user-db",
+    "session-db",
+    "carts",
+    "carts-db",
+    "payment",
+    "shipping",
+    "orders-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "front-end",
+    "carts-db",
+    "orders",
+    "shipping",
+    "catalogue-db",
+    "user-db",
+    "carts",
+    "queue-master",
+    "user",
+    "payment",
+    "rabbitmq",
+    "session-db",
+    "orders-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-1ce8546ab3": {
+   "harvest_s": 0.6208109855651855,
+   "chain": [
+    "orders",
+    "front-end",
+    "session-db",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "session-db",
+    "front-end",
+    "orders",
+    "payment",
+    "shipping"
+   ],
+   "zmax": [
+    "orders",
+    "payment",
+    "shipping",
+    "carts",
+    "catalogue",
+    "user",
+    "front-end",
+    "user-db",
+    "session-db",
+    "carts-db",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "queue-master",
+    "orders-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "orders-db",
+    "orders",
+    "rabbitmq",
+    "carts-db",
+    "catalogue",
+    "carts",
+    "payment",
+    "shipping",
+    "front-end",
+    "queue-master",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-1fc7315d30": {
+   "harvest_s": 0.5775809288024902,
+   "chain": [
+    "carts",
+    "orders",
+    "front-end",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "carts",
+    "orders",
+    "front-end",
+    "session-db",
+    "payment"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "queue-master",
+    "front-end",
+    "payment",
+    "shipping",
+    "catalogue",
+    "carts-db",
+    "session-db",
+    "user-db",
+    "user",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "carts-db",
+    "user",
+    "orders",
+    "carts",
+    "front-end",
+    "catalogue",
+    "payment",
+    "orders-db",
+    "queue-master",
+    "shipping",
+    "rabbitmq",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-1fd5c34686": {
+   "harvest_s": 0.6550250053405762,
+   "chain": [
+    "orders",
+    "payment",
+    "user",
+    "carts",
+    "session-db"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "payment",
+    "user",
+    "carts"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "front-end",
+    "queue-master",
+    "carts",
+    "shipping",
+    "session-db",
+    "user",
+    "user-db",
+    "rabbitmq",
+    "carts-db",
+    "catalogue",
+    "orders-db",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "rabbitmq",
+    "orders",
+    "user-db",
+    "shipping",
+    "catalogue-db",
+    "orders-db",
+    "user",
+    "carts-db",
+    "front-end",
+    "carts",
+    "queue-master",
+    "catalogue",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-213252fb43": {
+   "harvest_s": 0.4587869644165039,
+   "chain": [
+    "orders",
+    "payment",
+    "shipping",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "shipping",
+    "user",
+    "carts"
+   ],
+   "zmax": [
+    "orders",
+    "shipping",
+    "payment",
+    "front-end",
+    "carts",
+    "user-db",
+    "session-db",
+    "user",
+    "carts-db",
+    "queue-master",
+    "orders-db",
+    "catalogue-db",
+    "catalogue",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "queue-master",
+    "shipping",
+    "payment",
+    "rabbitmq",
+    "user",
+    "orders-db",
+    "user-db",
+    "front-end",
+    "carts",
+    "carts-db",
+    "catalogue",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "session-db"
+   ]
+  },
+  "c-221c1fe931": {
+   "harvest_s": 0.5683619976043701,
+   "chain": [
+    "carts",
+    "orders",
+    "catalogue",
+    "front-end",
+    "session-db"
+   ],
+   "propagation": [
+    "carts",
+    "session-db",
+    "orders",
+    "catalogue",
+    "front-end"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "catalogue",
+    "front-end",
+    "carts-db",
+    "queue-master",
+    "payment",
+    "session-db",
+    "shipping",
+    "rabbitmq-exporter",
+    "user-db",
+    "user",
+    "catalogue-db",
+    "orders-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "carts",
+    "orders",
+    "catalogue-db",
+    "catalogue",
+    "front-end",
+    "rabbitmq",
+    "payment",
+    "user",
+    "user-db",
+    "orders-db",
+    "shipping",
+    "session-db",
+    "queue-master",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-24bf9c6ee0": {
+   "harvest_s": 1.0046720504760742,
+   "chain": [
+    "payment",
+    "session-db",
+    "user"
+   ],
+   "propagation": [
+    "payment",
+    "session-db",
+    "shipping",
+    "user",
+    "front-end"
+   ],
+   "zmax": [
+    "payment",
+    "queue-master",
+    "session-db",
+    "shipping",
+    "user",
+    "front-end",
+    "carts",
+    "orders",
+    "catalogue",
+    "orders-db",
+    "user-db",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "carts-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "payment",
+    "queue-master",
+    "orders",
+    "orders-db",
+    "user-db",
+    "carts-db",
+    "carts",
+    "shipping",
+    "rabbitmq",
+    "session-db",
+    "catalogue",
+    "front-end",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-29013073e4": {
+   "harvest_s": 0.5564992427825928,
+   "chain": [
+    "catalogue",
+    "front-end",
+    "session-db",
+    "shipping",
+    "carts"
+   ],
+   "propagation": [
+    "catalogue",
+    "front-end",
+    "shipping",
+    "carts",
+    "user"
+   ],
+   "zmax": [
+    "front-end",
+    "catalogue",
+    "shipping",
+    "user",
+    "orders",
+    "carts",
+    "payment",
+    "session-db",
+    "user-db",
+    "queue-master",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "carts-db",
+    "orders-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "orders-db",
+    "catalogue",
+    "payment",
+    "carts-db",
+    "shipping",
+    "catalogue-db",
+    "front-end",
+    "session-db",
+    "user",
+    "rabbitmq",
+    "carts",
+    "user-db",
+    "queue-master",
+    "orders",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-2c481ec2ae": {
+   "harvest_s": 0.5788240432739258,
+   "chain": [
+    "rabbitmq",
+    "carts",
+    "catalogue-db",
+    "orders",
+    "front-end"
+   ],
+   "propagation": [
+    "rabbitmq",
+    "carts",
+    "orders",
+    "session-db",
+    "shipping"
+   ],
+   "zmax": [
+    "catalogue-db",
+    "rabbitmq",
+    "orders",
+    "front-end",
+    "rabbitmq-exporter",
+    "carts",
+    "session-db",
+    "queue-master",
+    "shipping",
+    "orders-db",
+    "carts-db",
+    "payment",
+    "user-db",
+    "catalogue",
+    "user"
+   ],
+   "sparql_meanshift": [
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "rabbitmq",
+    "orders-db",
+    "orders",
+    "front-end",
+    "user-db",
+    "session-db",
+    "user",
+    "carts-db",
+    "payment",
+    "catalogue",
+    "queue-master",
+    "carts",
+    "shipping"
+   ]
+  },
+  "c-49b5cf388b": {
+   "harvest_s": 0.6115000247955322,
+   "chain": [
+    "payment",
+    "orders",
+    "shipping",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "user",
+    "shipping",
+    "payment",
+    "carts",
+    "orders"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "user",
+    "shipping",
+    "carts",
+    "front-end",
+    "carts-db",
+    "queue-master",
+    "session-db",
+    "user-db",
+    "catalogue",
+    "rabbitmq",
+    "orders-db",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "payment",
+    "user",
+    "orders",
+    "shipping",
+    "carts",
+    "rabbitmq",
+    "user-db",
+    "front-end",
+    "orders-db",
+    "catalogue",
+    "session-db",
+    "queue-master",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-4d28515b0b": {
+   "harvest_s": 0.4986388683319092,
+   "chain": [
+    "user",
+    "orders",
+    "front-end",
+    "carts",
+    "session-db"
+   ],
+   "propagation": [
+    "orders",
+    "user",
+    "front-end",
+    "carts",
+    "catalogue"
+   ],
+   "zmax": [
+    "front-end",
+    "user",
+    "orders",
+    "carts",
+    "payment",
+    "catalogue",
+    "shipping",
+    "session-db",
+    "queue-master",
+    "carts-db",
+    "rabbitmq-exporter",
+    "user-db",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "user",
+    "front-end",
+    "session-db",
+    "orders",
+    "catalogue",
+    "orders-db",
+    "carts",
+    "carts-db",
+    "shipping",
+    "payment",
+    "catalogue-db",
+    "queue-master",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-4f54e133f0": {
+   "harvest_s": 0.5502541065216064,
+   "chain": [
+    "user",
+    "orders",
+    "user-db",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "user",
+    "session-db",
+    "orders",
+    "shipping",
+    "user-db"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "catalogue",
+    "user-db",
+    "front-end",
+    "shipping",
+    "session-db",
+    "carts",
+    "queue-master",
+    "orders-db",
+    "rabbitmq",
+    "payment",
+    "carts-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "orders",
+    "catalogue-db",
+    "payment",
+    "shipping",
+    "orders-db",
+    "carts-db",
+    "user-db",
+    "catalogue",
+    "front-end",
+    "carts",
+    "queue-master",
+    "session-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ]
+  },
+  "c-52f9bce34b": {
+   "harvest_s": 0.4937770366668701,
+   "chain": [
+    "orders",
+    "payment",
+    "shipping",
+    "carts",
+    "front-end"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "shipping",
+    "front-end",
+    "carts"
+   ],
+   "zmax": [
+    "orders",
+    "payment",
+    "front-end",
+    "shipping",
+    "carts",
+    "session-db",
+    "carts-db",
+    "user-db",
+    "user",
+    "orders-db",
+    "queue-master",
+    "catalogue",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "payment",
+    "shipping",
+    "rabbitmq",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "user",
+    "carts",
+    "front-end",
+    "queue-master",
+    "catalogue",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "session-db"
+   ]
+  },
+  "c-5bb70564df": {
+   "harvest_s": 0.5005557537078857,
+   "chain": [
+    "carts",
+    "front-end",
+    "orders",
+    "session-db",
+    "shipping"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "session-db",
+    "front-end",
+    "shipping"
+   ],
+   "zmax": [
+    "orders",
+    "carts",
+    "front-end",
+    "session-db",
+    "carts-db",
+    "user",
+    "catalogue",
+    "payment",
+    "queue-master",
+    "user-db",
+    "rabbitmq-exporter",
+    "shipping",
+    "rabbitmq",
+    "orders-db",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "carts",
+    "front-end",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "rabbitmq",
+    "payment",
+    "user",
+    "queue-master",
+    "catalogue",
+    "shipping",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-5d60431a47": {
+   "harvest_s": 0.49318885803222656,
+   "chain": [
+    "user",
+    "front-end",
+    "user-db",
+    "shipping",
+    "payment"
+   ],
+   "propagation": [
+    "user",
+    "front-end",
+    "user-db",
+    "payment",
+    "shipping"
+   ],
+   "zmax": [
+    "user",
+    "front-end",
+    "user-db",
+    "payment",
+    "queue-master",
+    "orders",
+    "session-db",
+    "shipping",
+    "carts",
+    "rabbitmq-exporter",
+    "orders-db",
+    "catalogue",
+    "catalogue-db",
+    "carts-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "front-end",
+    "carts-db",
+    "orders-db",
+    "catalogue",
+    "queue-master",
+    "orders",
+    "shipping",
+    "payment",
+    "session-db",
+    "carts",
+    "rabbitmq",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-5dac0cd3c5": {
+   "harvest_s": 0.4425020217895508,
+   "chain": [
+    "user",
+    "user-db",
+    "orders",
+    "carts-db",
+    "carts"
+   ],
+   "propagation": [
+    "user",
+    "user-db",
+    "orders",
+    "carts-db",
+    "carts"
+   ],
+   "zmax": [
+    "user",
+    "user-db",
+    "orders",
+    "front-end",
+    "carts",
+    "catalogue",
+    "carts-db",
+    "shipping",
+    "session-db",
+    "payment",
+    "queue-master",
+    "orders-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "catalogue",
+    "rabbitmq",
+    "front-end",
+    "carts",
+    "orders",
+    "payment",
+    "orders-db",
+    "carts-db",
+    "shipping",
+    "queue-master",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-5f82975d89": {
+   "harvest_s": 0.43668699264526367,
+   "chain": [
+    "carts",
+    "front-end",
+    "user"
+   ],
+   "propagation": [
+    "carts",
+    "user",
+    "shipping",
+    "orders",
+    "session-db"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "session-db",
+    "rabbitmq-exporter",
+    "shipping",
+    "front-end",
+    "user",
+    "catalogue",
+    "user-db",
+    "payment",
+    "carts-db",
+    "orders-db",
+    "queue-master",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "orders-db",
+    "carts-db",
+    "payment",
+    "carts",
+    "shipping",
+    "queue-master",
+    "rabbitmq",
+    "user-db",
+    "user",
+    "orders",
+    "catalogue",
+    "front-end",
+    "rabbitmq-exporter",
+    "session-db",
+    "catalogue-db"
+   ]
+  },
+  "c-6219200c54": {
+   "harvest_s": 0.45719027519226074,
+   "chain": [
+    "catalogue",
+    "user",
+    "orders",
+    "carts",
+    "front-end"
+   ],
+   "propagation": [
+    "catalogue",
+    "orders",
+    "user",
+    "carts",
+    "front-end"
+   ],
+   "zmax": [
+    "catalogue",
+    "orders",
+    "user",
+    "front-end",
+    "payment",
+    "carts",
+    "carts-db",
+    "queue-master",
+    "shipping",
+    "rabbitmq-exporter",
+    "session-db",
+    "user-db",
+    "catalogue-db",
+    "orders-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "carts-db",
+    "payment",
+    "catalogue-db",
+    "orders",
+    "queue-master",
+    "front-end",
+    "orders-db",
+    "user-db",
+    "user",
+    "carts",
+    "shipping",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "session-db"
+   ]
+  },
+  "c-65b4f55021": {
+   "harvest_s": 0.4714639186859131,
+   "chain": [
+    "carts",
+    "catalogue",
+    "carts-db",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "session-db",
+    "shipping",
+    "catalogue",
+    "carts",
+    "carts-db"
+   ],
+   "zmax": [
+    "catalogue",
+    "carts",
+    "orders",
+    "user",
+    "shipping",
+    "front-end",
+    "session-db",
+    "queue-master",
+    "user-db",
+    "payment",
+    "catalogue-db",
+    "carts-db",
+    "rabbitmq",
+    "orders-db",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "shipping",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "orders",
+    "user",
+    "catalogue",
+    "carts",
+    "front-end",
+    "payment",
+    "queue-master",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-6b49dc3cba": {
+   "harvest_s": 0.4923849105834961,
+   "chain": [
+    "orders",
+    "carts",
+    "user",
+    "carts-db",
+    "shipping"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "user",
+    "carts-db",
+    "shipping"
+   ],
+   "zmax": [
+    "orders",
+    "queue-master",
+    "shipping",
+    "user",
+    "front-end",
+    "carts",
+    "session-db",
+    "payment",
+    "carts-db",
+    "user-db",
+    "catalogue-db",
+    "catalogue",
+    "orders-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "shipping",
+    "queue-master",
+    "orders-db",
+    "carts-db",
+    "user",
+    "user-db",
+    "catalogue",
+    "carts",
+    "front-end",
+    "payment",
+    "catalogue-db",
+    "rabbitmq",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-6cfda2c82f": {
+   "harvest_s": 0.5050413608551025,
+   "chain": [
+    "catalogue",
+    "shipping",
+    "session-db",
+    "front-end",
+    "orders"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "shipping",
+    "orders",
+    "front-end"
+   ],
+   "zmax": [
+    "catalogue",
+    "shipping",
+    "orders",
+    "front-end",
+    "session-db",
+    "user",
+    "payment",
+    "carts",
+    "user-db",
+    "rabbitmq-exporter",
+    "carts-db",
+    "queue-master",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "orders-db",
+    "shipping",
+    "rabbitmq",
+    "front-end",
+    "user-db",
+    "payment",
+    "carts-db",
+    "user",
+    "queue-master",
+    "catalogue-db",
+    "orders",
+    "carts",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-6ed16da568": {
+   "harvest_s": 0.34514522552490234,
+   "chain": [
+    "orders",
+    "user-db",
+    "user",
+    "front-end",
+    "carts"
+   ],
+   "propagation": [
+    "orders",
+    "user",
+    "front-end",
+    "user-db",
+    "carts"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "user-db",
+    "shipping",
+    "session-db",
+    "queue-master",
+    "rabbitmq-exporter",
+    "catalogue",
+    "carts",
+    "payment",
+    "orders-db",
+    "carts-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "orders",
+    "front-end",
+    "rabbitmq",
+    "carts",
+    "carts-db",
+    "orders-db",
+    "shipping",
+    "queue-master",
+    "payment",
+    "catalogue",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-790a38c65a": {
+   "harvest_s": 0.4001741409301758,
+   "chain": [
+    "payment",
+    "session-db",
+    "shipping",
+    "orders"
+   ],
+   "propagation": [
+    "payment",
+    "session-db",
+    "shipping",
+    "orders",
+    "carts"
+   ],
+   "zmax": [
+    "payment",
+    "shipping",
+    "orders",
+    "session-db",
+    "user",
+    "carts",
+    "front-end",
+    "catalogue",
+    "carts-db",
+    "queue-master",
+    "user-db",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "orders-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "catalogue",
+    "user-db",
+    "carts-db",
+    "orders-db",
+    "user",
+    "shipping",
+    "queue-master",
+    "carts",
+    "front-end",
+    "orders",
+    "catalogue-db",
+    "rabbitmq",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-7b2f8b1175": {
+   "harvest_s": 0.26159095764160156,
+   "chain": [
+    "orders",
+    "user",
+    "front-end",
+    "shipping",
+    "user-db"
+   ],
+   "propagation": [
+    "orders",
+    "user",
+    "front-end",
+    "shipping",
+    "catalogue"
+   ],
+   "zmax": [
+    "front-end",
+    "orders",
+    "user",
+    "shipping",
+    "catalogue",
+    "user-db",
+    "carts",
+    "payment",
+    "session-db",
+    "rabbitmq-exporter",
+    "queue-master",
+    "orders-db",
+    "catalogue-db",
+    "carts-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "front-end",
+    "catalogue",
+    "session-db",
+    "orders",
+    "queue-master",
+    "rabbitmq",
+    "orders-db",
+    "carts-db",
+    "shipping",
+    "payment",
+    "carts",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-8070789451": {
+   "harvest_s": 0.3038289546966553,
+   "chain": [
+    "user",
+    "orders",
+    "front-end",
+    "shipping",
+    "carts"
+   ],
+   "propagation": [
+    "orders",
+    "user",
+    "front-end",
+    "shipping",
+    "carts"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "shipping",
+    "catalogue",
+    "queue-master",
+    "carts",
+    "carts-db",
+    "session-db",
+    "user-db",
+    "payment",
+    "rabbitmq",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "shipping",
+    "carts-db",
+    "front-end",
+    "orders",
+    "catalogue-db",
+    "carts",
+    "user-db",
+    "orders-db",
+    "queue-master",
+    "catalogue",
+    "payment",
+    "rabbitmq",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-884762d3c4": {
+   "harvest_s": 0.2845470905303955,
+   "chain": [
+    "carts",
+    "catalogue",
+    "user",
+    "shipping",
+    "payment"
+   ],
+   "propagation": [
+    "carts",
+    "catalogue",
+    "user",
+    "shipping",
+    "orders"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "shipping",
+    "session-db",
+    "carts",
+    "queue-master",
+    "payment",
+    "rabbitmq-exporter",
+    "catalogue",
+    "orders-db",
+    "user-db",
+    "carts-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "shipping",
+    "user",
+    "queue-master",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "orders",
+    "carts",
+    "rabbitmq",
+    "front-end",
+    "catalogue",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-8a8acc3a2e": {
+   "harvest_s": 0.3129701614379883,
+   "chain": [
+    "catalogue",
+    "front-end",
+    "orders",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "catalogue",
+    "shipping",
+    "orders",
+    "front-end",
+    "user"
+   ],
+   "zmax": [
+    "catalogue",
+    "orders",
+    "front-end",
+    "user",
+    "carts",
+    "shipping",
+    "session-db",
+    "rabbitmq-exporter",
+    "user-db",
+    "payment",
+    "carts-db",
+    "orders-db",
+    "queue-master",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "catalogue-db",
+    "user",
+    "payment",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "front-end",
+    "rabbitmq",
+    "queue-master",
+    "orders",
+    "carts",
+    "shipping",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-91a4f9c340": {
+   "harvest_s": 0.2916381359100342,
+   "chain": [
+    "user",
+    "orders",
+    "carts",
+    "shipping",
+    "front-end"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "shipping",
+    "carts",
+    "session-db"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "carts",
+    "session-db",
+    "shipping",
+    "rabbitmq-exporter",
+    "payment",
+    "catalogue",
+    "user-db",
+    "queue-master",
+    "orders-db",
+    "carts-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "orders",
+    "front-end",
+    "user-db",
+    "carts-db",
+    "carts",
+    "orders-db",
+    "payment",
+    "catalogue",
+    "shipping",
+    "session-db",
+    "queue-master",
+    "rabbitmq",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-977716480a": {
+   "harvest_s": 0.3735818862915039,
+   "chain": [
+    "payment",
+    "carts",
+    "shipping",
+    "front-end",
+    "orders"
+   ],
+   "propagation": [
+    "payment",
+    "shipping",
+    "carts",
+    "orders",
+    "front-end"
+   ],
+   "zmax": [
+    "payment",
+    "carts",
+    "queue-master",
+    "shipping",
+    "session-db",
+    "front-end",
+    "user-db",
+    "user",
+    "orders",
+    "catalogue",
+    "carts-db",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "shipping",
+    "carts",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "catalogue",
+    "orders",
+    "rabbitmq",
+    "queue-master",
+    "user",
+    "front-end",
+    "session-db",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ]
+  },
+  "c-99cc74825f": {
+   "harvest_s": 0.3482780456542969,
+   "chain": [
+    "payment",
+    "orders",
+    "shipping",
+    "front-end",
+    "session-db"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "shipping",
+    "front-end",
+    "carts"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "queue-master",
+    "front-end",
+    "session-db",
+    "user-db",
+    "carts",
+    "catalogue",
+    "catalogue-db",
+    "carts-db",
+    "orders-db",
+    "user",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "carts-db",
+    "user-db",
+    "catalogue-db",
+    "queue-master",
+    "orders-db",
+    "carts",
+    "user",
+    "shipping",
+    "orders",
+    "catalogue",
+    "front-end",
+    "session-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-9df5da4c1e": {
+   "harvest_s": 0.5424370765686035,
+   "chain": [
+    "catalogue",
+    "catalogue-db",
+    "orders",
+    "user",
+    "shipping"
+   ],
+   "propagation": [
+    "catalogue",
+    "orders",
+    "user",
+    "shipping",
+    "carts-db"
+   ],
+   "zmax": [
+    "catalogue",
+    "orders-db",
+    "queue-master",
+    "shipping",
+    "user",
+    "orders",
+    "session-db",
+    "carts",
+    "front-end",
+    "rabbitmq-exporter",
+    "carts-db",
+    "payment",
+    "user-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "orders-db",
+    "user-db",
+    "user",
+    "payment",
+    "queue-master",
+    "carts-db",
+    "front-end",
+    "carts",
+    "shipping",
+    "rabbitmq",
+    "catalogue-db",
+    "orders",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-9ef8613d59": {
+   "harvest_s": 0.5270161628723145,
+   "chain": [
+    "payment",
+    "shipping",
+    "carts-db"
+   ],
+   "propagation": [
+    "payment",
+    "carts-db",
+    "shipping",
+    "orders",
+    "session-db"
+   ],
+   "zmax": [
+    "payment",
+    "shipping",
+    "carts-db",
+    "catalogue",
+    "session-db",
+    "user-db",
+    "orders",
+    "front-end",
+    "queue-master",
+    "user",
+    "rabbitmq-exporter",
+    "carts",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "carts-db",
+    "user",
+    "user-db",
+    "orders-db",
+    "shipping",
+    "carts",
+    "queue-master",
+    "orders",
+    "catalogue",
+    "rabbitmq-exporter",
+    "front-end",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq"
+   ]
+  },
+  "c-a84a90545d": {
+   "harvest_s": 0.4419991970062256,
+   "chain": [
+    "user-db",
+    "user",
+    "payment",
+    "orders",
+    "catalogue"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "session-db",
+    "user-db",
+    "front-end"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "catalogue",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "carts",
+    "queue-master",
+    "payment",
+    "shipping",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders-db",
+    "carts-db",
+    "user",
+    "catalogue-db",
+    "front-end",
+    "user-db",
+    "shipping",
+    "orders",
+    "catalogue",
+    "rabbitmq",
+    "carts",
+    "queue-master",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-a89dbccd54": {
+   "harvest_s": 0.39618897438049316,
+   "chain": [
+    "payment",
+    "orders",
+    "front-end",
+    "shipping",
+    "carts"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "front-end",
+    "shipping",
+    "session-db"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "front-end",
+    "session-db",
+    "shipping",
+    "carts",
+    "user",
+    "rabbitmq-exporter",
+    "user-db",
+    "carts-db",
+    "orders-db",
+    "catalogue",
+    "queue-master",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "front-end",
+    "catalogue",
+    "queue-master",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "user",
+    "carts",
+    "shipping",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq"
+   ]
+  },
+  "c-ac23b6db38": {
+   "harvest_s": 0.38257598876953125,
+   "chain": [
+    "payment",
+    "orders",
+    "shipping",
+    "carts",
+    "front-end"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "shipping",
+    "carts",
+    "session-db"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "front-end",
+    "carts",
+    "session-db",
+    "carts-db",
+    "rabbitmq-exporter",
+    "orders-db",
+    "user-db",
+    "user",
+    "catalogue",
+    "queue-master",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "shipping",
+    "queue-master",
+    "orders-db",
+    "user-db",
+    "carts-db",
+    "front-end",
+    "carts",
+    "user",
+    "session-db",
+    "catalogue",
+    "rabbitmq",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-ae5689a110": {
+   "harvest_s": 0.39600491523742676,
+   "chain": [
+    "orders",
+    "shipping",
+    "front-end",
+    "session-db",
+    "user"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "shipping",
+    "front-end",
+    "user"
+   ],
+   "zmax": [
+    "front-end",
+    "orders",
+    "shipping",
+    "payment",
+    "user",
+    "carts",
+    "session-db",
+    "catalogue",
+    "queue-master",
+    "user-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "carts-db",
+    "orders-db",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "user",
+    "front-end",
+    "orders",
+    "payment",
+    "shipping",
+    "carts-db",
+    "orders-db",
+    "catalogue",
+    "carts",
+    "queue-master",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-b1e8720961": {
+   "harvest_s": 0.36383724212646484,
+   "chain": [
+    "catalogue",
+    "carts",
+    "user-db",
+    "user",
+    "orders"
+   ],
+   "propagation": [
+    "catalogue",
+    "carts",
+    "orders",
+    "user",
+    "user-db"
+   ],
+   "zmax": [
+    "catalogue",
+    "carts",
+    "orders",
+    "queue-master",
+    "session-db",
+    "carts-db",
+    "user-db",
+    "user",
+    "front-end",
+    "payment",
+    "orders-db",
+    "shipping",
+    "catalogue-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "carts",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "shipping",
+    "rabbitmq",
+    "user",
+    "catalogue-db",
+    "front-end",
+    "orders",
+    "queue-master",
+    "payment",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-b87181b8cb": {
+   "harvest_s": 0.3992197513580322,
+   "chain": [
+    "carts",
+    "session-db",
+    "front-end",
+    "orders",
+    "user"
+   ],
+   "propagation": [
+    "carts",
+    "session-db",
+    "shipping",
+    "orders",
+    "user"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "front-end",
+    "rabbitmq-exporter",
+    "session-db",
+    "shipping",
+    "user-db",
+    "catalogue",
+    "user",
+    "carts-db",
+    "catalogue-db",
+    "payment",
+    "orders-db",
+    "rabbitmq",
+    "queue-master"
+   ],
+   "sparql_meanshift": [
+    "rabbitmq-exporter",
+    "user",
+    "carts",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "catalogue-db",
+    "catalogue",
+    "orders",
+    "queue-master",
+    "shipping",
+    "front-end",
+    "payment",
+    "rabbitmq",
+    "session-db"
+   ]
+  },
+  "c-bab17bc9a9": {
+   "harvest_s": 0.4345738887786865,
+   "chain": [
+    "carts",
+    "payment",
+    "front-end",
+    "orders",
+    "user"
+   ],
+   "propagation": [
+    "carts",
+    "orders",
+    "payment",
+    "shipping",
+    "user"
+   ],
+   "zmax": [
+    "carts",
+    "payment",
+    "front-end",
+    "shipping",
+    "orders",
+    "session-db",
+    "rabbitmq-exporter",
+    "queue-master",
+    "user",
+    "catalogue",
+    "user-db",
+    "catalogue-db",
+    "orders-db",
+    "carts-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "carts",
+    "queue-master",
+    "carts-db",
+    "user-db",
+    "shipping",
+    "orders-db",
+    "catalogue",
+    "user",
+    "rabbitmq",
+    "front-end",
+    "orders",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-bad7972e0e": {
+   "harvest_s": 0.3482351303100586,
+   "chain": [
+    "orders",
+    "carts-db",
+    "carts",
+    "front-end",
+    "session-db"
+   ],
+   "propagation": [
+    "carts",
+    "orders",
+    "session-db",
+    "front-end",
+    "carts-db"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "front-end",
+    "carts-db",
+    "catalogue",
+    "shipping",
+    "session-db",
+    "user-db",
+    "rabbitmq-exporter",
+    "user",
+    "rabbitmq",
+    "payment",
+    "queue-master",
+    "orders-db",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "orders",
+    "carts",
+    "front-end",
+    "shipping",
+    "rabbitmq",
+    "user-db",
+    "orders-db",
+    "payment",
+    "user",
+    "catalogue",
+    "queue-master",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-bc159c2c3c": {
+   "harvest_s": 0.3948848247528076,
+   "chain": [
+    "carts",
+    "orders",
+    "session-db",
+    "front-end",
+    "shipping"
+   ],
+   "propagation": [
+    "carts",
+    "session-db",
+    "orders",
+    "front-end",
+    "shipping"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "front-end",
+    "carts-db",
+    "shipping",
+    "session-db",
+    "queue-master",
+    "user-db",
+    "user",
+    "payment",
+    "catalogue",
+    "rabbitmq",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "orders-db",
+    "user",
+    "carts-db",
+    "carts",
+    "orders",
+    "shipping",
+    "catalogue",
+    "user-db",
+    "front-end",
+    "rabbitmq",
+    "payment",
+    "queue-master",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-bc898a979c": {
+   "harvest_s": 0.3883180618286133,
+   "chain": [
+    "catalogue",
+    "shipping",
+    "front-end",
+    "session-db",
+    "payment"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "shipping",
+    "front-end",
+    "payment"
+   ],
+   "zmax": [
+    "catalogue",
+    "shipping",
+    "queue-master",
+    "orders",
+    "payment",
+    "carts",
+    "front-end",
+    "session-db",
+    "user-db",
+    "orders-db",
+    "user",
+    "carts-db",
+    "rabbitmq",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "payment",
+    "front-end",
+    "shipping",
+    "carts-db",
+    "queue-master",
+    "orders-db",
+    "carts",
+    "user-db",
+    "catalogue-db",
+    "orders",
+    "user",
+    "rabbitmq",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-bcbbd4529d": {
+   "harvest_s": 0.5089969635009766,
+   "chain": [
+    "user",
+    "carts",
+    "user-db",
+    "session-db",
+    "payment"
+   ],
+   "propagation": [
+    "carts",
+    "user",
+    "session-db",
+    "user-db",
+    "payment"
+   ],
+   "zmax": [
+    "user",
+    "user-db",
+    "front-end",
+    "session-db",
+    "payment",
+    "carts",
+    "orders",
+    "shipping",
+    "queue-master",
+    "catalogue",
+    "orders-db",
+    "carts-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "user-db",
+    "carts",
+    "user",
+    "session-db",
+    "front-end",
+    "payment",
+    "orders-db",
+    "catalogue",
+    "rabbitmq",
+    "orders",
+    "shipping",
+    "catalogue-db",
+    "queue-master",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-bdc276e696": {
+   "harvest_s": 0.3602890968322754,
+   "chain": [
+    "catalogue",
+    "session-db",
+    "carts",
+    "user",
+    "payment"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "catalogue",
+    "carts",
+    "user"
+   ],
+   "zmax": [
+    "catalogue",
+    "carts",
+    "user",
+    "session-db",
+    "rabbitmq-exporter",
+    "front-end",
+    "user-db",
+    "payment",
+    "carts-db",
+    "shipping",
+    "orders",
+    "rabbitmq",
+    "catalogue-db",
+    "orders-db",
+    "queue-master"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "user",
+    "rabbitmq",
+    "carts",
+    "queue-master",
+    "shipping",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "orders",
+    "payment",
+    "catalogue-db",
+    "front-end",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-c161e1ce9d": {
+   "harvest_s": 0.450685977935791,
+   "chain": [
+    "payment",
+    "orders",
+    "front-end",
+    "shipping",
+    "carts"
+   ],
+   "propagation": [
+    "payment",
+    "orders",
+    "front-end",
+    "carts",
+    "shipping"
+   ],
+   "zmax": [
+    "front-end",
+    "orders",
+    "payment",
+    "carts",
+    "shipping",
+    "session-db",
+    "queue-master",
+    "catalogue",
+    "user",
+    "user-db",
+    "carts-db",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "front-end",
+    "orders-db",
+    "carts-db",
+    "user-db",
+    "shipping",
+    "catalogue-db",
+    "session-db",
+    "catalogue",
+    "queue-master",
+    "carts",
+    "user",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-c3ba38139f": {
+   "harvest_s": 0.4095637798309326,
+   "chain": [
+    "user",
+    "orders",
+    "carts",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "shipping",
+    "catalogue",
+    "carts"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "session-db",
+    "carts",
+    "shipping",
+    "user-db",
+    "catalogue",
+    "orders-db",
+    "front-end",
+    "rabbitmq-exporter",
+    "payment",
+    "carts-db",
+    "queue-master",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "catalogue-db",
+    "carts",
+    "orders",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "catalogue",
+    "shipping",
+    "payment",
+    "queue-master",
+    "front-end",
+    "rabbitmq",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-c61e87875b": {
+   "harvest_s": 0.39377498626708984,
+   "chain": [
+    "orders",
+    "payment",
+    "front-end",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "session-db",
+    "shipping",
+    "front-end"
+   ],
+   "zmax": [
+    "orders",
+    "payment",
+    "shipping",
+    "queue-master",
+    "front-end",
+    "carts",
+    "session-db",
+    "user-db",
+    "user",
+    "carts-db",
+    "rabbitmq-exporter",
+    "orders-db",
+    "catalogue",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "front-end",
+    "user-db",
+    "payment",
+    "shipping",
+    "orders-db",
+    "catalogue",
+    "carts-db",
+    "carts",
+    "queue-master",
+    "user",
+    "rabbitmq",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-c67b895315": {
+   "harvest_s": 0.4175558090209961,
+   "chain": [
+    "carts",
+    "catalogue",
+    "front-end",
+    "orders",
+    "shipping"
+   ],
+   "propagation": [
+    "carts",
+    "catalogue",
+    "shipping",
+    "orders",
+    "front-end"
+   ],
+   "zmax": [
+    "carts",
+    "catalogue",
+    "orders",
+    "front-end",
+    "queue-master",
+    "user-db",
+    "carts-db",
+    "session-db",
+    "payment",
+    "rabbitmq-exporter",
+    "orders-db",
+    "shipping",
+    "user",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "carts",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "user",
+    "orders",
+    "front-end",
+    "queue-master",
+    "shipping",
+    "rabbitmq",
+    "catalogue-db",
+    "payment",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-c84e68bc3d": {
+   "harvest_s": 0.35685205459594727,
+   "chain": [
+    "carts",
+    "orders",
+    "front-end",
+    "shipping",
+    "session-db"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "front-end",
+    "shipping",
+    "catalogue"
+   ],
+   "zmax": [
+    "carts",
+    "front-end",
+    "orders",
+    "catalogue",
+    "shipping",
+    "session-db",
+    "carts-db",
+    "payment",
+    "user-db",
+    "user",
+    "queue-master",
+    "orders-db",
+    "rabbitmq",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "carts",
+    "front-end",
+    "payment",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "user",
+    "queue-master",
+    "catalogue",
+    "catalogue-db",
+    "rabbitmq",
+    "shipping",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-c923c89e66": {
+   "harvest_s": 0.3762228488922119,
+   "chain": [
+    "payment",
+    "orders",
+    "shipping",
+    "session-db",
+    "front-end"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "session-db",
+    "shipping",
+    "carts"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "queue-master",
+    "front-end",
+    "session-db",
+    "user",
+    "carts",
+    "user-db",
+    "carts-db",
+    "orders-db",
+    "catalogue",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "shipping",
+    "user-db",
+    "carts",
+    "carts-db",
+    "front-end",
+    "orders-db",
+    "rabbitmq",
+    "user",
+    "catalogue-db",
+    "catalogue",
+    "session-db",
+    "rabbitmq-exporter",
+    "queue-master"
+   ]
+  },
+  "c-cd38dda759": {
+   "harvest_s": 0.4031369686126709,
+   "chain": [
+    "catalogue",
+    "front-end",
+    "orders",
+    "session-db",
+    "catalogue-db"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "front-end",
+    "orders",
+    "catalogue-db"
+   ],
+   "zmax": [
+    "catalogue",
+    "front-end",
+    "catalogue-db",
+    "shipping",
+    "session-db",
+    "user",
+    "carts",
+    "rabbitmq-exporter",
+    "user-db",
+    "orders-db",
+    "orders",
+    "carts-db",
+    "payment",
+    "rabbitmq",
+    "queue-master"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "catalogue-db",
+    "front-end",
+    "orders",
+    "carts",
+    "user-db",
+    "carts-db",
+    "rabbitmq",
+    "orders-db",
+    "shipping",
+    "payment",
+    "user",
+    "queue-master",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-cd43e109ea": {
+   "harvest_s": 0.3993489742279053,
+   "chain": [
+    "payment",
+    "orders",
+    "carts",
+    "shipping",
+    "user"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "shipping",
+    "carts",
+    "user"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "queue-master",
+    "carts",
+    "session-db",
+    "front-end",
+    "user",
+    "user-db",
+    "carts-db",
+    "catalogue",
+    "rabbitmq-exporter",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "shipping",
+    "user-db",
+    "carts-db",
+    "orders-db",
+    "carts",
+    "user",
+    "front-end",
+    "catalogue",
+    "queue-master",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-cf1f3321d2": {
+   "harvest_s": 0.404498815536499,
+   "chain": [
+    "orders",
+    "front-end",
+    "carts",
+    "shipping",
+    "payment"
+   ],
+   "propagation": [
+    "orders",
+    "front-end",
+    "shipping",
+    "payment",
+    "carts"
+   ],
+   "zmax": [
+    "front-end",
+    "orders",
+    "carts",
+    "user-db",
+    "payment",
+    "user",
+    "session-db",
+    "shipping",
+    "carts-db",
+    "queue-master",
+    "orders-db",
+    "catalogue",
+    "rabbitmq",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "user-db",
+    "payment",
+    "orders-db",
+    "orders",
+    "front-end",
+    "queue-master",
+    "carts",
+    "carts-db",
+    "rabbitmq",
+    "shipping",
+    "catalogue",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-d11d978e66": {
+   "harvest_s": 0.369826078414917,
+   "chain": [
+    "orders",
+    "user",
+    "shipping",
+    "front-end",
+    "carts"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "shipping",
+    "front-end",
+    "catalogue"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "shipping",
+    "catalogue",
+    "carts",
+    "rabbitmq-exporter",
+    "payment",
+    "session-db",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "queue-master",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "user",
+    "session-db",
+    "orders",
+    "front-end",
+    "shipping",
+    "queue-master",
+    "carts",
+    "catalogue",
+    "payment",
+    "carts-db",
+    "rabbitmq",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-d19486f6e1": {
+   "harvest_s": 0.4009251594543457,
+   "chain": [
+    "catalogue",
+    "session-db",
+    "carts-db",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "carts-db",
+    "user",
+    "carts"
+   ],
+   "zmax": [
+    "catalogue",
+    "carts-db",
+    "carts",
+    "orders",
+    "user",
+    "session-db",
+    "user-db",
+    "queue-master",
+    "payment",
+    "front-end",
+    "rabbitmq-exporter",
+    "shipping",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "shipping",
+    "carts-db",
+    "carts",
+    "front-end",
+    "queue-master",
+    "orders",
+    "user-db",
+    "payment",
+    "user",
+    "rabbitmq",
+    "session-db",
+    "orders-db",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ]
+  },
+  "c-d856e0a00e": {
+   "harvest_s": 0.4072580337524414,
+   "chain": [
+    "carts",
+    "front-end",
+    "orders",
+    "shipping"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "front-end",
+    "shipping",
+    "user"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "front-end",
+    "session-db",
+    "carts-db",
+    "user-db",
+    "user",
+    "catalogue",
+    "orders-db",
+    "queue-master",
+    "payment",
+    "shipping",
+    "rabbitmq",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "carts",
+    "orders",
+    "front-end",
+    "catalogue",
+    "carts-db",
+    "user",
+    "rabbitmq",
+    "orders-db",
+    "shipping",
+    "user-db",
+    "payment",
+    "session-db",
+    "queue-master",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-dc02f921b1": {
+   "harvest_s": 0.4158649444580078,
+   "chain": [
+    "user",
+    "user-db",
+    "session-db",
+    "payment"
+   ],
+   "propagation": [
+    "user",
+    "session-db",
+    "user-db",
+    "payment",
+    "shipping"
+   ],
+   "zmax": [
+    "user",
+    "user-db",
+    "orders",
+    "shipping",
+    "session-db",
+    "carts",
+    "queue-master",
+    "front-end",
+    "payment",
+    "catalogue",
+    "orders-db",
+    "carts-db",
+    "catalogue-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "queue-master",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "payment",
+    "catalogue",
+    "rabbitmq",
+    "orders",
+    "catalogue-db",
+    "front-end",
+    "carts",
+    "shipping",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-dff737ef5d": {
+   "harvest_s": 0.37101197242736816,
+   "chain": [
+    "carts",
+    "front-end",
+    "orders",
+    "payment",
+    "catalogue"
+   ],
+   "propagation": [
+    "carts",
+    "orders",
+    "payment",
+    "front-end",
+    "catalogue"
+   ],
+   "zmax": [
+    "carts",
+    "front-end",
+    "orders",
+    "payment",
+    "catalogue",
+    "queue-master",
+    "shipping",
+    "session-db",
+    "user",
+    "carts-db",
+    "user-db",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "orders-db",
+    "orders",
+    "carts",
+    "front-end",
+    "catalogue",
+    "payment",
+    "user-db",
+    "shipping",
+    "carts-db",
+    "rabbitmq",
+    "queue-master",
+    "session-db",
+    "rabbitmq-exporter",
+    "catalogue-db"
+   ]
+  },
+  "c-e6b806cb19": {
+   "harvest_s": 0.3408792018890381,
+   "chain": [
+    "front-end",
+    "catalogue",
+    "catalogue-db",
+    "orders",
+    "carts"
+   ],
+   "propagation": [
+    "catalogue",
+    "front-end",
+    "catalogue-db",
+    "orders",
+    "carts"
+   ],
+   "zmax": [
+    "front-end",
+    "catalogue",
+    "catalogue-db",
+    "user",
+    "carts",
+    "orders",
+    "payment",
+    "shipping",
+    "session-db",
+    "user-db",
+    "rabbitmq-exporter",
+    "carts-db",
+    "queue-master",
+    "rabbitmq",
+    "orders-db"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "catalogue-db",
+    "carts-db",
+    "front-end",
+    "session-db",
+    "user-db",
+    "orders",
+    "orders-db",
+    "user",
+    "carts",
+    "shipping",
+    "payment",
+    "rabbitmq",
+    "queue-master",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-ea3b93d48f": {
+   "harvest_s": 0.4121370315551758,
+   "chain": [
+    "catalogue",
+    "carts",
+    "user",
+    "shipping",
+    "front-end"
+   ],
+   "propagation": [
+    "catalogue",
+    "carts",
+    "user",
+    "shipping",
+    "orders"
+   ],
+   "zmax": [
+    "catalogue",
+    "orders",
+    "front-end",
+    "session-db",
+    "shipping",
+    "user",
+    "carts",
+    "rabbitmq-exporter",
+    "user-db",
+    "queue-master",
+    "payment",
+    "carts-db",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "queue-master",
+    "session-db",
+    "user-db",
+    "shipping",
+    "orders-db",
+    "carts-db",
+    "carts",
+    "payment",
+    "front-end",
+    "orders",
+    "user",
+    "catalogue-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-eacbf919ba": {
+   "harvest_s": 0.3544590473175049,
+   "chain": [
+    "carts",
+    "carts-db",
+    "user",
+    "orders",
+    "front-end"
+   ],
+   "propagation": [
+    "carts",
+    "orders",
+    "session-db",
+    "carts-db",
+    "front-end"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "front-end",
+    "carts-db",
+    "user",
+    "shipping",
+    "user-db",
+    "session-db",
+    "payment",
+    "queue-master",
+    "rabbitmq-exporter",
+    "catalogue",
+    "rabbitmq",
+    "orders-db",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "carts",
+    "front-end",
+    "orders",
+    "rabbitmq",
+    "user-db",
+    "payment",
+    "orders-db",
+    "user",
+    "catalogue",
+    "shipping",
+    "queue-master",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-eae5bba9c3": {
+   "harvest_s": 0.3673560619354248,
+   "chain": [
+    "catalogue",
+    "payment",
+    "orders",
+    "session-db"
+   ],
+   "propagation": [
+    "catalogue",
+    "payment",
+    "session-db",
+    "carts",
+    "orders"
+   ],
+   "zmax": [
+    "catalogue",
+    "payment",
+    "session-db",
+    "front-end",
+    "user",
+    "user-db",
+    "orders",
+    "carts",
+    "shipping",
+    "queue-master",
+    "orders-db",
+    "catalogue-db",
+    "carts-db",
+    "rabbitmq",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "payment",
+    "carts",
+    "queue-master",
+    "front-end",
+    "user",
+    "rabbitmq",
+    "session-db",
+    "orders",
+    "shipping",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-eb5e486acd": {
+   "harvest_s": 0.3017458915710449,
+   "chain": [
+    "catalogue",
+    "carts",
+    "user",
+    "shipping",
+    "payment"
+   ],
+   "propagation": [
+    "catalogue",
+    "carts",
+    "carts-db",
+    "shipping",
+    "orders"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "carts-db",
+    "carts",
+    "payment",
+    "session-db",
+    "user-db",
+    "shipping",
+    "catalogue",
+    "rabbitmq-exporter",
+    "orders-db",
+    "queue-master",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user",
+    "payment",
+    "carts-db",
+    "orders",
+    "orders-db",
+    "user-db",
+    "front-end",
+    "queue-master",
+    "shipping",
+    "carts",
+    "rabbitmq",
+    "catalogue",
+    "catalogue-db",
+    "session-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-ebb72cb3ab": {
+   "harvest_s": 0.4257972240447998,
+   "chain": [
+    "payment",
+    "shipping",
+    "user",
+    "session-db",
+    "orders"
+   ],
+   "propagation": [
+    "shipping",
+    "payment",
+    "user",
+    "session-db",
+    "orders"
+   ],
+   "zmax": [
+    "shipping",
+    "user",
+    "payment",
+    "orders",
+    "session-db",
+    "carts",
+    "catalogue",
+    "rabbitmq-exporter",
+    "orders-db",
+    "user-db",
+    "queue-master",
+    "front-end",
+    "carts-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "shipping",
+    "payment",
+    "user",
+    "catalogue",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "orders",
+    "queue-master",
+    "front-end",
+    "carts",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-ebe697bd9e": {
+   "harvest_s": 0.3474869728088379,
+   "chain": [
+    "catalogue",
+    "catalogue-db",
+    "front-end",
+    "user",
+    "orders"
+   ],
+   "propagation": [
+    "catalogue",
+    "catalogue-db",
+    "front-end",
+    "user",
+    "orders"
+   ],
+   "zmax": [
+    "front-end",
+    "catalogue",
+    "catalogue-db",
+    "user",
+    "carts",
+    "shipping",
+    "payment",
+    "orders",
+    "session-db",
+    "user-db",
+    "carts-db",
+    "queue-master",
+    "rabbitmq-exporter",
+    "orders-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "front-end",
+    "session-db",
+    "catalogue",
+    "catalogue-db",
+    "carts-db",
+    "user-db",
+    "rabbitmq",
+    "orders-db",
+    "shipping",
+    "carts",
+    "queue-master",
+    "payment",
+    "user",
+    "orders",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-f1a96982db": {
+   "harvest_s": 0.4065241813659668,
+   "chain": [
+    "carts",
+    "orders",
+    "user",
+    "session-db",
+    "payment"
+   ],
+   "propagation": [
+    "carts",
+    "session-db",
+    "orders",
+    "user",
+    "catalogue"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "shipping",
+    "queue-master",
+    "payment",
+    "user",
+    "front-end",
+    "catalogue",
+    "session-db",
+    "user-db",
+    "carts-db",
+    "rabbitmq-exporter",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "carts",
+    "carts-db",
+    "orders",
+    "shipping",
+    "user-db",
+    "user",
+    "front-end",
+    "payment",
+    "queue-master",
+    "session-db",
+    "catalogue",
+    "rabbitmq-exporter",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ]
+  },
+  "c-f488223089": {
+   "harvest_s": 0.390181303024292,
+   "chain": [
+    "user",
+    "orders",
+    "carts-db",
+    "catalogue",
+    "shipping"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "carts-db",
+    "catalogue",
+    "shipping"
+   ],
+   "zmax": [
+    "orders",
+    "user",
+    "catalogue",
+    "shipping",
+    "carts-db",
+    "session-db",
+    "carts",
+    "queue-master",
+    "front-end",
+    "payment",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db",
+    "orders-db",
+    "user-db"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "user",
+    "orders-db",
+    "carts-db",
+    "catalogue",
+    "orders",
+    "payment",
+    "carts",
+    "shipping",
+    "session-db",
+    "rabbitmq-exporter",
+    "front-end",
+    "queue-master",
+    "catalogue-db",
+    "rabbitmq"
+   ]
+  },
+  "c-f4e9fe8b8e": {
+   "harvest_s": 0.3253600597381592,
+   "chain": [
+    "orders",
+    "shipping",
+    "user",
+    "session-db",
+    "user-db"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "shipping",
+    "user",
+    "user-db"
+   ],
+   "zmax": [
+    "orders",
+    "queue-master",
+    "carts",
+    "user",
+    "shipping",
+    "user-db",
+    "front-end",
+    "payment",
+    "session-db",
+    "carts-db",
+    "catalogue",
+    "orders-db",
+    "catalogue-db",
+    "rabbitmq-exporter",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "user-db",
+    "user",
+    "orders",
+    "shipping",
+    "queue-master",
+    "orders-db",
+    "catalogue",
+    "front-end",
+    "carts",
+    "payment",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-f521935203": {
+   "harvest_s": 0.3223450183868408,
+   "chain": [
+    "catalogue",
+    "session-db",
+    "catalogue-db",
+    "user-db"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "catalogue-db",
+    "orders",
+    "carts"
+   ],
+   "zmax": [
+    "catalogue",
+    "catalogue-db",
+    "front-end",
+    "shipping",
+    "session-db",
+    "carts",
+    "rabbitmq-exporter",
+    "orders",
+    "user",
+    "payment",
+    "queue-master",
+    "carts-db",
+    "orders-db",
+    "user-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "catalogue",
+    "catalogue-db",
+    "session-db",
+    "user-db",
+    "orders-db",
+    "queue-master",
+    "carts",
+    "rabbitmq",
+    "front-end",
+    "user",
+    "shipping",
+    "payment",
+    "orders",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-f760823c04": {
+   "harvest_s": 0.3054850101470947,
+   "chain": [
+    "payment",
+    "user",
+    "orders",
+    "shipping",
+    "carts-db"
+   ],
+   "propagation": [
+    "orders",
+    "payment",
+    "user",
+    "shipping",
+    "carts-db"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "carts-db",
+    "carts",
+    "front-end",
+    "user",
+    "session-db",
+    "catalogue",
+    "queue-master",
+    "rabbitmq-exporter",
+    "user-db",
+    "rabbitmq",
+    "orders-db",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "carts-db",
+    "orders",
+    "user",
+    "orders-db",
+    "carts",
+    "shipping",
+    "user-db",
+    "catalogue",
+    "queue-master",
+    "front-end",
+    "rabbitmq",
+    "session-db",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-f7dcedc99f": {
+   "harvest_s": 0.3024880886077881,
+   "chain": [
+    "payment",
+    "orders",
+    "shipping",
+    "user",
+    "carts"
+   ],
+   "propagation": [
+    "payment",
+    "session-db",
+    "shipping",
+    "orders",
+    "user"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "shipping",
+    "user",
+    "carts",
+    "queue-master",
+    "session-db",
+    "user-db",
+    "front-end",
+    "carts-db",
+    "orders-db",
+    "catalogue",
+    "rabbitmq",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "orders",
+    "rabbitmq",
+    "orders-db",
+    "user-db",
+    "carts-db",
+    "carts",
+    "user",
+    "catalogue",
+    "front-end",
+    "shipping",
+    "queue-master",
+    "rabbitmq-exporter",
+    "session-db",
+    "catalogue-db"
+   ]
+  },
+  "c-f80611c617": {
+   "harvest_s": 0.393996000289917,
+   "chain": [
+    "orders",
+    "carts",
+    "shipping",
+    "session-db",
+    "front-end"
+   ],
+   "propagation": [
+    "orders",
+    "session-db",
+    "carts",
+    "shipping",
+    "front-end"
+   ],
+   "zmax": [
+    "orders",
+    "session-db",
+    "carts",
+    "front-end",
+    "payment",
+    "catalogue",
+    "orders-db",
+    "user-db",
+    "queue-master",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "shipping",
+    "carts-db",
+    "user",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "orders",
+    "carts-db",
+    "user-db",
+    "queue-master",
+    "orders-db",
+    "shipping",
+    "rabbitmq",
+    "catalogue",
+    "user",
+    "front-end",
+    "carts",
+    "catalogue-db",
+    "session-db",
+    "payment",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-f82f042870": {
+   "harvest_s": 0.34253716468811035,
+   "chain": [
+    "user",
+    "user-db",
+    "payment",
+    "orders",
+    "front-end"
+   ],
+   "propagation": [
+    "user",
+    "orders",
+    "user-db",
+    "front-end",
+    "payment"
+   ],
+   "zmax": [
+    "user",
+    "orders",
+    "front-end",
+    "catalogue",
+    "user-db",
+    "shipping",
+    "carts",
+    "rabbitmq-exporter",
+    "session-db",
+    "queue-master",
+    "payment",
+    "carts-db",
+    "orders-db",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "user-db",
+    "payment",
+    "user",
+    "front-end",
+    "orders",
+    "catalogue-db",
+    "orders-db",
+    "rabbitmq",
+    "shipping",
+    "carts-db",
+    "carts",
+    "queue-master",
+    "catalogue",
+    "rabbitmq-exporter",
+    "session-db"
+   ]
+  },
+  "c-f8d40b9589": {
+   "harvest_s": 0.358828067779541,
+   "chain": [
+    "catalogue",
+    "shipping",
+    "session-db",
+    "carts",
+    "front-end"
+   ],
+   "propagation": [
+    "catalogue",
+    "session-db",
+    "shipping",
+    "carts",
+    "orders"
+   ],
+   "zmax": [
+    "catalogue",
+    "carts",
+    "shipping",
+    "user",
+    "queue-master",
+    "front-end",
+    "session-db",
+    "rabbitmq-exporter",
+    "orders",
+    "payment",
+    "orders-db",
+    "user-db",
+    "carts-db",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "catalogue",
+    "carts",
+    "orders-db",
+    "payment",
+    "user-db",
+    "carts-db",
+    "user",
+    "rabbitmq",
+    "catalogue-db",
+    "shipping",
+    "queue-master",
+    "rabbitmq-exporter",
+    "front-end",
+    "orders",
+    "session-db"
+   ]
+  },
+  "c-fc6978ec87": {
+   "harvest_s": 0.35015416145324707,
+   "chain": [
+    "payment",
+    "orders",
+    "shipping",
+    "front-end",
+    "carts"
+   ],
+   "propagation": [
+    "payment",
+    "orders",
+    "shipping",
+    "carts",
+    "front-end"
+   ],
+   "zmax": [
+    "payment",
+    "orders",
+    "session-db",
+    "catalogue",
+    "carts",
+    "shipping",
+    "carts-db",
+    "front-end",
+    "queue-master",
+    "user-db",
+    "user",
+    "orders-db",
+    "rabbitmq-exporter",
+    "rabbitmq",
+    "catalogue-db"
+   ],
+   "sparql_meanshift": [
+    "payment",
+    "user",
+    "orders",
+    "user-db",
+    "orders-db",
+    "carts-db",
+    "queue-master",
+    "catalogue",
+    "shipping",
+    "front-end",
+    "session-db",
+    "rabbitmq",
+    "carts",
+    "catalogue-db",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-fd54e0824c": {
+   "harvest_s": 0.28438401222229004,
+   "chain": [
+    "carts",
+    "front-end",
+    "orders",
+    "carts-db",
+    "shipping"
+   ],
+   "propagation": [
+    "orders",
+    "carts",
+    "front-end",
+    "carts-db",
+    "shipping"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "front-end",
+    "carts-db",
+    "queue-master",
+    "session-db",
+    "user-db",
+    "user",
+    "payment",
+    "shipping",
+    "catalogue",
+    "orders-db",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "orders",
+    "carts",
+    "front-end",
+    "user",
+    "user-db",
+    "shipping",
+    "orders-db",
+    "catalogue",
+    "payment",
+    "rabbitmq",
+    "catalogue-db",
+    "session-db",
+    "queue-master",
+    "rabbitmq-exporter"
+   ]
+  },
+  "c-ff7580a952": {
+   "harvest_s": 0.28316187858581543,
+   "chain": [
+    "carts",
+    "orders",
+    "shipping",
+    "carts-db",
+    "user"
+   ],
+   "propagation": [
+    "carts",
+    "orders",
+    "shipping",
+    "user",
+    "carts-db"
+   ],
+   "zmax": [
+    "carts",
+    "orders",
+    "shipping",
+    "catalogue",
+    "user",
+    "payment",
+    "front-end",
+    "carts-db",
+    "queue-master",
+    "session-db",
+    "user-db",
+    "orders-db",
+    "rabbitmq-exporter",
+    "catalogue-db",
+    "rabbitmq"
+   ],
+   "sparql_meanshift": [
+    "carts-db",
+    "payment",
+    "carts",
+    "orders",
+    "catalogue",
+    "shipping",
+    "rabbitmq",
+    "front-end",
+    "user-db",
+    "orders-db",
+    "user",
+    "catalogue-db",
+    "session-db",
+    "queue-master",
+    "rabbitmq-exporter"
+   ]
+  }
+ },
+ "labels": {
+  "c-bc159c2c3c": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705596179,
+   "incident": "INC-BC159C",
+   "traces": false
+  },
+  "c-5f82975d89": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705676689,
+   "incident": "INC-5F8297",
+   "traces": false
+  },
+  "c-b87181b8cb": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705678280,
+   "incident": "INC-B87181",
+   "traces": false
+  },
+  "c-fd54e0824c": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705662624,
+   "incident": "INC-FD54E0",
+   "traces": false
+  },
+  "c-bad7972e0e": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705725124,
+   "incident": "INC-BAD797",
+   "traces": false
+  },
+  "c-c84e68bc3d": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705726713,
+   "incident": "INC-C84E68",
+   "traces": false
+  },
+  "c-c67b895315": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705817948,
+   "incident": "INC-C67B89",
+   "traces": false
+  },
+  "c-ff7580a952": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705683324,
+   "incident": "INC-FF7580",
+   "traces": false
+  },
+  "c-221c1fe931": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705720322,
+   "incident": "INC-221C1F",
+   "traces": false
+  },
+  "c-5bb70564df": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705664209,
+   "incident": "INC-5BB705",
+   "traces": false
+  },
+  "c-eacbf919ba": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705728673,
+   "incident": "INC-EACBF9",
+   "traces": false
+  },
+  "c-d856e0a00e": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705730263,
+   "incident": "INC-D856E0",
+   "traces": false
+  },
+  "c-1735bd7168": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705845578,
+   "incident": "INC-1735BD",
+   "traces": false
+  },
+  "c-bab17bc9a9": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705679876,
+   "incident": "INC-BAB17B",
+   "traces": false
+  },
+  "c-f1a96982db": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705681731,
+   "incident": "INC-F1A969",
+   "traces": false
+  },
+  "c-65b4f55021": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705632937,
+   "incident": "INC-65B4F5",
+   "traces": false
+  },
+  "c-dff737ef5d": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705721929,
+   "incident": "INC-DFF737",
+   "traces": false
+  },
+  "c-1fc7315d30": {
+   "suite": "RE2-SS",
+   "root": "carts",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705723534,
+   "incident": "INC-1FC731",
+   "traces": false
+  },
+  "c-ea3b93d48f": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705600751,
+   "incident": "INC-EA3B93",
+   "traces": false
+  },
+  "c-bdc276e696": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705697873,
+   "incident": "INC-BDC276",
+   "traces": false
+  },
+  "c-f8d40b9589": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705699341,
+   "incident": "INC-F8D40B",
+   "traces": false
+  },
+  "c-f521935203": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705640134,
+   "incident": "INC-F52193",
+   "traces": false
+  },
+  "c-cd38dda759": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705709883,
+   "incident": "INC-CD38DD",
+   "traces": false
+  },
+  "c-1c26d3422b": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705711624,
+   "incident": "INC-1C26D3",
+   "traces": false
+  },
+  "c-9df5da4c1e": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705636944,
+   "incident": "INC-9DF5DA",
+   "traces": false
+  },
+  "c-d19486f6e1": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705704008,
+   "incident": "INC-D19486",
+   "traces": false
+  },
+  "c-b1e8720961": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705705477,
+   "incident": "INC-B1E872",
+   "traces": false
+  },
+  "c-e6b806cb19": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705602312,
+   "incident": "INC-E6B806",
+   "traces": false
+  },
+  "c-ebe697bd9e": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705713092,
+   "incident": "INC-EBE697",
+   "traces": false
+  },
+  "c-29013073e4": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705714561,
+   "incident": "INC-290130",
+   "traces": false
+  },
+  "c-064f8949c0": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705819416,
+   "incident": "INC-064F89",
+   "traces": false
+  },
+  "c-6219200c54": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705700811,
+   "incident": "INC-621920",
+   "traces": false
+  },
+  "c-8a8acc3a2e": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705702279,
+   "incident": "INC-8A8ACC",
+   "traces": false
+  },
+  "c-eae5bba9c3": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705638535,
+   "incident": "INC-EAE5BB",
+   "traces": false
+  },
+  "c-6cfda2c82f": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705706946,
+   "incident": "INC-6CFDA2",
+   "traces": false
+  },
+  "c-bc898a979c": {
+   "suite": "RE2-SS",
+   "root": "catalogue",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705708414,
+   "incident": "INC-BC898A",
+   "traces": false
+  },
+  "c-6b49dc3cba": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705605431,
+   "incident": "INC-6B49DC",
+   "traces": false
+  },
+  "c-0a008a7608": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705731846,
+   "incident": "INC-0A008A",
+   "traces": false
+  },
+  "c-0794fee4f8": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705733437,
+   "incident": "INC-0794FE",
+   "traces": false
+  },
+  "c-ebb72cb3ab": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705644992,
+   "incident": "INC-EBB72C",
+   "traces": false
+  },
+  "c-49b5cf388b": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705743799,
+   "incident": "INC-49B5CF",
+   "traces": false
+  },
+  "c-15700773fd": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705745388,
+   "incident": "INC-157007",
+   "traces": false
+  },
+  "c-2c481ec2ae": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705822351,
+   "incident": "INC-2C481E",
+   "traces": false
+  },
+  "c-1ce8546ab3": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705823480,
+   "incident": "INC-1CE854",
+   "traces": false
+  },
+  "c-f80611c617": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705848483,
+   "incident": "INC-F80611",
+   "traces": false
+  },
+  "c-ae5689a110": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705607010,
+   "incident": "INC-AE5689",
+   "traces": false
+  },
+  "c-c61e87875b": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705746979,
+   "incident": "INC-C61E87",
+   "traces": false
+  },
+  "c-0820bc493c": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705748572,
+   "incident": "INC-0820BC",
+   "traces": false
+  },
+  "c-f4e9fe8b8e": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705820883,
+   "incident": "INC-F4E9FE",
+   "traces": false
+  },
+  "c-cf1f3321d2": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705735025,
+   "incident": "INC-CF1F33",
+   "traces": false
+  },
+  "c-1a3ec8165d": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705736994,
+   "incident": "INC-1A3EC8",
+   "traces": false
+  },
+  "c-f488223089": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705643392,
+   "incident": "INC-F48822",
+   "traces": false
+  },
+  "c-52f9bce34b": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705740236,
+   "incident": "INC-52F9BC",
+   "traces": false
+  },
+  "c-213252fb43": {
+   "suite": "RE2-SS",
+   "root": "orders",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705741830,
+   "incident": "INC-213252",
+   "traces": false
+  },
+  "c-fc6978ec87": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705610176,
+   "incident": "INC-FC6978",
+   "traces": false
+  },
+  "c-140b34b777": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705753762,
+   "incident": "INC-140B34",
+   "traces": false
+  },
+  "c-f7dcedc99f": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705755357,
+   "incident": "INC-F7DCED",
+   "traces": false
+  },
+  "c-24bf9c6ee0": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705650625,
+   "incident": "INC-24BF9C",
+   "traces": false
+  },
+  "c-a89dbccd54": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705766874,
+   "incident": "INC-A89DBC",
+   "traces": false
+  },
+  "c-1fd5c34686": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705768845,
+   "incident": "INC-1FD5C3",
+   "traces": false
+  },
+  "c-790a38c65a": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705647420,
+   "incident": "INC-790A38",
+   "traces": false
+  },
+  "c-0320c9b146": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705760513,
+   "incident": "INC-0320C9",
+   "traces": false
+  },
+  "c-977716480a": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705762102,
+   "incident": "INC-977716",
+   "traces": false
+  },
+  "c-c161e1ce9d": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705611754,
+   "incident": "INC-C161E1",
+   "traces": false
+  },
+  "c-10b772fdf9": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705770439,
+   "incident": "INC-10B772",
+   "traces": false
+  },
+  "c-107547061e": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705773928,
+   "incident": "INC-107547",
+   "traces": false
+  },
+  "c-99cc74825f": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705824978,
+   "incident": "INC-99CC74",
+   "traces": false
+  },
+  "c-cd43e109ea": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705756954,
+   "incident": "INC-CD43E1",
+   "traces": false
+  },
+  "c-f760823c04": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705758542,
+   "incident": "INC-F76082",
+   "traces": false
+  },
+  "c-9ef8613d59": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705649020,
+   "incident": "INC-9EF861",
+   "traces": false
+  },
+  "c-c923c89e66": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705763692,
+   "incident": "INC-C923C8",
+   "traces": false
+  },
+  "c-ac23b6db38": {
+   "suite": "RE2-SS",
+   "root": "payment",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705765284,
+   "incident": "INC-AC23B6",
+   "traces": false
+  },
+  "c-eb5e486acd": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "cpu",
+   "rep": 1,
+   "inject": 1705614889,
+   "incident": "INC-EB5E48",
+   "traces": false
+  },
+  "c-884762d3c4": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "cpu",
+   "rep": 2,
+   "inject": 1705778631,
+   "incident": "INC-884762",
+   "traces": false
+  },
+  "c-91a4f9c340": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "cpu",
+   "rep": 3,
+   "inject": 1705780240,
+   "incident": "INC-91A4F9",
+   "traces": false
+  },
+  "c-5d60431a47": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "delay",
+   "rep": 1,
+   "inject": 1705656234,
+   "incident": "INC-5D6043",
+   "traces": false
+  },
+  "c-6ed16da568": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "delay",
+   "rep": 2,
+   "inject": 1705792232,
+   "incident": "INC-6ED16D",
+   "traces": false
+  },
+  "c-14125add2c": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "delay",
+   "rep": 3,
+   "inject": 1705793827,
+   "incident": "INC-14125A",
+   "traces": false
+  },
+  "c-dc02f921b1": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "disk",
+   "rep": 1,
+   "inject": 1705653041,
+   "incident": "INC-DC02F9",
+   "traces": false
+  },
+  "c-4f54e133f0": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "disk",
+   "rep": 2,
+   "inject": 1705785441,
+   "incident": "INC-4F54E1",
+   "traces": false
+  },
+  "c-c3ba38139f": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "disk",
+   "rep": 3,
+   "inject": 1705787036,
+   "incident": "INC-C3BA38",
+   "traces": false
+  },
+  "c-4d28515b0b": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "loss",
+   "rep": 1,
+   "inject": 1705616460,
+   "incident": "INC-4D2851",
+   "traces": false
+  },
+  "c-d11d978e66": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "loss",
+   "rep": 2,
+   "inject": 1705795419,
+   "incident": "INC-D11D97",
+   "traces": false
+  },
+  "c-7b2f8b1175": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "loss",
+   "rep": 3,
+   "inject": 1705796990,
+   "incident": "INC-7B2F8B",
+   "traces": false
+  },
+  "c-5dac0cd3c5": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "mem",
+   "rep": 1,
+   "inject": 1705826446,
+   "incident": "INC-5DAC0C",
+   "traces": false
+  },
+  "c-a84a90545d": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "mem",
+   "rep": 2,
+   "inject": 1705782233,
+   "incident": "INC-A84A90",
+   "traces": false
+  },
+  "c-8070789451": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "mem",
+   "rep": 3,
+   "inject": 1705783825,
+   "incident": "INC-807078",
+   "traces": false
+  },
+  "c-bcbbd4529d": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "socket",
+   "rep": 1,
+   "inject": 1705654636,
+   "incident": "INC-BCBBD4",
+   "traces": false
+  },
+  "c-01781f30fe": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "socket",
+   "rep": 2,
+   "inject": 1705788652,
+   "incident": "INC-01781F",
+   "traces": false
+  },
+  "c-f82f042870": {
+   "suite": "RE2-SS",
+   "root": "user",
+   "fault": "socket",
+   "rep": 3,
+   "inject": 1705790633,
+   "incident": "INC-F82F04",
+   "traces": false
+  }
+ }
+}
