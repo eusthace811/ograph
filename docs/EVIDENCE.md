@@ -1261,3 +1261,7 @@ Per fault on Train Ticket, disk scores 0.93 and loss 0.40. On Sock Shop, delay s
 On Sock Shop, faults on orders and user account for 11 of 14 misses. On RE3-OB, `frontend` itself wins all 7 misses on its error metric.
 
 **Next.** The causes above are candidates for a ranking lane. That lane needs its own gate. This lane read Train Ticket's misses, so the suite is no longer untouched: a lane that tunes on it should tune on rep 1 and hold out reps 2-3. RE3-SS (30 cases) and RE3-TT (30 cases, with traces) are the next suites to add.
+
+## Train Ticket tie-break (`tt-ranking.txt`, `tt-ranking/`)
+
+The gate was committed before the held run. Candidate: when two applications tie on score and one depends on the other, the caller ranks below the callee, before the breadth and onset tie-breaks. Developed on RE2-TT rep 1 only (16/30 to 20/30). Held out, RE2-TT reps 2-3 went from 39/60 to 44/60 (6 newly right, 1 newly wrong, sign test p = 0.125, short of the 0.05 the gate required), and RE2-OB lost 2 cases for 1 gained, so the change is reverted. Sock Shop gained 4 and lost none, and the distractor held suite gained 2. Both RE2-OB regressions are network faults on checkoutservice whose callees go anomalous after it, one of them 282 s later, so "a caller does not make its callee anomalous" is false there. Every RCAEval suite has now been seen with this change, so a version restricted to near-simultaneous onsets needs fresh held-out data.
