@@ -80,3 +80,16 @@ build 25014cb's per-case results in merged-14/h2h:
     25014cb 4.01 ms): the build that runs second opens about 0.6 ms slower, and the open path
     has no code change since 25014cb (store.rs changed only lock sharing and the sync after a
     new store's rename).
+
+After the rounds (2026-11-29):
+  - Proposed, then not done: dating write-ups by when git first added them, in place of the
+    incident ids they name. code_eval.py commits its write-ups on the day it runs, after the
+    incidents it dates in May 2026, and a repository that migrated or squashed its docs does
+    the same, so every past write-up would be withheld. The id rule never withholds a write-up
+    of an earlier incident, so it stays.
+  - The OTLP probe's four guards (array cut off, text that only looks like JSON, truncated first
+    request, pretty-printed request) are one rule now: OTLP when the text starts as JSON and
+    names resourceSpans or resourceLogs in its first 4 KB, then read strictly. Every otlp test
+    passes unchanged; OTLP parity 90 cases, 0 differ; RE2-OB, RE2-SS, RE3-OB and RE2-TT ranked
+    lists of all four methods identical in every case; demo INC-5377 ledger-db first; a
+    [timestamp] plain-text log still harvests.

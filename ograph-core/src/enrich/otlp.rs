@@ -143,35 +143,21 @@ fn service(r: &Resource) -> Option<String> {
 }
 
 /// The requests of an OTLP file that parse, and an empty `Flat` that counts them; nothing when
-/// its first record holds neither resourceSpans nor resourceLogs.
+/// the file is not OTLP. A file is OTLP when it starts as JSON and names `resourceSpans` or
+/// `resourceLogs` in its first 4 KB, which a pretty-printed request does on a later line. It
+/// is then read strictly: a request that does not parse, such as a last line still being
+/// written, is left out and counted, and a file with none readable, or an array cut off, fails,
+/// so the harvest keeps what it read from it last time.
 fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, Flat)>> {
-    if !text.trim_start().starts_with(['[', '{']) {
-        return Ok(None);
-    }
-    let records = match super::json_record_texts(text) {
-        Ok(records) => records,
-        // An array of records cut off mid-write fails the file; text that only looks like an
-        // array, such as `[10:00:00] ERROR ...`, is not OTLP.
-        Err(e) if text.trim_start()[1..].trim_start().starts_with('{') => return Err(e),
-        Err(_) => return Ok(None),
-    };
-    let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
-    // A first request still being written fails the file rather than reading as flat lines. Its
-    // key may be on a later line when the request is pretty-printed.
     let head = text.get(..text.len().min(4096)).unwrap_or(text);
-    let [spans, logs] = match super::json_fields(first, ["resourceSpans", "resourceLogs"]) {
-        Ok(fields) => fields,
-        Err(e) if head.contains("\"resourceSpans\"") || head.contains("\"resourceLogs\"") => return Err(e),
-        Err(_) => return Ok(None),
-    };
-    if spans.is_none() && logs.is_none() {
+    if !text.trim_start().starts_with(['[', '{']) || !(head.contains("\"resourceSpans\"") || head.contains("\"resourceLogs\"")) {
         return Ok(None);
     }
+    let records = super::json_record_texts(text)?;
     let n = records.len();
     let good: Vec<Request> = records.iter().filter_map(|r| serde_json::from_str(r).ok()).collect();
-    // With none readable the file fails, so the harvest keeps what it read from it last time.
     if good.is_empty() {
-        serde_json::from_str::<Request>(records[0])?;
+        serde_json::from_str::<Request>(records.first().copied().unwrap_or_default())?;
     }
     let f = Flat { lines: String::new(), read: 0, skipped: 0, requests: n, bad_requests: n - good.len() };
     Ok(Some((good, f)))
