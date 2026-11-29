@@ -155,6 +155,7 @@ A record an event source cannot use is left out and counted: alerts, deployments
 
 **OTLP/JSON.** A `traces` or `logs` source also reads OpenTelemetry's JSON encoding: the collector file exporter's lines (one export request per line) or one request document. ograph tells it from the flat format by its first record, which holds `resourceSpans` or `resourceLogs`. ograph does not read OTLP metrics or OTLP protobuf.
 
+- An export request that is not valid OTLP/JSON, such as a last line the exporter is still writing, is left out and counted. A file with none readable fails, and the harvest keeps what it read from it last time.
 - The service is the resource attribute `service.name`, else `host.name`. A span or log record with neither, or with no time, is left out and counted.
 - Times are the nanosecond strings `startTimeUnixNano` and `endTimeUnixNano`, kept to the millisecond. A log record whose `timeUnixNano` is 0 or missing takes `observedTimeUnixNano`.
 - A span fails when `status.code` is 2 (ERROR). A log record is error-like when `severityNumber` is 17 to 24 or `severityText` starts with ERROR or FATAL. The error words of the flat format still apply to the message.

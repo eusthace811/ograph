@@ -212,6 +212,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     let text = super::read_text(path)?;
     let otlp = super::otlp::logs(&text)?;
     if let Some(f) = &otlp {
+        b.skipped(f.bad_requests, f.requests, "OTLP export requests", "not valid OTLP/JSON");
         b.skipped(f.skipped, f.read, "OTLP log records", "no service.name or host.name resource attribute, or no timeUnixNano or observedTimeUnixNano");
     }
     let text = otlp.as_ref().map_or(text.as_str(), |f| f.lines.as_str());
@@ -417,6 +418,7 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let text = super::read_text(path)?;
     let otlp = super::otlp::spans(&text)?;
     if let Some(f) = &otlp {
+        b.skipped(f.bad_requests, f.requests, "OTLP export requests", "not valid OTLP/JSON");
         b.skipped(f.skipped, f.read, "spans", "no service.name or host.name resource attribute, or no startTimeUnixNano");
     }
     let records = json_record_texts(otlp.as_ref().map_or(text.as_str(), |f| f.lines.as_str()))?;

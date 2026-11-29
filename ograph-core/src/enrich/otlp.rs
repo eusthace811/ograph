@@ -11,6 +11,10 @@ pub struct Flat {
     pub lines: String,
     pub read: usize,
     pub skipped: usize,
+    /// Export requests in the file, and those left out as not valid OTLP/JSON, such as a last
+    /// line the exporter is still writing.
+    pub requests: usize,
+    pub bad_requests: usize,
 }
 
 #[derive(Deserialize, Default)]
@@ -138,9 +142,9 @@ fn service(r: &Resource) -> Option<String> {
     ["service.name", "host.name"].iter().find_map(|k| any_text(attr(&r.attributes, k)?).filter(|s| !s.trim().is_empty()))
 }
 
-/// The requests of an OTLP file, or nothing when its first record holds neither resourceSpans
-/// nor resourceLogs.
-fn requests(text: &str) -> serde_json::Result<Option<Vec<Request>>> {
+/// The requests of an OTLP file that parse, with how many it holds and how many do not parse;
+/// nothing when its first record holds neither resourceSpans nor resourceLogs.
+fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, usize, usize)>> {
     // Text that only looks like JSON, such as `[10:00:00] ERROR ...`, is not OTLP.
     let Ok(records) = super::json_record_texts(text) else { return Ok(None) };
     let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
@@ -148,7 +152,14 @@ fn requests(text: &str) -> serde_json::Result<Option<Vec<Request>>> {
     if spans.is_none() && logs.is_none() {
         return Ok(None);
     }
-    records.into_iter().map(serde_json::from_str).collect::<serde_json::Result<_>>().map(Some)
+    let n = records.len();
+    let good: Vec<Request> = records.iter().filter_map(|r| serde_json::from_str(r).ok()).collect();
+    // With none readable the file fails, so the harvest keeps what it read from it last time.
+    if good.is_empty() {
+        serde_json::from_str::<Request>(records[0])?;
+    }
+    let bad = n - good.len();
+    Ok(Some((good, n, bad)))
 }
 
 fn push(out: &mut String, line: Value) {
@@ -158,8 +169,8 @@ fn push(out: &mut String, line: Value) {
 
 /// Spans as `traces` lines.
 pub fn spans(text: &str) -> serde_json::Result<Option<Flat>> {
-    let Some(requests) = requests(text)? else { return Ok(None) };
-    let mut f = Flat { lines: String::new(), read: 0, skipped: 0 };
+    let Some((requests, n, bad)) = requests(text)? else { return Ok(None) };
+    let mut f = Flat { lines: String::new(), read: 0, skipped: 0, requests: n, bad_requests: bad };
     for rs in requests.iter().flat_map(|r| &r.resource_spans) {
         let svc = service(&rs.resource);
         for s in rs.scope_spans.iter().flat_map(|ss| &ss.spans) {
@@ -203,8 +214,8 @@ fn level(r: &LogRecord) -> Option<String> {
 /// Log records, and the exception events of spans, as `logs` lines. A record without a time
 /// of its own takes the time the collector observed it.
 pub fn logs(text: &str) -> serde_json::Result<Option<Flat>> {
-    let Some(requests) = requests(text)? else { return Ok(None) };
-    let mut f = Flat { lines: String::new(), read: 0, skipped: 0 };
+    let Some((requests, n, bad)) = requests(text)? else { return Ok(None) };
+    let mut f = Flat { lines: String::new(), read: 0, skipped: 0, requests: n, bad_requests: bad };
     let line = |f: &mut Flat, svc: &Option<String>, ts: Option<i64>, message: String, level: Option<String>| {
         f.read += 1;
         let (Some(svc), Some(ts)) = (svc, ts) else {
@@ -267,6 +278,15 @@ mod tests {
             json!({"trace_id": "t", "span_id": "b", "parent_span_id": "a", "service": "pay", "start_ms": 1795386000123i64, "duration_us": 1500.0, "status": 2}),
             json!({"trace_id": null, "span_id": "c", "parent_span_id": null, "service": "db-1", "start_ms": 1795386000000i64, "duration_us": 0.0, "status": null}),
         ]);
+    }
+
+    #[test]
+    fn a_half_written_last_request_is_left_out_and_counted() {
+        let rec = json!({"timeUnixNano": "1795386000000000000", "severityNumber": 17, "body": {"stringValue": "pool exhausted"}});
+        let req = json!({"resourceLogs": [{"resource": resource(json!([{"key": "service.name", "value": {"stringValue": "pay"}}])), "scopeLogs": [{"logRecords": [rec]}]}]});
+        let f = logs(&format!("{req}\n{{\"resourceLogs\": [{{\"reso")).unwrap().unwrap();
+        assert_eq!((f.requests, f.bad_requests, lines(&f).len()), (2, 1, 1));
+        assert!(logs(r#"{"resourceLogs": 7}"#).is_err());
     }
 
     #[test]
