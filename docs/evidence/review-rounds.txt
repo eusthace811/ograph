@@ -39,3 +39,44 @@ the integration build's per-case results in merged-14/h2h:
   Demo INC-5377 ranks ledger-db first (0.944).
   crash_harvest.py 200 rounds: 141 killed before exit, 0 failed, 21 kill points: PASS.
   cargo test --workspace --release and clippy clean.
+
+Rounds 6-10 (2026-11-29), with a stricter bar: change only a finding with a concrete failure,
+reproduced on the release binary where it could be, whose fix cannot move a ranking.
+
+Fixed (54e73ef..ca42113):
+  - A pretty-printed OTLP request cut off mid-write read as plain lines (the round-3 guard looked
+    for the OTLP key on the first line, "{"); the start of the text is checked now.
+  - The crash test's poll for the short-lived .new file falls back to the store, so it cannot
+    hang on a missed window.
+  - ograph code leaked the incident's own postmortem, reproduced with the release binary and
+    ogrep 0.4.1, in four ways, each closed: (1) through `files`, since ogrep --about ranks prose
+    (it put the postmortem first, "confident"); (2) for a code source in a git subdirectory,
+    since --similar-incidents gives paths from the repository top, which ograph doubled and
+    could not read; (3) a write-up elsewhere in the repository, outside the code source, kept a
+    path that does not exist (now not listed); (4) a postmortem filed under its incident's id in
+    its file or folder name. files_confidence is left out only when ogrep's first file is
+    withheld.
+
+Not changed, with the reason: MCP descriptions repeat the 5 and 200 the code sets (no behaviour);
+a counter-named gauge such as db_connection_count (heuristic edge); chronic marks across log
+files whose first lines differ (annotation only, no score or rank); the bundle arm's budget
+retry (arm reverted); --reps with --sample (no recorded run mixes them); OTLP explicit nulls
+(rare in exports); --top returning fewer files after withholding; one-digit incident ids
+(the id rule is deliberate); write-ups listed twice when one code source is inside another
+(files already did; leaks nothing).
+
+Full eval and benchmark on ca42113 (binaries copied before the runs), against the integration
+build 25014cb's per-case results in merged-14/h2h:
+  RCAEval chain AC@1: RE2-OB 84/90, RE2-SS 76/90, RE3-OB 23/30, RE2-TT 55/90. Ranked lists of
+    chain, propagation, zmax and sparql_meanshift identical in every case of every suite.
+  chain_calibration: 275 rows identical (top, conf, margin); held 210 cases AC@1 0.948.
+  similar_eval 82/89, held 59/60. OTLP parity 90 cases, 0 differ. skill_coverage PASS.
+  crash_harvest.py 200 rounds: 157 killed before exit, 0 failed, 20 kill points: PASS.
+  gateway_eval PASS. SHACL core 98/98. known_at_gate PASSED. pi and MCP contracts PASS.
+  Demo INC-5377: ledger-db first (0.944). cargo test --workspace --release and clippy clean.
+  store_ab.py, 5 runs per build taking turns, 25014cb against ca42113: load 13.0 s / 12.7 s,
+    W1/W2/W3 SPARQL and native, re-harvests and size within 2%, 0 mismatches. open read 1.19x
+    and 1.20x in two runs; with the builds' order swapped it read 0.86x (ca42113 3.44 ms,
+    25014cb 4.01 ms): the build that runs second opens about 0.6 ms slower, and the open path
+    has no code change since 25014cb (store.rs changed only lock sharing and the sync after a
+    new store's rename).
