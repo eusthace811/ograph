@@ -1,7 +1,8 @@
 //! The native paths behind `before` (correlate::candidates over Snapshot::events_on) and `blast`
 //! (correlate::upstream) against equivalent SPARQL on random small stores, now and in a
 //! --known-at view, and that SPARQL against Oxigraph (docs/evidence/robustness.txt, part P).
-//! OGRAPH_PROP_SEED=<seed> runs one case; OGRAPH_PROP_CASES=<n> sets how many.
+//! OGRAPH_PROP_SEED=<seed> runs one case; OGRAPH_PROP_CASES=<n> sets how many (1,000 in a
+//! release build, the gate's count, and 100 in a debug build, which CI's `./x test` runs).
 
 use ograph_core::correlate::{self, Ids, Settings};
 use ograph_core::store::{GraphSel, Snapshot, Store};
@@ -371,7 +372,7 @@ fn native_paths_answer_as_sparql_does_on_random_stores() {
     std::fs::create_dir_all(&dir).unwrap();
     let seeds: Vec<u64> = match std::env::var("OGRAPH_PROP_SEED") {
         Ok(s) => vec![s.parse().unwrap()],
-        Err(_) => (0..std::env::var("OGRAPH_PROP_CASES").map_or(1000, |n| n.parse().unwrap())).collect(),
+        Err(_) => (0..std::env::var("OGRAPH_PROP_CASES").map_or(if cfg!(debug_assertions) { 100 } else { 1000 }, |n| n.parse().unwrap())).collect(),
     };
     let mut tally = Tally::default();
     for &seed in &seeds {

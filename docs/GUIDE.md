@@ -14,7 +14,7 @@ ograph and, if it is missing, ogrep into `~/.local/bin` (`~/bin` in Git Bash):
 curl -fsSL https://raw.githubusercontent.com/eusthace811/ograph/main/install.sh | sh
 ```
 
-Where downloaded executables are not allowed, build from source with Rust 1.85 or newer. ograph
+Where downloaded executables are not allowed, build from source with Rust 1.90 or newer. ograph
 is pure Rust, so no C compiler is needed. On Windows, rustup's MSVC toolchain also needs the
 Visual Studio Build Tools for the linker.
 

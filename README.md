@@ -16,7 +16,7 @@ Install a prebuilt release on Linux, macOS or Windows (Git Bash). It also instal
 curl -fsSL https://raw.githubusercontent.com/eusthace811/ograph/main/install.sh | sh
 ```
 
-Or build from source, where downloaded executables are not allowed. That needs Rust 1.85+ and `ogrep` (`cargo install --locked --git https://github.com/eusthace811/ogrep ogrep-cli`):
+Or build from source, where downloaded executables are not allowed. That needs Rust 1.90+ and `ogrep` (`cargo install --locked --git https://github.com/eusthace811/ogrep ogrep-cli`):
 
 ```sh
 ./x doctor          # checks cargo, the crate registry (Artifactory on a corporate network) and ogrep

@@ -200,7 +200,9 @@ fn create(path: &Path, init: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     if path.exists() {
         return Ok(());
     }
-    let tmp = path.with_added_extension("new");
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".new");
+    let tmp = std::path::PathBuf::from(tmp);
     match std::fs::remove_file(&tmp) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
         _ => {}
@@ -210,7 +212,7 @@ fn create(path: &Path, init: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     Ok(())
 }
 
-fn open_n<'t,K: redb::Key + 'static, V: redb::Value + 'static, const N: usize>(
+fn open_n<'t, K: redb::Key + 'static, V: redb::Value + 'static, const N: usize>(
     txn: &'t WriteTransaction,
     defs: [TableDefinition<K, V>; N],
 ) -> Result<[Table<'t, K, V>; N]> {
