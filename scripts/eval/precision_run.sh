@@ -15,6 +15,6 @@ for pair in re2ob:data/rcaeval-cases re2ss:data/rcaeval-ss re2tt:data/rcaeval-tt
             dist-dev:target/distractors-dev dist-held:target/distractors-held; do
   name=${pair%%:*}; src=${pair#*:}
   [ -d "$WORK/$name" ] || python3 scripts/eval/mirror_cases.py --cases "$src" --out "$WORK/$name" >/dev/null
-  python3 scripts/eval/rcaeval_score.py --bin "$BIN" --cases "$WORK/$name" --modes chain --jobs 8 $REUSE --out "$WORK/$name.json" > "$WORK/$name-score.txt"
+  python3 scripts/eval/rcaeval_score.py --bin "$BIN" --cases "$WORK/$name" --modes chain --jobs "${JOBS:-8}" $REUSE --out "$WORK/$name.json" > "$WORK/$name-score.txt"
   echo "$name $(grep -m1 '| chain |' "$WORK/$name-score.txt")"
 done

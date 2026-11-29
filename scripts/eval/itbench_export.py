@@ -31,7 +31,12 @@ input formats and a `.ograph/config.toml`. ground_truth.yaml is read only to wri
   A scenario with no alert at all opens at its last metric point and goes to unscored.json, as
   does one whose ground truth names no demo service.
 
-k8s_objects_raw.tsv and the other Kubernetes events have no ograph source and are not exported.
+- k8s-events.tsv (only with --k8s-events): k8s_events_raw.tsv without the rows about chaos-mesh
+  objects (the fault injector's experiments, schedules and per-pod records, whose names state the
+  fault and its target), read by a `k8s_events` source. Without the flag the export is the
+  baseline's, byte for byte.
+
+k8s_objects_raw.tsv has no ograph source and is not exported.
 
 The catalog is scripts/eval/fixtures/otel-demo/catalog-info.yaml, installed as a one-commit git
 repository under data/fixtures/otel-demo/, as rcaeval_export.py installs its fixtures (that
@@ -39,7 +44,7 @@ module needs pyarrow at import, so its install_fixture is repeated here).
 
 Usage: itbench_export.py --data data/itbench/snapshots/sre/v0.2-B96DF826-4BB2-4B62-97AB-6D84254C53D7
                          --out data/itbench-cases [--jobs 4] [--only Scenario-1,Scenario-2]
-                         [--open first-alert|snapshot-end]
+                         [--open first-alert|snapshot-end] [--k8s-events]
 Reads ground_truth.yaml with PyYAML when it is installed, else with the system ruby.
 """
 import argparse, concurrent.futures as cf, csv, datetime as dt, hashlib, json, pathlib, re, shutil, subprocess
@@ -343,7 +348,23 @@ def deployments(case):
     return out
 
 
-def export(case, out, catalog, open_at):
+def k8s_events(case, path):
+    """The event rows, less those that name a chaos-mesh object; returns how many were kept."""
+    kept = 0
+    with open(case / "k8s_events_raw.tsv", newline="") as src, open(path, "w", newline="") as dst:
+        r = csv.reader(src, delimiter="\t")
+        w = csv.writer(dst, delimiter="\t", lineterminator="\n")
+        head = next(r)
+        body = head.index("Body")
+        w.writerow(head)
+        for row in r:
+            if "chaos-mesh.org" in row[body]:
+                continue
+            w.writerow(row); kept += 1
+    return kept
+
+
+def export(case, out, catalog, open_at, with_k8s=False):
     cid = "c-" + hashlib.sha256(case.name.encode()).hexdigest()[:10]
     lab = label(case / "ground_truth.yaml")
     d = out / cid
@@ -366,6 +387,10 @@ def export(case, out, catalog, open_at):
     (d / "incidents.json").write_text(json.dumps([inc]))
     sources = [("catalog", str(catalog)), ("incidents", "incidents.json"), ("alerts", "alerts.json"),
                ("deployments", "deployments.jsonl"), ("logs", "logs.jsonl"), ("metrics", "metrics.csv"), ("traces", "traces.jsonl")]
+    nk8s = None
+    if with_k8s:
+        nk8s = k8s_events(case, d / "k8s-events.tsv")
+        sources.append(("k8s_events", "k8s-events.tsv"))
     cfg = "".join(f'[[source]]\nkind = "{k}"\npath = "{p}"\n\n' for k, p in sources)
     (d / ".ograph" / "config.toml").write_text(cfg + "[correlation]\nwindow_s = 1800\n")
     if not recorded:
@@ -373,6 +398,8 @@ def export(case, out, catalog, open_at):
     lab.update({"suite": "ITBench-SRE", "rep": 1, "inject": int(first_alert), "incident": inc["id"], "traces": nspan > 0, "scenario": case.name})
     stats = {"alerts": len(al), "alerts_dropped": dropped, "deployments": dep, "metric_columns": ncol, "metric_rows": nrow,
              "log_lines": nlog, "spans": nspan, "opened": inc["opened"]}
+    if nk8s is not None:
+        stats["k8s_event_rows"] = nk8s
     return cid, lab, stats
 
 
@@ -384,6 +411,8 @@ def main():
     ap.add_argument("--only", default=None)
     ap.add_argument("--open", choices=["first-alert", "snapshot-end"], default="first-alert",
                     help="when the incident opens: the first alert, or the last metric point (the whole snapshot is before it)")
+    ap.add_argument("--k8s-events", action="store_true",
+                    help="also write k8s-events.tsv and a k8s_events source (off: the baseline export)")
     a = ap.parse_args()
     data, out = pathlib.Path(a.data), pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -396,7 +425,7 @@ def main():
     unscored = json.loads((out / "unscored.json").read_text()) if (out / "unscored.json").exists() else {}
     stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}
     with cf.ProcessPoolExecutor(a.jobs) as ex:
-        for cid, lab, st in ex.map(export, cases, [out] * len(cases), [catalog] * len(cases), [a.open] * len(cases)):
+        for cid, lab, st in ex.map(export, cases, [out] * len(cases), [catalog] * len(cases), [a.open] * len(cases), [a.k8s_events] * len(cases)):
             labels.pop(cid, None); unscored.pop(cid, None)
             (labels if lab["root"] and "unscored" not in lab else unscored)[cid] = lab
             stats[cid] = st
