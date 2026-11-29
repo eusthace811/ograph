@@ -7,7 +7,7 @@ marker but its start time. Two modes alternate: `fresh` (no store yet) and `upda
 workspace whose inputs then changed). Setup harvests the demo once, which may ask the model;
 rounds reuse that model cache and fail if it changes.
 
-Usage: crash_harvest.py --bin target/release/ograph [--rounds 120] [--work DIR] [--out FILE]
+Usage: crash_harvest.py --bin target/release/ograph [--rounds 120] [--work DIR] [--out FILE] [--demo DIR]
        CRASH_SEED=<seed> crash_harvest.py --bin ...   replays one round and keeps its directory
 """
 import argparse, collections, json, os, pathlib, random, shutil, signal, subprocess, sys, time
@@ -45,11 +45,11 @@ def copy(src, dst):
     shutil.copytree(src, dst, symlinks=True)
 
 
-def setup(binp, work):
+def setup(binp, work, demo):
     """The `fresh` and `update` starting workspaces, and each one's reference after a clean harvest."""
     base = work / "base"
     if not (base / ".ograph" / "cache" / "llm.jsonl").exists():
-        copy(DEMO, base)
+        copy(demo, base)
         (base / ".ograph" / "store.redb").unlink(missing_ok=True)
         subprocess.run([sys.executable, "generate.py"], cwd=base, check=True, capture_output=True)
         # Fills the model cache; every later harvest answers from it.
@@ -128,11 +128,12 @@ def main():
     ap.add_argument("--rounds", type=int, default=120)
     ap.add_argument("--work", default="target/crash-harvest")
     ap.add_argument("--out")
+    ap.add_argument("--demo", default=str(DEMO), help="the workspace to copy (default examples/demo)")
     a = ap.parse_args()
     binp = str(pathlib.Path(a.bin).resolve())
     work = pathlib.Path(a.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
-    starts, refs = setup(binp, work)
+    starts, refs = setup(binp, work, pathlib.Path(a.demo))
     for mode, r in refs.items():
         print(f"reference {mode}: {len(r['quads'])} quads, clean harvest {r['seconds'] * 1000:.0f} ms")
     replay = os.environ.get("CRASH_SEED")
