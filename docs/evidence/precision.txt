@@ -205,3 +205,23 @@ What this says. Telling an agent what was not observed does not help when the ra
 told to trust cannot use it, and it costs runs on applications whose telemetry is uneven. A
 version worth trying would act in the ranking (a silent application in scope as a candidate),
 which needs a ranking gate on fresh data.
+
+Log parsing lane (Loghub-2.0, docs/evidence/precision/loghub.txt). Written before either fix
+below was built.
+
+The benchmark found three defects. Two are departures from the Drain that ograph's comments
+cite, not tuning, so each is a candidate:
+  D1 similarity: a masked position counts as agreeing (`MASKED == MASKED` in `same`); Drain
+     and Drain3 skip parameter positions and count equal words only. Candidate: count equal
+     words only, except that a line equal to a template at every position still joins it.
+  D3 first token: the bucket is the first token as written; Drain sends a first token that
+     holds a digit to one wildcard branch. Candidate: the same.
+D2 (a mask takes the whole token, key included) is a masking rule, the kind of heuristic the
+review bar says not to keep patching; it is left as found.
+
+Pass rule for each candidate, judged alone against the baseline, then together:
+  1. Loghub-2.0, all 14 datasets: average GA and FGA not lower than the baseline's, and no
+     dataset's GA lower by more than 0.02.
+  2. Every RCAEval suite and both distractor suites, fresh harvest: newly wrong <= newly right
+     on chain rank 1, each suite (precision_run.sh, flips.py).
+  3. similar_eval.py top-1 not lower; cargo test passes; the demo ranks ledger-db first.
