@@ -35,13 +35,13 @@ path = "exports/alerts"
 kind = "incidents"        # {"id","title","service","opened","severity","status","resolved","mitigation"}
 path = "exports/incidents"
 [[source]]
-kind = "logs"             # {"ts","service","message","level"} or plain text lines
+kind = "logs"             # {"ts","service","message","level"}, plain text lines, or OTLP/JSON
 path = "exports/logs"
 [[source]]
 kind = "metrics"          # CSV: time column, then <service>_<metric> columns
 path = "exports/metrics.csv"
 [[source]]
-kind = "traces"           # {"trace_id","span_id","parent_span_id","service","start_ms","duration_us","status"}
+kind = "traces"           # {"trace_id","span_id","parent_span_id","service","start_ms","duration_us","status"} or OTLP/JSON
 path = "exports/traces"
 [[source]]
 kind = "errors"           # error tracker: {"service","at","message","stack","level","count"}
