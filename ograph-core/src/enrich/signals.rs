@@ -181,6 +181,11 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     let locate = !ctx.code.is_empty();
     let mut b = Batch::new("logs", key, "drain-burst-v1");
     let text = super::read_text(path)?;
+    let otlp = super::otlp::logs(&text)?;
+    if let Some(f) = &otlp {
+        b.skipped(f.skipped, f.read, "OTLP log records", "no service.name or host.name resource attribute, or no timeUnixNano or observedTimeUnixNano");
+    }
+    let text = otlp.as_ref().map_or(text.as_str(), |f| f.lines.as_str());
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     // Per service: one Drain, per line its (time ms, template index, error-like), and when
     // bursts are located in code, the first raw message of each template.
@@ -381,7 +386,11 @@ struct Span {
 pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let mut b = Batch::new("traces", key, "span-stats-v1");
     let text = super::read_text(path)?;
-    let records = json_record_texts(&text)?;
+    let otlp = super::otlp::spans(&text)?;
+    if let Some(f) = &otlp {
+        b.skipped(f.skipped, f.read, "spans", "no service.name or host.name resource attribute, or no startTimeUnixNano");
+    }
+    let records = json_record_texts(otlp.as_ref().map_or(text.as_str(), |f| f.lines.as_str()))?;
     let mut services: Vec<Cow<str>> = Vec::new();
     let mut service_ids: FxHashMap<Cow<str>, u32> = FxHashMap::default();
     let mut spans = Vec::with_capacity(records.len());

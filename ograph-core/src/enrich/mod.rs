@@ -10,6 +10,7 @@ pub mod docs;
 pub mod drain;
 pub mod errors;
 pub mod ogrep;
+pub mod otlp;
 pub mod records;
 pub mod signals;
 
