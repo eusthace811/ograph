@@ -102,3 +102,32 @@ not read (trace episodes, rare log novelty) or that never fires; the fourth move
 cases on Train Ticket and the wrong ones on the distractors. The Train Ticket misses come from
 dozens of saturated metric anomalies one hop from a gateway, and nothing added here separates
 the root among them without also promoting the root's callers.
+
+Coverage lane: "no data" is not "nothing found" (HolmesGPT NO_DATA, ongrid RFC-010).
+Written before the agent runs below.
+
+What was built. Each metrics, logs and traces file now writes one ops:Coverage per service it
+holds records for: ops:coverageOf, ops:telemetry (metrics, logs or traces), ops:coveredFrom and
+ops:coveredUntil, the times of its first and last record, anomalous or not. `before` gains
+`unobserved`: per kind of telemetry the store holds, the scope applications with no coverage of
+that kind overlapping the window. The text output prints one line per kind. A workspace whose
+ontology does not declare ops:Coverage gets no coverage facts, so an older ontology copy is not
+flooded with quarantined facts. Ranking does not read coverage.
+
+Deterministic checks (fresh harvest of every suite above with the candidate build):
+  1. Rank 1 and top 5: identical to the baseline on all 1,020 and 920 cases.
+  2. scripts/eval/coverage_gate.py: `unobserved` equals what the raw files say on every case.
+  3. Harvest time and store size within noise of the baseline.
+  4. cargo test --workspace --release passes; the demo still ranks ledger-db first for INC-5377.
+
+Agent check, fixed now. scripts/eval/blind_cases.py copies RE2-OB rep 1 and RE2-SS rep 1
+(60 cases) without the root's metric columns, log lines and spans, as when its
+instrumentation is broken; the root stays in the catalog and in the incident's scope, and the
+answer is still the root. chains rank 1 is never the root there (it has no event).
+agent_rca_eval.py, mcp arm, runner claude, model claude-haiku-5-5, 2 runs per case, the same
+guidance text, two binaries: baseline (56d20fc) and candidate (this lane).
+  blind (60 cases, 120 runs): ships only if the candidate passes more runs, and the exact
+    sign test on cases whose pass count differs gives p < 0.05.
+  control (RE2-TT rep 2 and RE2-OB rep 2, 60 normal cases, 120 runs; Train Ticket lists many
+    applications with no logs or traces): the candidate passes no fewer than 3 runs below the
+    baseline.

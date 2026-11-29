@@ -365,6 +365,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 if let Some(w) = &b.beyond_window {
                     println!("  {} more {} in the {} correlation looks back over; --window {} lists them", w.events, if w.events == 1 { "event" } else { "events" }, w.lookback, w.lookback);
                 }
+                for (kind, apps) in &b.unobserved {
+                    println!("  no {kind} in the window from: {} (not observed, not healthy)", apps.join(", "));
+                }
             });
             Ok(found)
         }

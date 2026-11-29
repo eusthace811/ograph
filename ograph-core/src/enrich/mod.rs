@@ -279,6 +279,11 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
         }));
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
+    if !ctx.ontology.is_class(crate::vocab::ops::COVERAGE) {
+        for b in &mut out {
+            b.facts.retain(|f| !signals::is_coverage(f.predicate.as_str(), &f.object));
+        }
+    }
     out
 }
 

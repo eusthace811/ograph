@@ -89,6 +89,10 @@ pub struct Before {
     /// rank a root that `before` does not list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beyond_window: Option<BeyondWindow>,
+    /// Applications of the scope that a kind of telemetry the workspace holds has no data for
+    /// in the window, by kind: no event from them there means not observed, not healthy.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub unobserved: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Serialize)]
@@ -109,6 +113,36 @@ pub struct BeforeEvent {
     pub source_record: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chronic: Option<String>,
+}
+
+/// Per kind of telemetry with any `ops:Coverage` in the store, the applications of `apps` with
+/// none of that kind overlapping `[from, to]` Unix ms, by name.
+fn unobserved(s: &Snapshot, ids: &Ids, apps: impl Iterator<Item = Id>, from: i64, to: i64) -> anyhow::Result<std::collections::BTreeMap<String, Vec<String>>> {
+    let mut out = std::collections::BTreeMap::new();
+    let (Some(of), Some(kind), Some(start), Some(end)) = (s.iri(vocab::ops::COVERAGE_OF)?, s.iri(vocab::ops::TELEMETRY)?, s.iri(vocab::ops::COVERED_FROM)?, s.iri(vocab::ops::COVERED_UNTIL)?) else { return Ok(out) };
+    let Some(class) = s.iri(vocab::ops::COVERAGE)? else { return Ok(out) };
+    let mut covered: FxHashMap<Id, FxHashSet<String>> = FxHashMap::default();
+    let mut kinds: FxHashSet<String> = FxHashSet::default();
+    for c in s.subjects(ids.ty, class)? {
+        let Some(k) = s.object(c, kind)?.and_then(|k| literal(s, k)) else { continue };
+        kinds.insert(k.clone());
+        let time = |p| s.object(c, p).ok().flatten().and_then(term::millis);
+        if let (Some(a), Some(f), Some(u)) = (s.object(c, of)?, time(start), time(end))
+            && f <= to && u >= from {
+                covered.entry(a).or_default().insert(k);
+            }
+    }
+    for a in apps {
+        for k in &kinds {
+            if !covered.get(&a).is_some_and(|c| c.contains(k)) {
+                out.entry(k.clone()).or_insert_with(Vec::new).push(app_name(s, ids, a));
+            }
+        }
+    }
+    for v in out.values_mut() {
+        v.sort();
+    }
+    Ok(out)
 }
 
 /// `seconds` in whole minutes when it is whole minutes, else in seconds.
@@ -138,7 +172,9 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         None
     };
     let src = s.iri(evt::SOURCE_RECORD)?;
-    let mut scope: Vec<(String, usize)> = correlate::downstream(s, &ids, app, depth, Some(t))?.into_iter().map(|(a, d)| (app_name(s, &ids, a), d)).collect();
+    let reach = correlate::downstream(s, &ids, app, depth, Some(t))?;
+    let unobserved = unobserved(s, &ids, reach.keys().copied(), t - window_s * 1000, t)?;
+    let mut scope: Vec<(String, usize)> = reach.into_iter().map(|(a, d)| (app_name(s, &ids, a), d)).collect();
     scope.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
     Ok(Before {
         incident: vocab::compact(&literal(s, i).unwrap_or_default()),
@@ -147,6 +183,7 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         scope,
         withheld: correlate::withheld(s, &ids, app, depth, t)?,
         beyond_window,
+        unobserved,
         events: cands
             .iter()
             .rev()
