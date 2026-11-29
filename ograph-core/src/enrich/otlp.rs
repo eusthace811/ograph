@@ -148,8 +148,13 @@ fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, Flat)>> {
     if !text.trim_start().starts_with(['[', '{']) {
         return Ok(None);
     }
-    // Text that only looks like JSON, such as `[10:00:00] ERROR ...`, is not OTLP.
-    let Ok(records) = super::json_record_texts(text) else { return Ok(None) };
+    let records = match super::json_record_texts(text) {
+        Ok(records) => records,
+        // An array of records cut off mid-write fails the file; text that only looks like an
+        // array, such as `[10:00:00] ERROR ...`, is not OTLP.
+        Err(e) if text.trim_start()[1..].trim_start().starts_with('{') => return Err(e),
+        Err(_) => return Ok(None),
+    };
     let Some(first) = records.first().filter(|r| r.trim_start().starts_with('{')) else { return Ok(None) };
     let [spans, logs] = match super::json_fields(first, ["resourceSpans", "resourceLogs"]) {
         Ok(fields) => fields,
@@ -294,6 +299,7 @@ mod tests {
         assert_eq!((f.requests, f.bad_requests, lines(&f).len()), (2, 1, 1));
         assert!(logs(r#"{"resourceLogs": 7}"#).is_err());
         assert!(logs(r#"{"resourceLogs": [{"reso"#).is_err());
+        assert!(logs(&format!("[{req}, {{\"resou")).is_err());
     }
 
     #[test]

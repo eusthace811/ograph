@@ -7,8 +7,8 @@ use std::time::Duration;
 
 const CHILD: &str = "OGRAPH_CRASH_CHILD_STORE";
 
-/// The child creates one store; the parent kills it the moment the store's file has a length.
-/// Before stores were made beside their path, that was while redb was still writing the header.
+/// The child creates one store; the parent kills it the moment the file it watches has a length:
+/// the `.new` file redb is still writing, or the store once it is renamed in.
 #[test]
 fn a_store_whose_creator_was_killed_opens() {
     if let Ok(path) = std::env::var(CHILD) {
@@ -27,8 +27,13 @@ fn a_store_whose_creator_was_killed_opens() {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
+        // Even rounds kill the child while it builds the `.new` file, odd ones once it is in place.
+        let mut watched = path.clone().into_os_string();
+        if round % 2 == 0 {
+            watched.push(".new");
+        }
         let deadline = std::time::Instant::now() + Duration::from_secs(60);
-        while std::fs::metadata(&path).map_or(true, |m| m.len() == 0) {
+        while std::fs::metadata(&watched).map_or(true, |m| m.len() == 0) {
             if let Some(status) = child.try_wait().unwrap() {
                 panic!("round {round}: the child exited ({status}) before it made {}", path.display());
             }

@@ -216,9 +216,10 @@ fn create<T>(path: &Path, init: impl FnOnce(&Path) -> Result<T>) -> Result<Optio
     let made = init(&tmp)?;
     std::fs::rename(&tmp, path)?;
     // Until the rename is on disk, a power loss leaves no `path`, and the next open would remove
-    // the `.new` file that the first commits went into.
+    // the `.new` file that the first commits went into. Best effort: some mounts refuse to sync
+    // a directory, and the store itself is complete.
     #[cfg(unix)]
-    std::fs::File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?.sync_all()?;
+    let _ = std::fs::File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))).and_then(|d| d.sync_all());
     Ok(Some(made))
 }
 
