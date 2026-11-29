@@ -109,6 +109,9 @@ pub struct BeforeEvent {
     pub source_record: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chronic: Option<String>,
+    /// The runbook an alert links to, as the alert states it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runbook: Option<String>,
 }
 
 /// `seconds` in whole minutes when it is whole minutes, else in seconds.
@@ -137,7 +140,8 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
     } else {
         None
     };
-    let src = s.iri(evt::SOURCE_RECORD)?;
+    let (src, runbook) = (s.iri(evt::SOURCE_RECORD)?, s.iri(evt::RUNBOOK)?);
+    let detail = |e: Id, p: Option<Id>| p.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v));
     let mut scope: Vec<(String, usize)> = correlate::downstream(s, &ids, app, depth, Some(t))?.into_iter().map(|(a, d)| (app_name(s, &ids, a), d)).collect();
     scope.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
     Ok(Before {
@@ -158,8 +162,9 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
                 signal: c.kind.clone(),
                 severity: (c.severity * 100.0).round() / 100.0,
                 event: vocab::compact(&c.iri),
-                source_record: src.and_then(|p| s.object(c.id, p).ok().flatten()).and_then(|v| literal(s, v)),
+                source_record: detail(c.id, src),
                 chronic: c.chronic.clone(),
+                runbook: detail(c.id, runbook),
             })
             .collect(),
     })
@@ -559,10 +564,39 @@ pub fn chains(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, sigs: &mut Signatur
 /// [`chains`] given the past and the [`correlate::causes`] of the incident, already read.
 pub fn chains_with(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, past: &[correlate::PastRoot], causes: (Id, i64, Vec<correlate::Signal>)) -> anyhow::Result<correlate::Analysis> {
     let mut a = correlate::analyze_with(s, ids, i, st, past, causes)?;
+    for r in &mut a.apps {
+        if let Some(root) = r.chain.as_ref().map(|c| &c.root).filter(|root| root.kind == "DEPLOYMENT") {
+            r.rollback_to = Some(rollback_to(s, ids, root)?);
+        }
+    }
     let t = a.at_ms;
     let sigs = a.apps.iter_mut().filter_map(|r| r.chain.as_mut()).flat_map(correlate::Chain::events_mut);
     correlate::mark_chronic(s, ids, t - st.window_s * 1000, t, &chronic_span(st.window_s), sigs)?;
     Ok(a)
+}
+
+/// The version the root deployment's application ran before it: the latest earlier deployment
+/// of that application in the view whose version differs from the root's. A version the
+/// deployments source could not read is not one to roll back to.
+fn rollback_to(s: &Snapshot, ids: &Ids, root: &correlate::Signal) -> anyhow::Result<correlate::Rollback> {
+    let (Some(deployment), Some(version)) = (s.iri(evt::DEPLOYMENT)?, s.iri(evt::VERSION)?) else { return Ok(correlate::Rollback::NoneKnown) };
+    let version_of = |e: Id| s.object(e, version).ok().flatten().and_then(|v| literal(s, v));
+    let mine = version_of(root.id);
+    let earlier = s.events_on(root.app, term::time_id(0), term::time_id(root.at_ms - 1))?;
+    for &(t, e) in earlier.iter().rev() {
+        if !s.contains([e, ids.ty, deployment])? {
+            continue;
+        }
+        let v = version_of(e);
+        if v == mine && mine.as_deref() != Some(crate::enrich::records::UNKNOWN_VERSION) {
+            continue;
+        }
+        return Ok(match v.filter(|v| v != crate::enrich::records::UNKNOWN_VERSION) {
+            Some(version) => correlate::Rollback::Known { version, deployed: term::format_millis(term::millis(t).unwrap_or_default()), event: vocab::compact(&literal(s, e).unwrap_or_default()) },
+            None => correlate::Rollback::NoneKnown,
+        });
+    }
+    Ok(correlate::Rollback::NoneKnown)
 }
 
 #[derive(Serialize)]

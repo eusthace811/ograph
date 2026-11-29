@@ -48,6 +48,7 @@ ns!(evt, "https://ograph.dev/evt#", {
     TRACE_FAILED = "TraceFailed",
     TRACE_SLOW = "TraceSlow",
     VERSION = "version",
+    RUNBOOK = "runbook",
     TEMPLATE = "template",
     METRIC = "metric",
     VALUE = "value",

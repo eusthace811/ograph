@@ -279,6 +279,12 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
         }));
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
+    // A workspace whose ontology copy predates evt:runbook would quarantine every runbook link.
+    if ctx.ontology.property(crate::vocab::evt::RUNBOOK).is_none() {
+        for b in &mut out {
+            b.facts.retain(|f| f.predicate.as_str() != crate::vocab::evt::RUNBOOK);
+        }
+    }
     out
 }
 

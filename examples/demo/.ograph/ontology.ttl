@@ -15,7 +15,7 @@
 # (ALERT, LOG, METRIC, TIMELINE), INCIDENT, SLACK (disc), CORRELATION, RCA and HARVEST.
 # Only what the four benchmark questions need is modeled.
 
-<https://ograph.dev/ontology> a owl:Ontology ; owl:versionInfo "1.4" .
+<https://ograph.dev/ontology> a owl:Ontology ; owl:versionInfo "1.5" .
 
 # ---------- OPS: the catalog ----------
 og:Thing a owl:Class ; rdfs:comment "Anything the graph can name." .
@@ -60,6 +60,7 @@ evt:severity a owl:DatatypeProperty ; rdfs:domain evt:Event ; rdfs:range xsd:str
 evt:summary a owl:DatatypeProperty ; rdfs:domain evt:Event ; rdfs:range xsd:string ; rdfs:comment "A one-line human-readable description." .
 evt:sourceRecord a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "Pointer back to the raw record in its source system." .
 evt:version a owl:DatatypeProperty ; rdfs:domain evt:Deployment ; rdfs:range xsd:string ; rdfs:comment "The version a deployment rolled out." .
+evt:runbook a owl:DatatypeProperty ; rdfs:domain evt:Alert ; rdfs:range xsd:string ; rdfs:comment "The runbook an alert links to (its runbook_url or runbook annotation), exactly as the alert states it." .
 evt:template a owl:DatatypeProperty ; rdfs:domain evt:LogError ; rdfs:range xsd:string ; rdfs:comment "The log message template with variable parts removed." .
 evt:metric a owl:DatatypeProperty ; rdfs:domain evt:MetricAnomaly ; rdfs:range xsd:string ; rdfs:comment "The name of the metric that was anomalous." .
 evt:value a owl:DatatypeProperty ; rdfs:domain evt:Event ; rdfs:range xsd:decimal ; rdfs:comment "The observed numeric value." .
