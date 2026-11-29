@@ -101,6 +101,14 @@ impl Batch {
         self.facts.is_empty() && !self.degraded.is_empty()
     }
 
+    /// Says that `skipped` of the `of` records read were left out and why. A source whose
+    /// times ograph cannot read would otherwise look like one where nothing happened.
+    pub fn skipped(&mut self, skipped: usize, of: usize, what: &str, why: &str) {
+        if skipped > 0 {
+            self.degraded.push(format!("{}: {skipped} of {of} {what} left out: {why}", self.key));
+        }
+    }
+
     pub fn record(&mut self, id: impl Into<String>) -> EvidenceRef {
         let id = id.into();
         self.records.insert(id.clone());

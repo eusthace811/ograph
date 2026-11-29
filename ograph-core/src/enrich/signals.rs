@@ -125,9 +125,17 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let header: Vec<&str> = lines.next().ok_or_else(|| anyhow::anyhow!("empty CSV"))?.split(',').collect();
     let tcol = header.iter().position(|h| matches!(h.trim(), "time" | "timestamp" | "ts")).ok_or_else(|| anyhow::anyhow!("no time column"))?;
     let mut cols: Vec<Vec<(i64, f64, usize)>> = vec![Vec::new(); header.len()];
+    let (mut rows, mut skipped) = (0, 0);
     for (row, line) in lines.enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        rows += 1;
         let cells: Vec<&str> = line.split(',').collect();
-        let Some(t) = cells.get(tcol).and_then(|c| parse_time_str(c.trim())) else { continue };
+        let Some(t) = cells.get(tcol).and_then(|c| parse_time_str(c.trim())) else {
+            skipped += 1;
+            continue;
+        };
         for (c, cell) in cells.iter().enumerate() {
             if c != tcol
                 && let Some(col) = cols.get_mut(c)
@@ -137,6 +145,7 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             }
         }
     }
+    b.skipped(skipped, rows, "rows", &format!("no time ograph can read in column {}", header[tcol].trim()));
     let m = Extraction::Rule { extractor: "robust-z".into() };
     for (c, series) in cols.iter_mut().enumerate() {
         if c == tcol || series.len() < 40 {
@@ -177,7 +186,12 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     // bursts are located in code, the first raw message of each template.
     type Lines = Vec<(i64, usize, bool)>;
     let mut per: BTreeMap<String, (Drain, Lines, Vec<String>)> = BTreeMap::new();
+    let (mut read, mut timed) = (0, 0);
     for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        read += 1;
         // Borrowed where the line allows: a message is copied only to be kept.
         let (svc, t, msg, level): (Cow<str>, i64, Cow<str>, Option<Cow<str>>) = if line.trim_start().starts_with('{') {
             let Ok(f) = json_fields(line, ["ts", "timestamp", "time", "service", "container_name", "app", "message", "msg", "log", "level", "severity"]) else { continue };
@@ -187,6 +201,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             let (Some(t), rest) = super::drain::leading_timestamp(line) else { continue };
             (Cow::Borrowed(&stem), t * 1000, Cow::Borrowed(rest), None)
         };
+        timed += 1;
         let errorish = level.is_some_and(|l| ["error", "err", "fatal", "critical", "warn", "warning"].iter().any(|k| l.eq_ignore_ascii_case(k))) || error_like().is_match(&msg);
         let entry = per.entry(svc.into_owned()).or_default();
         let Some(idx) = entry.0.add(&msg) else { continue };
@@ -199,6 +214,11 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
                 entry.2[idx] = msg.into_owned();
             }
         }
+    }
+    // Lines without a time of their own, such as stack frames, are expected; a file with none
+    // at all is in a format ograph does not read.
+    if timed == 0 {
+        b.skipped(read, read, "lines", "none starts with a time ograph can read, or is JSON with ts, timestamp or time");
     }
     let (m, new_m) = (Extraction::Rule { extractor: "drain-burst".into() }, Extraction::Rule { extractor: "drain-new-message".into() });
     let (log_burst, new_message) = (("log", "LOG_ERROR", &m), ("log-new", "LOG_NEW", &new_m));
@@ -368,9 +388,14 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let mut by_id: FxHashMap<(Option<Cow<str>>, Cow<str>), usize> = FxHashMap::with_capacity_and_hasher(records.len(), Default::default());
     let mut parents = Vec::with_capacity(records.len());
     let keys = ["service", "serviceName", "start_ms", "startTimeMillis", "duration_us", "duration", "status", "statusCode", "span_id", "spanID", "parent_span_id", "parentSpanID", "trace_id", "traceID"];
+    let read = records.len();
+    let mut skipped = 0;
     for (i, record) in records.into_iter().enumerate() {
         let f = json_fields(record, keys)?;
-        let (Some(svc), Some(start)) = (first_str(&f[0..2]), f[2..4].iter().flatten().find_map(|v| raw_time(v))) else { continue };
+        let (Some(svc), Some(start)) = (first_str(&f[0..2]), f[2..4].iter().flatten().find_map(|v| raw_time(v))) else {
+            skipped += 1;
+            continue;
+        };
         let dur = f[4..6].iter().flatten().find_map(|v| raw_f64(v).or_else(|| raw_str(v)?.parse().ok())).unwrap_or(0.0);
         let error = f[6].or(f[7]).is_some_and(span_failed);
         let trace = first_str(&f[12..14]);
@@ -384,6 +409,7 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         });
         spans.push(Span { service, start, dur_us: dur, error, row: i + 1 });
     }
+    b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
     let rule = Extraction::Rule { extractor: "span-stats".into() };
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for (i, p) in parents.iter().enumerate() {
@@ -509,6 +535,22 @@ mod tests {
             .map(|f| (name(&f.subject), match &f.object { crate::model::Object::Entity(e) => name(e), o => format!("{o:?}") }))
             .collect();
         assert_eq!(edges, [("checkout".to_owned(), "ledger-db".to_owned()), ("web".to_owned(), "pay".to_owned())]);
+    }
+
+    #[test]
+    fn a_source_whose_times_cannot_be_read_says_so() {
+        let dir = std::env::temp_dir().join(format!("ograph-unread-times-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("m.csv"), "time,pay_cpu\n2026-11-20T10:00:00Z,1\n20/11/2026 10:01,2\n\n").unwrap();
+        assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default()).unwrap().degraded, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
+        let ontology = crate::ontology::Ontology::load_default().unwrap();
+        let merge = super::super::records::Merge::default();
+        let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[] };
+        std::fs::write(dir.join("unread.log"), "20/11/2026 10:00 ERROR pool exhausted\n20/11/2026 10:01 ERROR pool exhausted\n").unwrap();
+        assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx).unwrap().0.degraded, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
+        std::fs::write(dir.join("frames.log"), "2026-11-20T10:00:00Z ERROR pool exhausted\n    at Pool.get(pool.rs:10)\n").unwrap();
+        assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.degraded.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -308,16 +308,20 @@ pub fn alerts(path: &Path, key: &str) -> anyhow::Result<Batch> {
             None => flat.push(r),
         }
     }
+    let mut skipped = 0;
     for (i, a) in flat.iter().enumerate() {
         let ev = b.record(format!("{key}#{}", i + 1));
         let labels = a.get("labels").unwrap_or(a);
-        let Some(svc) = str_field(labels, &["service", "app", "job"]) else { continue };
-        let Some(t) = ["startsAt", "at", "time"].iter().find_map(|f| a.get(*f).and_then(parse_time)) else { continue };
+        let (Some(svc), Some(t)) = (str_field(labels, &["service", "app", "job"]), ["startsAt", "at", "time"].iter().find_map(|f| a.get(*f).and_then(parse_time))) else {
+            skipped += 1;
+            continue;
+        };
         let name = str_field(labels, &["alertname", "name"]).unwrap_or("alert");
         let s = known("ev", &format!("alert/{}/{}/{t}", slug(svc), slug(name)));
         let severity = severity(str_field(labels, &["severity"]).unwrap_or(""));
         event(&mut b, &s, Event { class: evt::ALERT, on: svc, at: t, signal: "ALERT", severity, value: None }, [(evt::SUMMARY, lit(name))], &ev, &m);
     }
+    b.skipped(skipped, flat.len(), "alerts", "no service (labels.service, app or job) or no time ograph can read (startsAt, at or time)");
     Ok(b)
 }
 
@@ -330,13 +334,22 @@ pub struct Deploy {
     at: i64,
 }
 
+/// The fields a deployment's time is read from, in order.
+const DEPLOY_TIMES: [&str; 5] = ["at", "time", "started_at", "start_time", "finished_at"];
+
 pub fn deployments(path: &Path, key: &str) -> anyhow::Result<(Batch, Vec<Deploy>)> {
     let mut b = Batch::new("deployments", key, "deployments-v1");
     let m = rule("deploy-export");
     let mut deploys = Vec::new();
-    for (i, r) in json_records(path)?.iter().enumerate() {
+    let records = json_records(path)?;
+    let mut skipped = 0;
+    for (i, r) in records.iter().enumerate() {
         let ev = b.record(format!("{key}#{}", i + 1));
-        let (Some(svc), Some(t)) = (str_field(r, &["service", "app"]), ["at", "time", "finished_at"].iter().find_map(|f| r.get(*f).and_then(parse_time))) else { continue };
+        // A rollout can hurt from its first instance on, so it counts from when it started.
+        let (Some(svc), Some(t)) = (str_field(r, &["service", "app"]), DEPLOY_TIMES.iter().find_map(|f| r.get(*f).and_then(parse_time))) else {
+            skipped += 1;
+            continue;
+        };
         let version = str_field(r, &["version", "tag", "commit"]);
         let s = known("ev", &format!("deploy/{}/{}/{t}", slug(svc), slug(version.unwrap_or("unknown"))));
         event(&mut b, &s, Event { class: evt::DEPLOYMENT, on: svc, at: t, signal: "DEPLOYMENT", severity: "SEV4", value: None }, [(evt::VERSION, lit(version.unwrap_or("unknown")))], &ev, &m);
@@ -344,6 +357,7 @@ pub fn deployments(path: &Path, key: &str) -> anyhow::Result<(Batch, Vec<Deploy>
             deploys.push(Deploy { event: s, evidence: ev, service: svc.to_owned(), version: version.to_owned(), at: t });
         }
     }
+    b.skipped(skipped, records.len(), "deployments", &format!("no service (service or app) or no time ograph can read ({})", DEPLOY_TIMES.join(", ")));
     Ok((b, deploys))
 }
 
@@ -394,13 +408,19 @@ pub fn deployment_files(b: &mut Batch, ctx: &Ctx<'_>, mut deploys: Vec<Deploy>) 
 pub fn config_changes(path: &Path, key: &str) -> anyhow::Result<Batch> {
     let mut b = Batch::new("config", key, "config-v1");
     let m = rule("config-export");
-    for (i, r) in json_records(path)?.iter().enumerate() {
+    let records = json_records(path)?;
+    let mut skipped = 0;
+    for (i, r) in records.iter().enumerate() {
         let ev = b.record(format!("{key}#{}", i + 1));
-        let (Some(svc), Some(t)) = (str_field(r, &["service", "app"]), ["at", "time"].iter().find_map(|f| r.get(*f).and_then(parse_time))) else { continue };
+        let (Some(svc), Some(t)) = (str_field(r, &["service", "app"]), ["at", "time"].iter().find_map(|f| r.get(*f).and_then(parse_time))) else {
+            skipped += 1;
+            continue;
+        };
         let what = str_field(r, &["key", "setting", "summary"]).unwrap_or("config");
         let s = known("ev", &format!("config/{}/{}/{t}", slug(svc), slug(what)));
         event(&mut b, &s, Event { class: evt::CONFIG_CHANGE, on: svc, at: t, signal: "CONFIG_CHANGE", severity: "SEV4", value: None }, [(evt::SUMMARY, lit(what))], &ev, &m);
     }
+    b.skipped(skipped, records.len(), "config changes", "no service (service or app) or no time ograph can read (at or time)");
     Ok(b)
 }
 
@@ -451,4 +471,24 @@ pub fn news(path: &Path, key: &str) -> anyhow::Result<Batch> {
         }
     }
     Ok(b)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_deployment_counts_from_its_start_and_one_left_out_is_reported() {
+        let path = std::env::temp_dir().join(format!("ograph-deploy-times-{}.jsonl", std::process::id()));
+        let lines = [
+            r#"{"service": "pay", "version": "1.0", "started_at": "2026-11-20T10:00:00Z", "finished_at": "2026-11-20T10:20:00Z"}"#,
+            r#"{"service": "cart", "version": "2.0", "finished_at": "2026-11-20T11:00:00Z"}"#,
+            r#"{"version": "3.0", "started_at": "2026-11-20T12:00:00Z"}"#,
+            r#"{"service": "web", "version": "4.0", "when": "yesterday"}"#,
+        ];
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        let (b, deploys) = super::deployments(&path, "d.jsonl").unwrap();
+        let at: Vec<(String, String)> = deploys.iter().map(|d| (d.service.clone(), crate::term::format_millis(d.at))).collect();
+        assert_eq!(at, [("pay".to_owned(), "2026-11-20T10:00:00Z".to_owned()), ("cart".to_owned(), "2026-11-20T11:00:00Z".to_owned())]);
+        assert_eq!(b.degraded, ["d.jsonl: 2 of 4 deployments left out: no service (service or app) or no time ograph can read (at, time, started_at, start_time, finished_at)"]);
+        let _ = std::fs::remove_file(&path);
+    }
 }
