@@ -1,0 +1,46 @@
+## rcaeval-tt reps 2,3
+  newly right: c-0ba2dc57f9 ts-train-service cpu rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-602eb7dcc9 ts-train-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-80d015d089 ts-route-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-98f82d6449 ts-travel-service socket rep 2 (base rank 1 ['ts-food-service'], new ['ts-travel-service'])
+  newly right: c-b66e057676 ts-train-service loss rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-b89a399959 ts-train-service cpu rep 2 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly wrong: c-7b460f6c8d ts-travel-service delay rep 2 (base rank 1 ['ts-travel-service'], new ['ts-route-service'])
+n 60  base 39/60 = 0.650  new 44/60 = 0.733  newly right 6  newly wrong 1  sign p 0.1250
+## rcaeval-tt reps 1
+  newly right: c-50e28a1929 ts-travel-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-travel-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-dcfca094a2 ts-order-service socket rep 1 (base rank 1 ['ts-security-service'], new ['ts-order-service'])
+n 30  base 16/30 = 0.533  new 20/30 = 0.667  newly right 4  newly wrong 0  sign p 0.1250
+## rcaeval-tt reps all
+  newly right: c-0ba2dc57f9 ts-train-service cpu rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-50e28a1929 ts-travel-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-travel-service'])
+  newly right: c-602eb7dcc9 ts-train-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-80d015d089 ts-route-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-98f82d6449 ts-travel-service socket rep 2 (base rank 1 ['ts-food-service'], new ['ts-travel-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-b66e057676 ts-train-service loss rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-b89a399959 ts-train-service cpu rep 2 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-dcfca094a2 ts-order-service socket rep 1 (base rank 1 ['ts-security-service'], new ['ts-order-service'])
+  newly wrong: c-7b460f6c8d ts-travel-service delay rep 2 (base rank 1 ['ts-travel-service'], new ['ts-route-service'])
+n 90  base 55/90 = 0.611  new 64/90 = 0.711  newly right 10  newly wrong 1  sign p 0.0117
+## rcaeval-cases reps all
+  newly right: c-d1059aa9c3 currencyservice disk rep 3 (base rank 1 ['checkoutservice'], new ['currencyservice'])
+  newly wrong: c-90376d73d9 checkoutservice loss rep 3 (base rank 1 ['checkoutservice'], new ['paymentservice'])
+  newly wrong: c-ce14e33b0b checkoutservice delay rep 3 (base rank 1 ['checkoutservice'], new ['emailservice'])
+n 90  base 84/90 = 0.933  new 83/90 = 0.922  newly right 1  newly wrong 2  sign p 1.0000
+## rcaeval-cases reps 2,3
+  newly right: c-d1059aa9c3 currencyservice disk rep 3 (base rank 1 ['checkoutservice'], new ['currencyservice'])
+  newly wrong: c-90376d73d9 checkoutservice loss rep 3 (base rank 1 ['checkoutservice'], new ['paymentservice'])
+  newly wrong: c-ce14e33b0b checkoutservice delay rep 3 (base rank 1 ['checkoutservice'], new ['emailservice'])
+n 60  base 56/60 = 0.933  new 55/60 = 0.917  newly right 1  newly wrong 2  sign p 1.0000
+## rcaeval-ss reps all
+  newly right: c-1fd5c34686 payment delay rep 3 (base rank 1 ['orders'], new ['payment'])
+  newly right: c-7b2f8b1175 user loss rep 3 (base rank 1 ['orders'], new ['user'])
+  newly right: c-d11d978e66 user loss rep 2 (base rank 1 ['orders'], new ['user'])
+  newly right: c-e6b806cb19 catalogue loss rep 1 (base rank 1 ['front-end'], new ['catalogue'])
+n 90  base 76/90 = 0.844  new 80/90 = 0.889  newly right 4  newly wrong 0  sign p 0.1250
+## rcaeval-re3ob reps all
+n 30  base 23/30 = 0.767  new 23/30 = 0.767  newly right 0  newly wrong 0  sign p 1.0000

@@ -55,3 +55,43 @@ Pass rule, fixed now. The change ships only if all of these hold:
   stay on record.
 
 Results are appended below this line, unedited above.
+
+RESULT (2026-11-29): FAIL on criteria 1 and 2. The product code is reverted (b2cee71); this
+file, scripts/eval/flips.py and the per-case files in tt-ranking/ stay on record.
+Binaries: baseline f6281ee, candidate 172bafc, release builds (sha1 9b745a22 and ef97c5f0).
+Baseline harvests were fresh; the candidate scored the same stores (--reuse). Per-case flips:
+tt-ranking/flips.txt (scripts/eval/flips.py); TT chain rankings: tt-ranking/re2tt-{base,new}.json.
+
+  | check                         | n   | baseline | candidate | right | wrong | verdict              |
+  | RE2-TT reps 2-3 (held out)    | 60  | 39 0.650 | 44 0.733  | 6     | 1     | FAIL: sign p 0.125   |
+  | RE2-OB all                    | 90  | 84 0.933 | 83 0.922  | 1     | 2     | FAIL                 |
+  | RE2-OB reps 2-3               | 60  | 56 0.933 | 55 0.917  | 1     | 2     | FAIL                 |
+  | RE2-SS                        | 90  | 76 0.844 | 80 0.889  | 4     | 0     | pass                 |
+  | RE3-OB                        | 30  | 23 0.767 | 23 0.767  | 0     | 0     | pass                 |
+  | distractors held (seed 31415) | 150 | 143      | 145       | 2     | 0     | pass                 |
+  | similar_eval                  | 89  | 82       | 82        | 0     | 0     | pass (rows identical)|
+  | demo INC-5377 rank 1          |     | ledger-db| ledger-db |       |       | pass                 |
+  For context, not gating: RE2-TT rep 1 (dev) 16 -> 20, all 90 TT cases 55 -> 64 (0.611 ->
+  0.711, 10 right, 1 wrong, sign p 0.012); distractor dev suite 31 -> 32 of 35.
+
+Findings.
+  1. Where the premise holds the change works. Every TT flip to right is the pattern it was
+     built for: ts-admin-travel-service (4 of 6 held-out), ts-seat-service or ts-food-service,
+     a caller of the faulty service, beaten on a tie at 1.000. Sock Shop gains 4 the same way
+     (orders, the caller of payment and user, wins 3 of them in the baseline).
+  2. The premise fails for network faults on a caller. Both RE2-OB regressions are
+     checkoutservice faults (c-90376d73d9 loss, c-ce14e33b0b delay) where its callees,
+     paymentservice and emailservice, also turn anomalous and tie at 1.000: losing or delaying
+     the caller's requests changes the traffic its callees see. In c-90376d73d9
+     paymentservice's anomaly starts at +292 s, 282 s after checkoutservice's (+10 s), so it is
+     no sampling-noise near-tie. The single TT regression, c-7b460f6c8d (delay on
+     ts-travel-service, ts-route-service its callee wins), is the same shape.
+  3. The held-out TT gain was underpowered for the rule as written: 60 cases hold 21 baseline
+     misses, and only near-tie losses to a caller can move. p < 0.05 two-sided needs 6-0 or 8-1;
+     6-1 gives 0.125.
+  4. What a follow-up could test (not tried here, and it adds a constant): apply the tie-break
+     only when the two onsets lie within a few sampling steps of each other. That would drop
+     the c-90376d73d9 regression (282 s apart) but not c-ce14e33b0b (emailservice and
+     checkoutservice both at +11 s). The gains seen in development had onsets 0 to 16 s apart;
+     the others were not checked. It would need its own gate on fresh held-out data, since
+     every suite here has now been looked at with this change.
