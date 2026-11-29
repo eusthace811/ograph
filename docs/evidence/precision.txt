@@ -39,3 +39,67 @@ Non-ranking lanes (agent output, graph, benchmarks) each name their own check in
 section below, written before their code.
 
 Results are appended below this line, unedited above.
+
+RESULT, ranking arms (2026-11-29). No ranking arm passed, and none ships. The product code of
+each arm was an experiment switch in a scratch build; all of it is reverted.
+
+Baseline (target/base/ograph = 56d20fc, release, fresh harvest; precision/base-*-score.txt).
+The seen suites reproduce merged-14 exactly.
+
+  | suite      | n   | chain AC@1 / AC@3 / Avg@5 | split |
+  | RE2-OB     | 90  | 0.93 / 0.99 / 0.98        | seen  |
+  | RE2-SS     | 90  | 0.84 / 0.98 / 0.95        | seen  |
+  | RE2-TT     | 90  | 0.61 / 0.84 / 0.82        | seen  |
+  | RE3-OB     | 30  | 0.77 / 0.97 / 0.93        | seen  |
+  | dist. held | 150 | 0.95 / 1.00 / 0.99        | seen  |
+  | dist. dev  | 35  | 0.89 / 0.97 / 0.96        | dev   |
+  | RE1-OB     | 125 | 0.83 / 0.97 / 0.93        | fresh |
+  | RE1-SS     | 125 | 0.92 / 1.00 / 0.98        | fresh |
+  | RE1-TT     | 125 | 0.62 / 0.88 / 0.81        | fresh |
+  | RE3-SS     | 30  | 0.80 / 0.97 / 0.94        | fresh |
+  | RE3-TT     | 30  | 0.67 / 0.87 / 0.84        | fresh |
+
+The fresh suites land where the seen ones do: Sock Shop high, Online Boutique in the 0.8s,
+Train Ticket near 0.6. So the Train Ticket gap is not a fit to RE2: RE1-TT, metrics only and
+never looked at, scores 0.62. Published RE1-TT BARO is 0.60 (RCAEval Table 5), so on metrics
+alone ograph is level with it. RE3-SS has no traces in the Hugging Face copy.
+
+Arm A, tie-break on per-source magnitude (TORAI). Among applications tied on score, the one
+with the larger share of the uncapped detector scores, per signal kind, ranks first. Dev only
+(rep 1 and distractors seed 2026), --reuse of the baseline stores:
+  before breadth:  RE2-OB 1 right 3 wrong, RE2-SS 0/0, RE2-TT 3/0, distractors 0/5
+  after breadth:   RE2-OB 1/0,             RE2-SS 1/1, RE2-TT 3/0, distractors 0/3
+Dropped at dev: rule 2 would fail on the distractors either way. Every distractor loss is a
+caller of the root winning on a larger symptom (x-83380af210: chat-relay's latency over
+match-kv's), the same "callers win" pattern it was meant to fix on Train Ticket. Held-out data
+was not used.
+
+Arm C, trace spectrum (MicroRank, DStar2), as the tie-break among applications tied with rank 1
+(scripts/eval/precision_spectrum.py, an offline model of the rule). Dev: RE2-TT 16 -> 21 when
+the tie may include an application another one explains, 16 -> 18 when it may not (as
+own_degradation requires); RE2-OB 28 -> 28 (2 right, 2 wrong: recommendationservice, a caller,
+beats productcatalogservice twice). Frozen with explained applications left out. One held-out
+look: RE3-TT 19 -> 19, no flip; RE3-SS has no traces; RE1 has no traces. Fresh pool 0 right,
+0 wrong: FAIL on rule 1. For context, RE2-TT reps 2-3 39 -> 41. Not built in Rust.
+A separate try, slow-trace episodes on exclusive span time (duration minus the children's)
+instead of inclusive time, changed no rank 1 on dev: trace episodes are 11 to 13 of about 236
+candidate events in a Train Ticket case, and the saturated metric anomalies decide the rank.
+
+Arm B, first-seen log messages at SEV2 instead of SEV4 (TORAI weights a first-ever error up).
+Fresh harvest. Dev: no flip on any suite. Held out: RE3-SS, RE3-TT, RE3-OB, RE2-OB, RE2-SS,
+RE2-TT and the held distractors, 540 cases, no flip (RE1 has no logs). FAIL on rule 1: LOG_NEW
+fires rarely (docs/evidence/log-new.txt: 11 events in 90 RE2-OB cases) and never on a case whose
+rank 1 it could change. Reverted; the severity stays SEV4.
+
+Arm D, call gap on the edge (coroot). scripts/eval/precision_gap.py, with the oracle window,
+puts the root first on 7 of 10 dev loss cases (RE2-TT 3 of 5, RE2-OB 4 of 5), so the signal is
+there. Built as a detector (per callee, the median of parent minus callee span duration per
+10 s, through the metric detector's robust z), it fired no episode on the Train Ticket loss
+cases: the baseline's range floor ((max - min) / 6) exceeds the shift on a gap series this
+noisy. Changing that floor changes every metric detector, so the arm stops here, dropped at dev.
+
+What this says. Three of four arms move nothing because they act on evidence the ranking does
+not read (trace episodes, rare log novelty) or that never fires; the fourth moves the right
+cases on Train Ticket and the wrong ones on the distractors. The Train Ticket misses come from
+dozens of saturated metric anomalies one hop from a gateway, and nothing added here separates
+the root among them without also promoting the root's callers.

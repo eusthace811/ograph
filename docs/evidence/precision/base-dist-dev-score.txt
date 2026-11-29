@@ -1,0 +1,82 @@
+35 cases in 1 s; 0 errors []
+harvest per case: median 0.26 s, max 0.32 s
+
+All RE2-OB (35 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.89 | 0.97 | 0.96 |
+| zmax | 0.63 | 0.89 | 0.86 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Tuning split (rep 1) (35 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.89 | 0.97 | 0.96 |
+| zmax | 0.63 | 0.89 | 0.86 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Held-out split (reps 2-3) (0 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault cpu (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.83 | 1.00 | 0.97 |
+| zmax | 0.00 | 0.50 | 0.57 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault disk (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 1.00 | 1.00 | 1.00 |
+| zmax | 1.00 | 1.00 | 1.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault errors (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 1.00 | 1.00 | 1.00 |
+| zmax | 1.00 | 1.00 | 1.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault latency (10 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.80 | 0.90 | 0.92 |
+| zmax | 0.30 | 0.90 | 0.76 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault mem (3 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 1.00 | 1.00 | 1.00 |
+| zmax | 1.00 | 1.00 | 1.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault pool (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.83 | 1.00 | 0.93 |
+| zmax | 1.00 | 1.00 | 1.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Cases with traces (0 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
