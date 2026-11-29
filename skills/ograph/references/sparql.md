@@ -92,5 +92,5 @@ ograph sparql 'SELECT ?p ?o WHERE { <https://ograph.dev/id/app/ledger-db> ?p ?o 
   "did you mean evt:on?". Fix the name; do not conclude the data is missing.
 - **Times are `xsd:dateTime` in UTC.** Compare with `"…Z"^^xsd:dateTime`.
 - **Exit 1 means no rows.** The query ran; nothing matched.
-- **`--limit N`** caps the rows; use it on exploratory queries over large stores.
+- **`--limit N`** caps the rows (and a CONSTRUCT's triples); use it on exploratory queries over large stores. When more match, the JSON answer carries `truncated: true` and the command says so on stderr. The MCP `sparql` tool caps at 200 by default, so a full-looking answer of exactly 200 rows with `truncated` is not all of them.
 - **`--json`** gives `{"kind":"solutions","variables":["id"],"rows":[["INC-4120"]]}`.

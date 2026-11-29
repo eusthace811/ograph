@@ -107,9 +107,19 @@ impl<'a> QueryableDataset<'a> for View<'a> {
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum Answer {
-    Solutions { variables: Vec<String>, rows: Vec<Vec<Option<String>>> },
+    /// `truncated`: the limit stopped it, and more rows match.
+    Solutions {
+        variables: Vec<String>,
+        rows: Vec<Vec<Option<String>>>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        truncated: bool,
+    },
     Boolean { value: bool },
-    Graph { triples: Vec<[String; 3]> },
+    Graph {
+        triples: Vec<[String; 3]>,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        truncated: bool,
+    },
 }
 
 pub fn parse(query: &str) -> anyhow::Result<spargebra::Query> {
@@ -288,7 +298,8 @@ fn now_at(parsed: &spargebra::Query, t_ms: i64) -> anyhow::Result<spargebra::Que
     Ok(SparqlParser::new().parse_query(&out)?)
 }
 
-/// Runs a parsed query and collects the answer. `limit` caps solution rows. On a
+/// Runs a parsed query and collects the answer. `limit` caps solution rows and graph triples,
+/// and the answer says when it did. On a
 /// [`Snapshot::known_at`] view, `NOW()` is that time.
 pub fn run(snap: &Snapshot, parsed: &spargebra::Query, limit: Option<usize>) -> anyhow::Result<Answer> {
     let at_then;
@@ -301,23 +312,30 @@ pub fn run(snap: &Snapshot, parsed: &spargebra::Query, limit: Option<usize>) -> 
     };
     let evaluator = QueryEvaluator::new();
     let view = View::new(snap);
+    let limit = limit.unwrap_or(usize::MAX);
     Ok(match evaluator.prepare(parsed).execute(view)? {
         QueryResults::Solutions(sols) => {
             let variables: Vec<String> = sols.variables().iter().map(|v| v.as_str().to_owned()).collect();
             let vars: Vec<Variable> = sols.variables().to_vec();
-            let mut rows = Vec::new();
-            for s in sols.take(limit.unwrap_or(usize::MAX)) {
+            let mut rows: Vec<Vec<Option<String>>> = Vec::new();
+            for s in sols.take(limit.saturating_add(1)) {
                 let s = s?;
                 rows.push(vars.iter().map(|v| s.get(v).map(show)).collect());
             }
-            Answer::Solutions { variables, rows }
+            let truncated = rows.len() > limit;
+            rows.truncate(limit);
+            Answer::Solutions { variables, rows, truncated }
         }
         QueryResults::Boolean(value) => Answer::Boolean { value },
-        QueryResults::Graph(triples) => Answer::Graph {
-            triples: triples
+        QueryResults::Graph(triples) => {
+            let mut triples: Vec<[String; 3]> = triples
+                .take(limit.saturating_add(1))
                 .map(|t| t.map(|t: Triple| [show(&t.subject.into()), show(&t.predicate.into()), show(&t.object)]))
-                .collect::<Result<_, _>>()?,
-        },
+                .collect::<Result<_, _>>()?;
+            let truncated = triples.len() > limit;
+            triples.truncate(limit);
+            Answer::Graph { triples, truncated }
+        }
     })
 }
 
@@ -335,6 +353,23 @@ pub fn solutions(snap: &Snapshot, query: &str) -> anyhow::Result<Vec<Vec<Option<
 #[cfg(test)]
 mod tests {
     use super::check;
+
+    #[test]
+    fn an_answer_cut_at_its_limit_says_so() {
+        let path = std::env::temp_dir().join(format!("ograph-sparql-limit-{}.redb", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let store = crate::store::Store::open(&path).unwrap();
+        let snap = store.snapshot().unwrap();
+        let answer = |q: &str, limit| serde_json::to_string(&super::run(&snap, &super::parse(q).unwrap(), Some(limit)).unwrap()).unwrap();
+        let select = "SELECT ?n WHERE { VALUES ?n { 1 2 3 } }";
+        assert_eq!(answer(select, 2), r#"{"kind":"solutions","variables":["n"],"rows":[["1"],["2"]],"truncated":true}"#);
+        assert_eq!(answer(select, 3), r#"{"kind":"solutions","variables":["n"],"rows":[["1"],["2"],["3"]]}"#);
+        let construct = "CONSTRUCT { ?n ops:name \"x\" } WHERE { VALUES ?n { id:app\\/a id:app\\/b } }";
+        assert_eq!(answer(construct, 1), r#"{"kind":"graph","triples":[["id:app/a","ops:name","x"]],"truncated":true}"#);
+        drop(snap);
+        drop(store);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn now_on_an_earlier_view_is_that_time() {

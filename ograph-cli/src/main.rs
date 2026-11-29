@@ -403,7 +403,7 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             let i = query::lookup(&snap, &incident)?;
             let mut a = query::chains(&snap, &ids, i, &st, &mut Default::default())?;
             let (suspects, degraded) = ws.fallback_suspects(&snap, &a, &incident, &st);
-            a.apps.truncate(top);
+            a.keep(top);
             let shift = match &since {
                 Some(when) => Some(query::rank_shift(&snap, ws.history_time(&snap, when)?.0, &incident, &st, top)?),
                 None => None,
@@ -435,6 +435,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                             println!("       weakest link: {} -> {} at {:.2}", c.weakest.from, c.weakest.to, c.weakest.score);
                         }
                     }
+                }
+                if let Some(n) = a.apps_ranked {
+                    println!("  ... {} more of {n} applications ranked; --top {n} lists them", n - a.apps.len());
                 }
                 print_withheld(&a.withheld);
             };
@@ -685,17 +688,20 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             let found = match &a {
                 Answer::Solutions { rows, .. } => !rows.is_empty(),
                 Answer::Boolean { value } => *value,
-                Answer::Graph { triples } => !triples.is_empty(),
+                Answer::Graph { triples, .. } => !triples.is_empty(),
             };
+            if let (Answer::Solutions { truncated: true, .. } | Answer::Graph { truncated: true, .. }, Some(n)) = (&a, limit) {
+                eprintln!("ograph: stopped at --limit {n}; more results match");
+            }
             print(json, &a, |a| match a {
-                Answer::Solutions { variables, rows } => {
+                Answer::Solutions { variables, rows, .. } => {
                     println!("{}", variables.join("\t"));
                     for r in rows {
                         println!("{}", r.iter().map(|c| c.clone().unwrap_or_default()).collect::<Vec<_>>().join("\t"));
                     }
                 }
                 Answer::Boolean { value } => println!("{value}"),
-                Answer::Graph { triples } => {
+                Answer::Graph { triples, .. } => {
                     for t in triples {
                         println!("{} {} {} .", t[0], t[1], t[2]);
                     }

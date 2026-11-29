@@ -47,7 +47,7 @@ fn section(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, n: usize, sigs: &mut q
     let (app, t, mut cands) = correlate::candidates(s, ids, i, st)?;
     let causes = cands.iter().filter(|c| c.kind != correlate::ACTION_SIGNAL).cloned().collect();
     let mut a = query::chains_with(s, ids, i, st, &past, (app, t, causes))?;
-    a.apps.truncate(5);
+    a.keep(5);
     correlate::mark_chronic(s, ids, t - st.window_s * 1000, t, &query::chronic_span(st.window_s), cands.iter_mut())?;
     let src = s.iri(evt::SOURCE_RECORD)?;
     let events: Vec<Event> = cands

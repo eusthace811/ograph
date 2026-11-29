@@ -239,10 +239,23 @@ pub struct Analysis {
     /// application's position here, so the number `ograph chains` prints is the one a verdict
     /// resolves.
     pub apps: Vec<Ranked>,
+    /// How many applications ranked, when [`Analysis::keep`] listed fewer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apps_ranked: Option<usize>,
     /// Dependencies of the scope that the repository added after the incident opened, so
     /// correlation did not follow them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub withheld: Vec<Withheld>,
+}
+
+impl Analysis {
+    /// Lists only the first `top` applications, and says how many ranked when that drops any.
+    pub fn keep(&mut self, top: usize) {
+        if self.apps.len() > top {
+            self.apps_ranked = Some(self.apps.len());
+            self.apps.truncate(top);
+        }
+    }
 }
 
 /// A dated dependency left out of an incident's scope because it began after the incident opened.
@@ -774,7 +787,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         explain(&mut apps, st.precedent_weight);
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
-    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, withheld })
+    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld })
 }
 
 /// The least strength of a root that explains its callers: SEV2, the class the detectors give an

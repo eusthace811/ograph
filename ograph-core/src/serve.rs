@@ -17,7 +17,7 @@ pub fn tools() -> Value {
     let mut tools = json!([
         {"name": "before", "description": "Events in the window before an incident on its application and the applications it depends on, newest first, with their signal type and strength. `chronic` on an event means its series (same application, signal and metric or log template) fired again and again in the correlation window before the incident: background noise, whatever its strength. Start every investigation here.",
          "inputSchema": s(json!({"incident": {"type": "string", "description": "incident id like INC-5377 or an IRI"}, "window": {"type": "string", "description": "like 10m (the default) or 2h"}}), &["incident"])},
-        {"name": "chains", "description": "Correlation chains and ranked root-cause applications for an incident. Each chain is a hypothesis with its evidence, not a conclusion. `scores` says how each link scored (time proximity, severity, known pair, where the dependency comes from) and `weakest` names the link to check first. `precedent` on an application means its root has the application and signal of the accepted cause of a similar past incident. `chronic` on a chain event means its series fired again and again before the incident: background, not a new fault. `explains` on an application lists applications its chain shows its anomaly reached while still under way; it ranks above them whatever their scores.",
+        {"name": "chains", "description": "Correlation chains and ranked root-cause applications for an incident. Each chain is a hypothesis with its evidence, not a conclusion. `scores` says how each link scored (time proximity, severity, known pair, where the dependency comes from) and `weakest` names the link to check first. `precedent` on an application means its root has the application and signal of the accepted cause of a similar past incident. `chronic` on a chain event means its series fired again and again before the incident: background, not a new fault. `explains` on an application lists applications its chain shows its anomaly reached while still under way; it ranks above them whatever their scores. The first 5 applications are listed; `apps_ranked` says how many ranked when more did.",
          "inputSchema": s(json!({"incident": {"type": "string"}, "rank": {"type": "string", "enum": ["chain", "propagation"]}}), &["incident"])},
         {"name": "blast", "description": "Applications that depend on an application, by distance, the business processes they support, and open incidents among them.",
          "inputSchema": s(json!({"app": {"type": "string"}}), &["app"])},
@@ -33,8 +33,8 @@ pub fn tools() -> Value {
          "inputSchema": s(json!({"source": {"type": "string"}}), &["source"])},
         {"name": "news", "description": "News that mentions vendors our applications use, with the affected applications and processes.",
          "inputSchema": s(json!({"since": {"type": "string", "description": "only news since then: a dateTime with a zone, or how long ago, like 7d (default: all of it)"}}), &[])},
-        {"name": "sparql", "description": "Run a read-only SPARQL query. Prefixes ops: evt: inc: disc: corr: rca: harv: id: g: rdf: rdfs: xsd: are predeclared; the default graph is the union of all harvests. A class or property the ontology does not declare is rejected with the nearest declared name.",
-         "inputSchema": s(json!({"query": {"type": "string"}, "limit": {"type": "integer"}}), &["query"])},
+        {"name": "sparql", "description": "Run a read-only SPARQL query. Prefixes ops: evt: inc: disc: corr: rca: harv: id: g: rdf: rdfs: xsd: are predeclared; the default graph is the union of all harvests. A class or property the ontology does not declare is rejected with the nearest declared name. At most `limit` rows or triples come back (200 by default); `truncated: true` says more match.",
+         "inputSchema": s(json!({"query": {"type": "string"}, "limit": {"type": "integer", "description": "most rows or triples to return (default 200)"}}), &["query"])},
         {"name": "resolve", "description": "Application names, aliases or IRIs, at most 5, to catalog applications by the harvest's own matching rules: resolved (exact, or a typo the harvest would accept), ambiguous (close to a catalog name but a sibling of it, or tied with another), or unresolved, each with its rationale and the closest candidates. Use it before you name an application you have not seen in a tool answer.",
          "inputSchema": s(json!({"mentions": {"type": "array", "items": {"type": "string"}, "maxItems": crate::query::MAX_MENTIONS}}), &["mentions"])},
         {"name": "cite_check", "description": "Checks the chain ids, incident ids, application names and IRIs in an answer against the graph: present, stale (a chain no longer produced, or cited at a rank it no longer has) or unknown (not in the graph). Run it on a draft answer before you give it.",
@@ -175,7 +175,7 @@ pub fn call(ws: &Workspace, method: &str, p: &Value) -> anyhow::Result<Value> {
             }
             let mut a = query::chains(&snap, &ids, query::lookup(&snap, arg(p, "incident")?)?, &st, &mut Default::default())?;
             let (suspects, _) = ws.fallback_suspects(&snap, &a, arg(p, "incident")?, &st);
-            a.apps.truncate(5);
+            a.keep(5);
             if suspects.is_empty() { serde_json::to_value(a)? } else { serde_json::to_value(query::Chains { analysis: a, suspects, shift: None })? }
         }
         "suspects" => serde_json::to_value(ws.suspects(&snap, arg(p, "target")?, p.get("since").and_then(Value::as_str), &ws.config.correlation)?.0)?,
