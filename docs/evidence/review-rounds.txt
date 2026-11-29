@@ -93,3 +93,18 @@ After the rounds (2026-11-29):
     passes unchanged; OTLP parity 90 cases, 0 differ; RE2-OB, RE2-SS, RE3-OB and RE2-TT ranked
     lists of all four methods identical in every case; demo INC-5377 ledger-db first; a
     [timestamp] plain-text log still harvests.
+
+Release check on 5a0eedb (binaries copied before the runs; per case against 25014cb):
+  Builds: cargo +1.90.0 test --workspace --release passes (the stated minimum); cargo check
+    --all-targets for x86_64-pc-windows-msvc and x86_64-unknown-linux-gnu clean. Windows is
+    type-checked only; its tests run in CI.
+  RCAEval RE2-OB 84/90, RE2-SS 76/90, RE3-OB 23/30, RE2-TT 55/90, 0 errors; ranked lists of all
+    four methods identical in every case. chain_calibration 275 rows identical. similar_eval
+    82/89 (held 59/60). OTLP parity 0 of 90 differ. skill_coverage, gateway, SHACL 98/98,
+    known_at (90 of 90), pi and MCP contracts: PASS. crash_harvest 200 rounds, 150 killed,
+    0 failed. Demo: ledger-db first, no DEGRADED source.
+  code_eval.py and code_history_eval.py on a fresh clone of open-telemetry/opentelemetry-demo
+    (2546 commits), 25014cb and 5a0eedb: reports identical apart from timings; write-ups ranked
+    first 30/36 by both.
+  store_ab.py, 5 runs each, taking turns: every metric within 5% (load 12.8 s both; W1/W2/W3
+    within 2%), 0 mismatches.
