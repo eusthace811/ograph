@@ -1,0 +1,30 @@
+OpenRCA: a labelled benchmark for ograph's root-cause ranking, scored on the baseline build
+target/base/ograph (main 56d20fc, not rebuilt). Lane openrca, 2026-11-29. No Rust code changes.
+
+GATE (written before any case was exported or scored).
+
+What is built.
+  scripts/eval/openrca_export.py: one ograph workspace per failure in an OpenRCA system's
+  record.csv, telemetry cut to a window around the failure in ograph's input formats, opaque case
+  ids, a neutral incident title, labels only in labels.json.
+  scripts/eval/fixtures/openrca-<system>/catalog-info.yaml: components and dependencies derived
+  from that system's trace parent/child pairs, on telemetry days that hold no scored failure
+  where the system has such days (else stated).
+  scripts/eval/openrca_onset.py: OpenRCA's time criterion, rank-1 chain's root event within 60 s
+  of the labelled failure time.
+
+Checks.
+  1. Export: every case harvests with 0 facts quarantined and no DEGRADED note; no case file,
+     title or field names the failure, its component or its reason (grep of each case directory
+     for the label's component outside the catalog and telemetry, which name every component).
+  2. Timestamps: record.csv's epoch `timestamp` against its `datetime` column, and a telemetry
+     day folder's first and last timestamps against the folder date, both read as UTC+8.
+  3. Scores: rcaeval_score.py, modes chain and propagation, AC@1, AC@3, Avg@5 per system, a
+     uniform-guess line, OpenRCA's component criterion (exact component name), and the onset
+     criterion. Published OpenRCA numbers only with an exact citation and a note on how far they
+     compare (they are LLM agents answering a query, not a ranking over one incident).
+
+Pass rule. This lane adds a benchmark and a baseline measurement, not a candidate. It passes when
+checks 1 and 2 hold on every exported case, every number is reproducible from the commands
+under Reproduce, and the systems not done are named. A product gap found is written down, not
+fixed in Rust here.
