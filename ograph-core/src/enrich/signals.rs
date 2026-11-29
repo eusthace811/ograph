@@ -152,6 +152,9 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             continue;
         }
         series.sort_by_key(|x| x.0);
+        if is_counter(series, d) {
+            *series = deltas(series);
+        }
         let name = header[c].trim();
         let Some((svc, metric)) = name.split_once('_') else { continue };
         // Faults raise resource use, latency and errors; a drop there is a symptom of less
@@ -166,6 +169,26 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
         }
     }
     Ok(b)
+}
+
+/// A cumulative counter: over its first baseline window, at least 95% of the steps that change
+/// the value raise it, and it takes more than 5 values. Steps that do not change the value are
+/// left out, because a gauge sampled faster than it is scraped repeats most points.
+fn is_counter(series: &[(i64, f64, usize)], d: &Detect) -> bool {
+    let Some(&(t0, ..)) = series.first() else { return false };
+    let base: Vec<f64> = series.iter().take_while(|x| x.0 - t0 < d.metric_baseline_s * 1000).map(|x| x.1).filter(|v| v.is_finite()).collect();
+    let changed: Vec<f64> = base.windows(2).map(|w| w[1] - w[0]).filter(|s| *s != 0.0).collect();
+    let mut distinct = base.clone();
+    distinct.sort_by(f64::total_cmp);
+    distinct.dedup();
+    changed.len() >= MIN_BASELINE_POINTS as usize && changed.iter().filter(|s| **s > 0.0).count() as f64 >= 0.95 * changed.len() as f64 && distinct.len() > 5
+}
+
+/// A counter's increase at each point after the first; a fall is a reset, so the increase is
+/// the value itself.
+fn deltas(series: &[(i64, f64, usize)]) -> Vec<(i64, f64, usize)> {
+    let finite: Vec<&(i64, f64, usize)> = series.iter().filter(|x| x.1.is_finite()).collect();
+    finite.windows(2).map(|w| (w[1].0, if w[1].1 >= w[0].1 { w[1].1 - w[0].1 } else { w[1].1 }, w[1].2)).collect()
 }
 
 fn error_like() -> &'static regex::Regex {
@@ -543,6 +566,35 @@ mod tests {
             .collect();
         slow.dedup();
         assert_eq!(slow, ["trace-db-slow-1795386480000"]);
+    }
+
+    #[test]
+    fn a_counter_is_judged_by_how_fast_it_grows() {
+        let episodes = |reset_at: Option<i64>| {
+            let (mut v, mut rows) = (0.0, vec!["time,api_errors_total".to_owned()]);
+            for i in 0..360i64 {
+                v += if (240..270).contains(&i) { 100.0 } else { 10.0 + (i % 3) as f64 };
+                if reset_at == Some(i) {
+                    v = 10.0;
+                }
+                rows.push(format!("{},{v}", 1795386000 + i * 10));
+            }
+            let path = std::env::temp_dir().join(format!("ograph-counter-test-{}-{reset_at:?}.csv", std::process::id()));
+            std::fs::write(&path, rows.join("\n")).unwrap();
+            let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
+            let mut found: Vec<String> = b
+                .facts
+                .iter()
+                .filter_map(|f| match &f.subject {
+                    EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id.to_owned()),
+                    _ => None,
+                })
+                .collect();
+            found.dedup();
+            found
+        };
+        assert_eq!(episodes(None), ["metric-api-errors_total-1795388400000"]);
+        assert_eq!(episodes(Some(100)), ["metric-api-errors_total-1795388400000"]);
     }
 
     #[test]
