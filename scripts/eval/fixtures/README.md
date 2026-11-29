@@ -57,3 +57,15 @@ There are 21 components and 36 edges, written by hand for ITBench-Lite (`scripts
 - `load-generator` depends on `frontend-proxy` (`LOCUST_HOST=http://${FRONTEND_PROXY_ADDR}` in `.env`) and `flagd`. Source: `docker-compose.yml` and `src/load-generator/locustfile.py`.
 
 `currency`, `quote`, `image-provider`, `flagd`, `kafka`, `postgresql`, `valkey-cart` and `otel-collector` have no edges. The collector's receivers reach `frontend-proxy` and `postgresql` to monitor them; those are monitoring paths, not request paths, so they are left out.
+
+## hotel-reservation
+
+There are 18 components and 25 edges, written by hand for SREGym (`scripts/eval/sregym_export.py`), which deploys DeathStarBench's Hotel Reservation from its `SREGym-applications` submodule (https://github.com/SREGym/SREGym-applications, commit 647cd5584632460c260019f85ab008b64a799ad3, directory `hotelReservation`). A component is one Deployment in `hotelReservation/kubernetes`; `jaeger` is left out, because SREGym replaces it with its own collector. These are the sources for each edge:
+
+- `frontend` depends on `search`, `profile`, `recommendation`, `user` and `reservation`. Source: the `init*Client("srv-...")` calls in `services/frontend/server.go`.
+- `search` depends on `geo` and `rate`. Source: `initGeoClient("srv-geo")` and `initRateClient("srv-rate")` in `services/search/server.go`.
+- `geo`, `profile`, `rate`, `recommendation`, `reservation` and `user` each depend on their MongoDB (`mongodb-geo`, `mongodb-profile`, `mongodb-rate`, `mongodb-recommendation`, `mongodb-reservation`, `mongodb-user`). Source: the `*MongoAddress` keys of `config.json`, read in each `cmd/<service>/main.go`.
+- `profile`, `rate` and `reservation` depend on `memcached-profile`, `memcached-rate` and `memcached-reserve`. Source: the `*MemcAddress` keys of `config.json`, read in `cmd/profile`, `cmd/rate` and `cmd/reservation`.
+- The eight services depend on `consul`, the service registry their gRPC clients resolve `srv-*` names through. Source: `consulAddress` in `config.json` and `registry.NewClient` in each `cmd/<service>/main.go`.
+
+`consul`, the three memcached and the six MongoDB components have no edges.

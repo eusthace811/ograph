@@ -1,0 +1,193 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: frontend
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:profile
+    - component:recommendation
+    - component:reservation
+    - component:search
+    - component:user
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: search
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:geo
+    - component:rate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: geo
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:mongodb-geo
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: rate
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:memcached-rate
+    - component:mongodb-rate
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: profile
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:memcached-profile
+    - component:mongodb-profile
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: recommendation
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:mongodb-recommendation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: reservation
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:memcached-reserve
+    - component:mongodb-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: user
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+  dependsOn:
+    - component:consul
+    - component:mongodb-user
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: consul
+spec:
+  type: service
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: memcached-profile
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: memcached-rate
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: memcached-reserve
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mongodb-geo
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mongodb-profile
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mongodb-rate
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mongodb-recommendation
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mongodb-reservation
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mongodb-user
+spec:
+  type: database
+  owner: hotel-reservation
+  system: hotel-reservation
