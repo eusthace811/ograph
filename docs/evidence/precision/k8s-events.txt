@@ -1,0 +1,40 @@
+Kubernetes events lane: a k8s_events source kind, gated on ITBench-Lite. 2026-11-29.
+This section was written and committed before any k8s_events_raw.tsv was opened.
+
+Split (fixed now, by scenario number: odd is dev, even is held out). The 33 scored scenarios
+of docs/evidence/precision/itbench.txt:
+  dev (19, may be read while building the mapping):
+    Scenario-1, Scenario-5, Scenario-7, Scenario-9, Scenario-13, Scenario-15, Scenario-17,
+    Scenario-19, Scenario-21, Scenario-23, Scenario-25, Scenario-29, Scenario-31, Scenario-33,
+    Scenario-35, Scenario-81, Scenario-83, Scenario-91, Scenario-105
+  held out (14, scored once, after the source and the exporter flag are frozen):
+    Scenario-2, Scenario-4, Scenario-6, Scenario-8, Scenario-12, Scenario-14, Scenario-16,
+    Scenario-18, Scenario-20, Scenario-22, Scenario-24, Scenario-34, Scenario-80, Scenario-102
+  Unscored scenarios (11, 38) are neither: they may be read for the data shape only.
+
+Pass rule (fixed now).
+  Per held-out case, right means chain rank 1 (rcaeval_score.py chain mode, top 5) equals the
+  label's root. Baseline: target/base/ograph on the baseline export (no flag). Candidate: the
+  candidate build on the export with --k8s-events. Measured twice: the incident at the first
+  alert (the default export) and at snapshot end (--open snapshot-end).
+  The held-out set is 14 cases. An exact two-sided sign test reaches p < 0.05 only at 6-0, 8-1,
+  9-1 or better, which would mean one source fixing half the held-out cases from a baseline of
+  1 of 14 (first alert) right. That is judged too small for p < 0.05 to be the rule, so the rule
+  is the brief's fallback, on EACH of the two openings:
+    newly right >= 3 and newly wrong == 0,
+  with the exact two-sided sign test p reported for each. If p < 0.05 is reached it is said.
+  Plus every regression check of the common rules (below), all required.
+
+Regression checks.
+  - precision_run.sh on every RCAEval suite and both distractor suites with a fresh harvest;
+    flips.py against target/prec/base: newly wrong <= newly right on each, and the number of
+    top-5 lists that differ. These suites hold no k8s events, so they must be unchanged.
+  - Dev ITBench cases reported too (not part of the rule).
+  - cargo test --workspace --release, cargo clippy --workspace --all-targets --release: no
+    failures, no warnings.
+  - Demo: chains INC --json and before INC --json for every incident equal between the base and
+    candidate binaries; INC-5377 ranks ledger-db first.
+  - A workspace whose ontology copy predates the new terms does not quarantine a flood of facts.
+
+Ship rule: pass, keep the code. Fail, revert the product code on the branch, keep the exporter
+flag, the scripts, this file and the results.
