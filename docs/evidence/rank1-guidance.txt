@@ -168,3 +168,41 @@ candidate's newly wrong transcripts (the new paragraph, or the dropped investiga
 sentence); restore the part that hurts, and rerun only on the cases that flipped if spend
 allows. If spend does not allow, revert both skills/ograph changes and keep
 scripts/agent/SKILL.md (the one gate 1 measured). The outcome is appended below.
+
+Results of gate 2 (2026-11-29, binary target/eval-bin-skill/ograph built from 1426683; 1 run per
+case). Pilot: 3 cases, $0.0118 per skill run, so 420 runs came to an estimated $4.95 and the full
+R and D ran. Model spend: pilot $0.07, R $1.37, D $2.36, gate 2 total $3.80. 0 errors. 10 of 420
+skill runs were voided by the harness's leak rule (R 4, D 6). Each was a skill agent that climbed
+out of its workspace with `..` or reached a path outside it. Their cases drop from the pairing:
+R 56 paired, D 145.
+
+R  RCAEval reps 2-3
+  skill@parent     52/56 (0.929)   departs from chains rank 1 on 4 runs, right on 2; says hypothesis 44/56; $0.67
+  skill@candidate  53/56 (0.946)   departs on 5 runs, right on 3;                     says hypothesis 41/56; $0.61
+  chains           52/56 (0.929)
+  candidate against parent: better on 3 cases, worse on 2, equal on 51 (p = 1.000)
+D  distractor held suite, seed 31415
+  skill@parent    134/145 (0.924)  departs on 18 runs, right on 7; says hypothesis 113/145; $1.17
+  skill@candidate 133/145 (0.917)  departs on 19 runs, right on 7; says hypothesis  81/145; $1.09
+  chains          138/145 (0.952)
+  candidate against parent: better on 7 cases, worse on 8, equal on 130 (p = 1.000)
+  per type, parent / candidate / chains (paired cases), runs naming the distractor:
+    chronic    27 / 27 / 27 (27)  0 against 0
+    deploy     29 / 27 / 29 (29)  0 against 2
+    alert      30 / 30 / 27 (30)  0 against 0
+    sparse     18 / 19 / 28 (29)  11 against 10
+    precedent  30 / 30 / 27 (30)  0 against 0
+Pooled, 201 paired cases: 186/201 against 186/201 (chains 190/201). Newly right 10, newly wrong
+10 (sign test p = 1.000).
+
+Against gate 2: newly wrong 10 <= newly right 10. PASS. (rank1_gate.py prints FAIL because its
+built-in rule is gate 1's. Gate 2's rule is the one above.) Decision applied: the skills/ograph
+changes stay.
+
+Reading. For the skill arm the change is neutral: it already stayed with rank 1 on all but about
+11% of runs, and it gains nothing. Two costs were not gated. Deploy fell by 2 cases, and both
+lost runs named the planted deployment. Says hypothesis fell from 157/201 to 122/201, and on D
+from 113 to 81. Lane S saw the same drop when its rank-1 text was added.
+The likely cause: "Report rank 1 as the strongest candidate" replaces the word "hypothesis" in
+the answer. This is an inference from wording; no transcript was read for it. If the word
+matters, a follow-up gate on the skill wording is the next step.
