@@ -1669,14 +1669,14 @@ pub fn code(s: &Snapshot, incident: &str, st: &Settings) -> anyhow::Result<(Code
 /// Whether a write-up was written after `incident` began: it names that incident, or one the
 /// store holds that opened at or after it. A write-up has no date of its own, and an incident's
 /// own postmortem or a later one would tell an investigation the answer.
-pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl Fn(&Path) -> bool + 's> {
+pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl Fn(&Path, &str) -> bool + 's> {
     let ids = Ids::new(s)?;
     let (_, t) = correlate::incident_anchor(s, &ids, lookup(s, incident)?)?;
-    Ok(move |path: &Path| {
-        let Ok(text) = crate::enrich::read_text(path) else { return false };
-        // A postmortem is often named after its incident and need not repeat the id inside.
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        crate::enrich::discussions::incident_ids(&text).into_iter().chain(crate::enrich::discussions::incident_ids(&name)).any(|name| {
+    Ok(move |repo: &Path, path: &str| {
+        let Ok(text) = crate::enrich::read_text(&repo.join(path)) else { return false };
+        // A postmortem is often filed under its incident (`INC-12.md`, `INC-12/README.md`) and
+        // need not repeat the id inside. Only the path within the code source counts.
+        crate::enrich::discussions::incident_ids(&text).into_iter().chain(crate::enrich::discussions::incident_ids(path)).any(|name| {
             find(s, name).ok().flatten().and_then(|other| correlate::incident_anchor(s, &ids, other).ok()).is_some_and(|(_, at)| at >= t)
         })
     })
@@ -1684,8 +1684,9 @@ pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl
 
 /// The ogrep half of `ograph code`: the files and the past write-ups `text` is about, from
 /// every code repository, merged by score. A repository ogrep cannot answer for is named in
-/// `degraded` and the others still count. A write-up `later` accepts is withheld.
-pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf], top: usize, later: &dyn Fn(&Path) -> bool) {
+/// `degraded` and the others still count. A write-up `later` accepts, given its repository and
+/// its path in it, is withheld.
+pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf], top: usize, later: &dyn Fn(&Path, &str) -> bool) {
     if text.is_empty() || top == 0 {
         return;
     }
@@ -1701,9 +1702,9 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
             Ok(about) => {
                 // ogrep's confidence says whether its first file stands clear; when that file is
                 // withheld, it says nothing of the first one listed.
-                let confidence = if about.files.first().is_some_and(|f| later(&repo.join(&f.path))) { None } else { about.confidence };
+                let confidence = if about.files.first().is_some_and(|f| later(repo, &f.path)) { None } else { about.confidence };
                 // `--about` ranks prose too, so the incident's own postmortem can come back here.
-                let (withheld, kept): (Vec<_>, Vec<_>) = about.files.into_iter().partition(|f| later(&repo.join(&f.path)));
+                let (withheld, kept): (Vec<_>, Vec<_>) = about.files.into_iter().partition(|f| later(repo, &f.path));
                 if let Some(f) = kept.first().filter(|f| first.as_ref().is_none_or(|(score, _)| f.score > *score)) {
                     first = Some((f.score, confidence));
                 }
@@ -1724,7 +1725,7 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
         match ogrep::similar_incidents(repo, text) {
             Ok(found) => {
                 for w in found {
-                    if later(&repo.join(&w.path)) {
+                    if later(repo, &w.path) {
                         answer.writeups_withheld.push(within(&w.path));
                     } else {
                         answer.writeups.push(Writeup { path: within(&w.path), score: w.score, terms: w.terms });
@@ -2045,10 +2046,14 @@ mod tests {
         let later = super::written_after(&snap, "INC-11").unwrap();
         let file = |name: &str| {
             let p = root.join(name);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(&p, "# Postmortem: the ledger pool ran out\n").unwrap();
-            later(&p)
+            later(&root, name)
         };
-        assert_eq!((file("INC-11.md"), file("INC-12-followup.md"), file("INC-10.md"), file("ledger-pool.md")), (true, true, false, false));
+        assert_eq!((file("INC-11.md"), file("INC-12-followup.md"), file("incidents/INC-12/README.md")), (true, true, true));
+        assert_eq!((file("INC-10.md"), file("ledger-pool.md")), (false, false));
+        // A directory above the code source that names an incident does not count.
+        assert!(!later(&root.join("incidents/INC-12"), "README.md"));
     }
 
     #[test]
