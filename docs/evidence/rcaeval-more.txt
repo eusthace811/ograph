@@ -1,0 +1,65 @@
+RCAEval beyond Online Boutique: does chain ranking generalize to Train Ticket and Sock Shop?
+Written and committed before any of these suites is scored (2026-11-29).
+
+Why. The headline (chain AC@1 0.93) rests on the 90 RE2-OB cases from one application, and
+every default (scale floor, 30-minute window, proximity from an episode's end, own_degradation)
+was chosen while looking at them. This scores two other applications of the same benchmark with
+nothing changed, so it tests the defaults, not a fit to them.
+
+Data (Hugging Face copy phamquiluan/RCAEval, every file's sha256 checked against the LFS oid of
+the tree API; labels from cases.parquet, sha256 ec0008c9...d271):
+  RE2-TT  Train Ticket, 90 cases: ts-auth/order/route/train/travel-service x cpu, mem, disk,
+          socket, delay, loss x 3 reps. Metrics (68 components), logs (89 of 90 cases;
+          re2tt_ts-auth-service_cpu_1 has none), traces for all 90 (27 traced services).
+          1966 MB.
+  RE2-SS  Sock Shop, 90 cases: carts, catalogue, orders, payment, user x the same 6 faults x 3
+          reps. Metrics (15 components) and logs; Sock Shop is not traced. 101 MB.
+  RE3-OB  Online Boutique code-level faults F1-F5, 30 cases (adservice 9, cartservice 3,
+          currencyservice 3, emailservice 15). Metrics, logs, traces. 138 MB. Reported, not gated:
+          no published baseline exists for it, and its fault classes differ from RE2.
+  RE2-OB  The existing 90 cases, re-exported with the generalized script and rescored on the
+          same binary, as the reference for criterion 1.
+
+Export: scripts/eval/rcaeval_export.py, now keyed by suite. Label hiding is unchanged: each case
+is written under c-<sha256(case name)[:10]>, the labels go to labels.json only the scorer
+reads, and ograph is told nothing about the fault. The incident opens on the suite's entry
+service 300 s after the injection: frontend (OB), ts-ui-dashboard (TT, the nginx gateway),
+front-end (SS). Catalogs come from each application's public source, not from the telemetry
+(scripts/eval/fixtures/*/README.md cites them). TT and SS have no ownership rows; OB keeps its.
+
+Binary: this branch on reference-review-fixes (e10f65a), release build, configuration as each
+case ships. No setting, weight, window or code that ranks changes in this lane. One run per
+suite; harvest and chains are deterministic.
+
+Method: python3 scripts/eval/rcaeval_score.py --bin target/release/ograph --cases <suite dir>
+--jobs 6 --out <file>. Reports AC@1, AC@3 and Avg@5 for chain and propagation ranking and for
+the z-max baseline (metrics only, told the injection time: an oracle window), overall, per
+fault and per rep split. Every case of TT and SS is held out (none was ever looked at).
+
+Published baselines (service level, average over the 90 cases; AC@1 / AC@3 / Avg@5):
+  RE2-TT, RCAEval paper (Pham et al., WWW'25 Companion, arXiv 2412.17015v5) Table 6, which the
+  TORAI paper's Table 4 repeats for these rows:
+    metric BARO 0.67 / 0.82 / 0.80, metric CIRCA 0.32 / 0.47 / 0.46, metric RCD 0.09 / 0.13 / 0.13
+    TraceRCA 0.66 / 0.79 / 0.77, multi-source BARO 0.69 / 0.82 / 0.81,
+    multi-source RCD 0.10 / 0.64 / 0.54, PDiagnose 0.48 / 0.70 / 0.67
+    TORAI (TORAI Table 4, metrics+logs+traces) 0.77 / 0.92 / 0.89
+  RE2-SS. The RCAEval paper reports only RE2-TT. Sock Shop numbers come from the TORAI paper
+  (Pham, Ha, Zhang, Zhang, FSE 2026, docs/torai-paper.pdf in the RCAEval repository), Table 3,
+  whose Sock Shop dataset is the same 90 cases (5 services x 6 faults x 3 reps):
+    metric BARO 0.07 / 0.96 / 0.76, metric CIRCA 0.74 / 0.92 / 0.90, metric RCD 0.38 / 0.63 / 0.57
+    metric+log BARO 0.07 / 0.96 / 0.76, metric+log RCD 0.39 / 0.73 / 0.66
+    TORAI (metrics+logs) 0.84 / 0.96 / 0.94
+
+Pass rule, fixed now. For each of RE2-TT and RE2-SS, chain ranking "generalizes" on that suite
+if both hold:
+  1. chain AC@1 on the suite >= chain AC@1 on RE2-OB from this same run, minus 0.10.
+  2. chain AC@1 on the suite > the published metric BARO AC@1 for it (TT 0.67, SS 0.07).
+Reported beside it, not gating: whether chain AC@1 also reaches the best published non-TORAI
+method (TT multi-source BARO 0.69, SS metric CIRCA 0.74) and TORAI (TT 0.77, SS 0.84).
+Verdict: GENERALIZES if both suites pass, PARTIAL if one does, DOES NOT GENERALIZE if neither.
+The verdict changes no code. It decides what the README may claim: only a suite that passes is
+described as "the default holds"; every measured number goes into the results table either way.
+A suite that fails gets its misses tabulated with scripts/eval/rcaeval_diag.py (causes, and the
+winner's relation to the true service) and the top causes recorded below as findings, unfixed.
+
+Results are appended below this line, unedited above.
