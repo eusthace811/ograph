@@ -269,7 +269,7 @@ impl Workspace {
     /// finds for the incident's description in the code repositories.
     pub fn code(&self, snap: &crate::store::Snapshot, incident: &str, top: usize) -> anyhow::Result<crate::query::Code> {
         let (mut answer, text) = crate::query::code(snap, incident, &self.config.correlation)?;
-        crate::query::code_search(&mut answer, &text, &self.root, &self.code_repos(), top);
+        crate::query::code_search(&mut answer, &text, &self.root, &self.code_repos(), top, &crate::query::written_after(snap, incident)?);
         crate::query::code_history(&mut answer, &self.root, &self.code_repos());
         Ok(answer)
     }

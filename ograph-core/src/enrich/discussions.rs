@@ -90,7 +90,7 @@ fn incident_refs() -> &'static regex::Regex {
 
 /// The incident ids a text names. A severity (`SEV-01`) is none, and `PD`/`IR` count only in
 /// capitals, since `pd-2fa` or `ir-4xx` in lowercase are words.
-fn incident_ids(text: &str) -> Vec<&str> {
+pub(crate) fn incident_ids(text: &str) -> Vec<&str> {
     incident_refs()
         .find_iter(text)
         .map(|m| m.as_str())

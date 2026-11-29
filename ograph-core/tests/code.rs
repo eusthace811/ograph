@@ -405,6 +405,21 @@ fn code_lists_the_lines_and_the_commits_behind_an_incident() {
 }
 
 #[test]
+fn a_write_up_that_names_a_later_incident_is_withheld() {
+    let incidents = format!(r#"[{{"id":"INC-1","title":"Checkout failing: ledger-db connection pool exhausted","service":"checkout","opened":{T},"severity":"SEV1","status":"open"}},{{"id":"INC-22","title":"Checkout failing again","service":"checkout","opened":{},"severity":"SEV2","status":"resolved"}}]"#, T + 3600);
+    let writeup = "shop/docs/postmortems/2026-01-ledger-pool.md";
+    let code = |name: &str, body: &str| {
+        let root = workspace(name, &format!("{CATALOG}{CODE}{EVERYTHING}"), &[("incidents.json", &incidents), ("logs.jsonl", &logs()), (writeup, body)]);
+        harvest(&root);
+        let ws = Workspace::open(&root).unwrap();
+        let answer = serde_json::to_value(ws.code(&ws.store.snapshot().unwrap(), "INC-1", 5).unwrap()).unwrap();
+        (answer["writeups"].as_array().unwrap().len(), answer.get("writeups_withheld").cloned())
+    };
+    assert_eq!(code("writeup-later", "# INC-22: the ledger pool was exhausted again\n"), (0, Some(serde_json::json!([writeup]))));
+    assert_eq!(code("writeup-earlier", "# The ledger pool was exhausted\n"), (1, None));
+}
+
+#[test]
 fn code_adds_the_files_and_write_ups_ogrep_finds_for_the_incident() {
     let root = workspace("code-search", &format!("{CATALOG}{CODE}{EVERYTHING}"), &[("logs.jsonl", &logs()), ("errors.jsonl", &errors())]);
     harvest(&root);

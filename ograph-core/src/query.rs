@@ -1500,6 +1500,10 @@ pub struct Code {
     pub files_confidence: Option<String>,
     /// Past incident write-ups in the code repositories that share words with this one.
     pub writeups: Vec<Writeup>,
+    /// Write-ups left out because they name this incident or one that opened after it, so they
+    /// were written after it began.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub writeups_withheld: Vec<String>,
     pub degraded: Vec<String>,
 }
 
@@ -1627,14 +1631,28 @@ pub fn code(s: &Snapshot, incident: &str, st: &Settings) -> anyhow::Result<(Code
         }
     }
     let words = words.join(" ").replace("<*>", " ").split_whitespace().collect::<Vec<_>>().join(" ");
-    let answer = Code { incident: vocab::compact(&literal(s, i).unwrap_or_default()), app: app_name(s, &ids, app), at: term::format_millis(t), locations, commits, deployments, files: vec![], files_confidence: None, writeups: vec![], degraded: vec![] };
+    let answer = Code { incident: vocab::compact(&literal(s, i).unwrap_or_default()), app: app_name(s, &ids, app), at: term::format_millis(t), locations, commits, deployments, files: vec![], files_confidence: None, writeups: vec![], writeups_withheld: vec![], degraded: vec![] };
     Ok((answer, words))
+}
+
+/// Whether a write-up was written after `incident` began: it names that incident, or one the
+/// store holds that opened at or after it. A write-up has no date of its own, and an incident's
+/// own postmortem or a later one would tell an investigation the answer.
+pub fn written_after<'s>(s: &'s Snapshot, incident: &str) -> anyhow::Result<impl Fn(&Path) -> bool + 's> {
+    let ids = Ids::new(s)?;
+    let (_, t) = correlate::incident_anchor(s, &ids, lookup(s, incident)?)?;
+    Ok(move |path: &Path| {
+        let Ok(text) = std::fs::read_to_string(path) else { return false };
+        crate::enrich::discussions::incident_ids(&text).into_iter().any(|name| {
+            find(s, name).ok().flatten().and_then(|other| correlate::incident_anchor(s, &ids, other).ok()).is_some_and(|(_, at)| at >= t)
+        })
+    })
 }
 
 /// The ogrep half of `ograph code`: the files and the past write-ups `text` is about, from
 /// every code repository, merged by score. A repository ogrep cannot answer for is named in
-/// `degraded` and the others still count.
-pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf], top: usize) {
+/// `degraded` and the others still count. A write-up `later` accepts is withheld.
+pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf], top: usize, later: &dyn Fn(&Path) -> bool) {
     if text.is_empty() || top == 0 {
         return;
     }
@@ -1665,7 +1683,15 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
             }
         }
         match ogrep::similar_incidents(repo, text) {
-            Ok(found) => answer.writeups.extend(found.into_iter().map(|w| Writeup { path: within(&w.path), score: w.score, terms: w.terms })),
+            Ok(found) => {
+                for w in found {
+                    if later(&repo.join(&w.path)) {
+                        answer.writeups_withheld.push(within(&w.path));
+                    } else {
+                        answer.writeups.push(Writeup { path: within(&w.path), score: w.score, terms: w.terms });
+                    }
+                }
+            }
             Err(e) => {
                 if failed(e) {
                     break;
@@ -1677,6 +1703,7 @@ pub fn code_search(answer: &mut Code, text: &str, root: &Path, repos: &[PathBuf]
     answer.files.truncate(top);
     answer.writeups.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.path.cmp(&b.path)));
     answer.writeups.truncate(top);
+    answer.writeups_withheld.sort();
     for score in answer.files.iter_mut().map(|f| &mut f.score).chain(answer.writeups.iter_mut().map(|w| &mut w.score)) {
         *score = round2(*score);
     }
