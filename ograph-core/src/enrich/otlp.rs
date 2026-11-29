@@ -149,13 +149,21 @@ fn service(r: &Resource) -> Option<String> {
 /// written, is left out and counted, and a file with none readable, or an array cut off, fails,
 /// so the harvest keeps what it read from it last time.
 fn requests(text: &str) -> serde_json::Result<Option<(Vec<Request>, Flat)>> {
-    let head = text.get(..text.len().min(4096)).unwrap_or(text);
+    let mut end = text.len().min(4096);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let head = &text[..end];
     if !text.trim_start().starts_with(['[', '{']) || !(head.contains("\"resourceSpans\"") || head.contains("\"resourceLogs\"")) {
         return Ok(None);
     }
     let records = super::json_record_texts(text)?;
+    // A flat record that carries an OTLP payload in one of its fields is still a flat file.
+    if records.first().and_then(|r| super::json_fields(r, ["resourceSpans", "resourceLogs"]).ok()).is_some_and(|[s, l]| s.is_none() && l.is_none()) {
+        return Ok(None);
+    }
     let n = records.len();
-    let good: Vec<Request> = records.iter().filter_map(|r| serde_json::from_str(r).ok()).collect();
+    let good: Vec<Request> = records.iter().filter_map(|r| serde_json::from_str::<Request>(r).ok()).filter(|r| !r.resource_spans.is_empty() || !r.resource_logs.is_empty()).collect();
     if good.is_empty() {
         serde_json::from_str::<Request>(records.first().copied().unwrap_or_default())?;
     }
@@ -326,6 +334,14 @@ mod tests {
         assert!(spans(r#"{"trace_id": "t", "service": "pay", "start_ms": 1795386000000}"#).unwrap().is_none());
         assert!(logs("2026-11-20T10:00:00Z ERROR pool exhausted\n").unwrap().is_none());
         assert!(logs("[2026-11-20 10:00:00] ERROR pool exhausted\n").unwrap().is_none());
+        let flat = r#"{"ts": "2026-11-20T10:00:00Z", "service": "collector", "message": "export failed", "payload": {"resourceLogs": []}}"#;
+        assert!(logs(&format!("{flat}\n{flat}\n")).unwrap().is_none());
+        // Byte 4096 falls inside "é", and a line after the first 4 KB carries the key nested.
+        let first = |pad: usize| format!("{{\"ts\": \"2026-11-20T10:00:00Z\", \"service\": \"pay\", \"message\": \"{}é\"}}\n", "x".repeat(pad));
+        let pad = 4095 - first(0).find('é').unwrap();
+        let text = format!("{}{flat}\n", first(pad));
+        assert!(!text.is_char_boundary(4096));
+        assert!(logs(&text).unwrap().is_none());
     }
 
     #[test]

@@ -108,3 +108,11 @@ Release check on 5a0eedb (binaries copied before the runs; per case against 2501
     first 30/36 by both.
   store_ab.py, 5 runs each, taking turns: every metric within 5% (load 12.8 s both; W1/W2/W3
     within 2%), 0 mismatches.
+
+Pre-merge review of PR #1: the one-rule OTLP probe took a flat JSON-lines file for OTLP when a
+line nested a "resourceLogs" payload, or when byte 4096 split a character and the whole file was
+scanned for the key; every flat line then parsed as an empty request and the file's events were
+dropped without a note. Fixed: the head is cut at a character boundary, a file whose first
+record parses without a top-level OTLP key is flat, and only a request with spans or logs counts
+as read. Tests for both cases fail without the fix. OTLP parity 0 of 90 differ; RE2-OB, RE2-SS,
+RE3-OB, RE2-TT ranked lists identical in every case; demo unchanged; Rust 1.90 builds.
