@@ -1,0 +1,128 @@
+33 cases in 3 s; 0 errors []
+harvest per case: median 0.49 s, max 0.74 s
+
+All ITBench-SRE (33 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.06 | 0.12 | 0.10 |
+| propagation | 0.06 | 0.12 | 0.13 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.06 | 0.09 | 0.10 |
+
+Tuning split (rep 1) (33 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.06 | 0.12 | 0.10 |
+| propagation | 0.06 | 0.12 | 0.13 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.06 | 0.09 | 0.10 |
+
+Held-out split (reps 2-3) (0 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault Change (5 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault Configuration (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.25 | 0.25 | 0.25 |
+| propagation | 0.25 | 0.25 | 0.25 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.05 |
+
+Fault Configuration Setting (11 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.09 | 0.18 | 0.15 |
+| propagation | 0.09 | 0.18 | 0.22 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.09 | 0.18 | 0.18 |
+
+Fault Infrastructure (1 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault Latency (1 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault Network (4 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.25 | 0.15 |
+| propagation | 0.00 | 0.25 | 0.15 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.25 | 0.25 | 0.25 |
+
+Fault Other (1 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault Resource (3 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.07 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault Resource Unavailable (2 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.10 |
+| propagation | 0.00 | 0.00 | 0.10 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Fault custom (1 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.00 | 0.00 | 0.00 |
+| propagation | 0.00 | 0.00 | 0.00 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.00 | 0.00 | 0.00 |
+
+Cases with traces (33 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.06 | 0.12 | 0.10 |
+| propagation | 0.06 | 0.12 | 0.13 |
+| zmax | 0.00 | 0.00 | 0.00 |
+| sparql_meanshift | 0.06 | 0.09 | 0.10 |

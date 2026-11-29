@@ -99,3 +99,89 @@ no failure and no warning; the demo, every incident's `chains --json` and `befor
 against the baseline binary, differing only in the new fields, INC-5377 still ledger-db first.
 
 Measured by scripts/eval/alerts_remediation.py (written for this lane).
+
+RESULT (2026-11-29). Candidate: release build of lane-alerts-remediation (target/cand/ograph).
+Raw outputs in docs/evidence/precision/alerts-remediation/. Measured by
+scripts/eval/alerts_remediation.py; suites flipped by scripts/eval/precision_flips.sh.
+
+Changes to the design made while building, before the final measurements (all four ITBench
+variants and every suite were re-run on the final build):
+  - The scrape-target rule (a pod whose workload is the alert's `service` names no subject)
+    was dropped: an application's own metric behind a ServiceMonitor carries service=checkout
+    and pod=checkout-<hash>-<id>, and the rule would drop that alert. KubeQuotaExceeded now
+    lands on prometheus-kube-state-metrics, which the catalog does not hold, so the gateway
+    quarantines it as missing, as before.
+  - Alerts of severity "none" are left out uncounted, like pending ones. A first run without
+    this read 393 more events than the conversion, 383 of them InfoInhibitor (it copies the
+    labels of the info alert it inhibits, so it landed on demo services), and lowered AC@3 at
+    snapshot end (chain 0.33 -> 0.30, propagation 0.48 -> 0.39). kube-prometheus uses
+    severity none only for Watchdog and InfoInhibitor, alerts about the alerting itself.
+  - Kubernetes object labels and pod are read only beside a `namespace` label, so a
+    hand-written webhook's `deployment: canary` is not taken for an application (test
+    `prometheus_alerts_are_read_from_the_api_the_rules_and_a_bare_list`). Every ITBench pod
+    and object alert has one.
+
+Part 1, Prometheus alert format: PASS.
+  1a. 35 scenarios, raw alerts/ directory (1872 snapshot files: 1839 bare arrays, 33
+  /api/v1/alerts objects) against the converted alerts.json. Converted 623 ALERT events, raw
+  633, both 623: recall 1.000 in every scenario, 0 missing. The 10 raw-only events are
+  KafkaConnectionClosureRate on otel-collector (labels job=otel-collector only; the exporter
+  required a workload label and dropped it). Same result for the snapshot-end export.
+  1b. 33 scored cases, AC@1 / AC@3 / Avg@5:
+    first alert   chain        converted 0.06 0.12 0.10   raw 0.06 0.12 0.10
+    first alert   propagation  converted 0.06 0.12 0.13   raw 0.06 0.12 0.13
+    snapshot end  chain        converted 0.12 0.33 0.38   raw 0.12 0.33 0.38
+    snapshot end  propagation  converted 0.18 0.48 0.44   raw 0.18 0.48 0.44
+  Newly right 0, newly wrong 0 in all four pairs; one top-5 list differs per snapshot-end
+  mode (the otel-collector events). The converted numbers equal the baseline's
+  (itbench-score.txt), so the candidate reads the conversion as main does. Raw ingestion is no
+  better than the conversion, only equal: the worth is that the raw feed needs no exporter.
+  Each raw snapshot batch is DEGRADED by the alerts that name no workload (KubeSchedulerDown,
+  KubeControllerManagerDown, the namespace-wide ones): they are counted as left out, as any
+  alert with no service is.
+  1c. Tests: prometheus_alerts_are_read_from_the_api_the_rules_and_a_bare_list (fails on the
+  old code: no activeAt, no data.alerts), a_pod_names_its_workload_without_the_suffixes_
+  kubernetes_generates.
+
+Part 2, runbook links: PASS.
+  2a. 16128 raw alert records (severity none included), 11181 state runbook_url (none states
+  runbook). After leaving out severity none and alerts with no application in the catalog,
+  85 stored ALERT events carry evt:runbook, in the 35 raw stores. Each event's runbooks equal
+  exactly the set the raw records of that alert state: 0 mismatches; 0 events with a runbook
+  whose records state none. The custom demo rules (RequestErrorRate, RequestLatency,
+  NoRequestsDetected) state no runbook, so they carry none.
+  2b. before --window 1d at snapshot end, 35 scenarios: 467 alerts listed, 70 with runbook,
+  0 mismatches against the store.
+  2c. Tests: the alert test above (runbook_url, runbook, none), a_workspace_whose_ontology_
+  predates_runbooks_harvests_alerts_without_them (0 quarantined).
+
+Part 3, rollback target: PASS on its rule, on a sample of 2 chains.
+  3a. At snapshot end only Scenario-1 (load-generator rollout 7d5756fbd9, rank 2) has a top-5
+  chain rooted at the faulty rollout. Without installs the store holds no earlier
+  load-generator deployment and rollback_to is none_known (correct). With --installs it is
+  known, c7cbc4c99, the ReplicaSet k8s_events_raw.tsv shows before the rollout (correct).
+  Scenarios 16, 20 and 23 have no top-5 chain rooted at their rollout, so nothing to check;
+  29's fault is a JVM chaos object. Over every ranked application of all 35 scenarios
+  (--top 50), 2 chains have a deployment root: none_known 2 of 2 without installs, known and
+  right 2 of 2 with them. 0 wrong versions. The sample is too small to show the field is
+  useful on ITBench; it shows only that it never guessed.
+  3b. Risk, distractor suites (fresh candidate stores): no rank-1 chain has a deployment root
+  (dist-dev 0 of 35, dist-held 0 of 150), so no wrong rank 1 carries rollback_to. In the top
+  5 there are 30 deployment-rooted chains (dev 6, held 24), at ranks 3 to 5, every one the
+  planted deployment of a healthy application; 11 carry a known rollback_to. An agent that
+  rolled back on those would roll back a healthy application; the MCP description and the
+  reference say rollback_to is not a check that the deployment is the cause.
+  3c. Test a_deployment_root_names_the_version_before_it_as_the_store_knew_it (earlier
+  version, redeploy of the same version skipped, --known-at hides the later one, none_known,
+  an alert root carries none).
+
+Regression (combined build): PASS.
+  precision_run.sh (fresh harvest, --jobs 6): every suite equals the baseline, newly right 0
+  and newly wrong 0 on all 11 suites, 0 top-5 lists differ (RCAEval has no alerts; the
+  distractor alerts carry only labels.service).
+  cargo test --workspace --release: 205 passed, 0 failed. cargo clippy --workspace
+  --all-targets --release: no warning.
+  Demo (fresh generate.py, store deleted, baseline 56d20fc against candidate): before
+  identical for all 4 incidents; chains identical for INC-4120, INC-4501, INC-5377 (ledger-db
+  first); INC-4388 differs only in the new field, checkout:DEPLOYMENT with rollback_to
+  none_known (the demo has one checkout deployment).

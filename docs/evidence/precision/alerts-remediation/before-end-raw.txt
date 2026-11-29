@@ -1,0 +1,1 @@
+before --window 1d over 35 scenarios: 467 alerts listed, 70 with runbook, mismatches 0
