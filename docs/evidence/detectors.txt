@@ -1,0 +1,78 @@
+Detectors: three changes to ograph-core/src/enrich/signals.rs, each with its own pass rule.
+Written and committed before the code and the runs it judges (2026-11-29).
+
+Base: branch reference-review-fixes at a876928, release build.
+
+Census, measured before this file was written (scripts/eval/detector_census.py, no ograph run):
+  RCAEval (90 cases): 11,263,291 spans. 0 have an HTTP 4xx status; the statuses seen are 0,
+    null and 14. 10,567,250 have a parent id, 10,564,547 of those resolve in their trace, and
+    5,734,718 resolve to a span of the same service (51% of all spans are not entry spans).
+    6,603 metric columns, 0 named *_total.
+  Demo and both distractor suites: no traces file, no *_total column.
+
+1. HTTP 4xx is not a span failure.
+   Change: span_failed is OpenTelemetry ERROR (2, "error", "STATUS_CODE_ERROR") or an HTTP
+   status of 500 and above. The unit test that asserts "404" fails moves 404 to the not-failed
+   list; a test asserts 499 is not failed and 500 is.
+   Why: OpenTelemetry's HTTP semantic conventions leave a server span's status unset for a 4xx.
+   Prediction: no effect on any eval corpus, because none holds a 4xx span.
+   Pass: the common gates below, run on this change alone against base. The RCAEval event dump is
+   expected to be byte-identical; if it is not, the difference is explained before a verdict.
+
+2. Entry spans only in per-service trace stats.
+   Change: a span feeds its service's per-minute count, error rate and p95 only if it has no
+   parent id, its parent id does not resolve in its trace, or its parent is a span of another
+   service. A file with no parent ids at all therefore counts every span, as today. Dependency
+   edges are unchanged.
+   Why: a slow callee makes its caller's client spans slow, so TRACE_SLOW fires on both at the
+   same second; docs/EVIDENCE.md lists same-second ties among the remaining RCAEval misses.
+   Pass: the common gates below, run on this change alone against base.
+   Also reported, not gated: same-second TRACE_SLOW ties, as counted by
+   scripts/eval/detector_events.py (a case and a second at which TRACE_SLOW fires on two or
+   more applications), for base and for this change, over all 90 cases and over the cases base
+   gets wrong.
+
+3. Cumulative counters scored on their per-step delta.
+   The rule as proposed in the lane: a column whose steps are >= 0 at >= 95% of its baseline
+   points and that has more than 5 distinct values is a counter, scored on its per-step delta,
+   a negative step being a reset (delta = the current value). "Baseline points" here are the
+   points of the column's first 300 s (metric_baseline_s), with at least 12 steps.
+   Census of that rule: it classifies 1,399 of 6,603 RCAEval columns as counters, in all 90
+   cases: every service's _mem, most _workload and many _latency-50/-90 columns. None is a
+   counter. RCAEval rows are 1 s apart and values change about once every 15 s, so 93% of steps
+   are 0 and a gauge clears ">= 0 at 95%" (c-011f3b9bc3 frontend_mem: 93.8% zero steps, 3.2%
+   negative, 3.1% positive). Demo and distractors: 0 columns.
+
+   3a. The rule as proposed. It does not ship whatever its scores: it is known before the run
+       to rescore 1,399 gauge columns as counters, and a score gained that way is not a counter
+       detector working. It is run once against base for the record, if time allows, with the
+       common gates reported.
+   3b. The rule over changed steps only: of the steps in the first 300 s whose value differs
+       from the previous point, at least 12 exist and at least 95% are positive, and the column
+       has more than 5 distinct values there. Census: 0 of 6,603 RCAEval columns, 0 in the
+       demo, 0 in either distractor suite. Scoring as in the lane (per-step delta; a negative
+       step is a reset, delta = the current value).
+       Pass, all of:
+       - The RCAEval event dump (detector_events.py) and the rcaeval_score.py results are
+         byte-identical to base.
+       - A unit test with a synthetic counter (a *_total column that grows by a steady
+         per-minute amount, then by ten times that for five minutes) finds exactly one
+         METRIC_ANOMALY on that column, starting at the first fast minute; and the same column
+         with a reset to 0 in its steady part finds that same one episode and nothing at the
+         reset. Without the change the test fails.
+       - The common gates on the shipped set.
+
+Common gates (chain mode; per change alone against base, then the shipped set against base):
+  a. RCAEval (scripts/eval/rcaeval_score.py, 90 cases): chain AC@1 overall not lower, and
+     held-out (reps 2-3) AC@1 not lower.
+  b. RCAEval cases newly wrong at rank 1 are no more than cases newly right. Every flip is
+     listed with its case id and rank-1 before and after; the exact two-sided sign test on
+     (newly right, newly wrong) is reported.
+  c. Distractor held suite (examples/distractors/generate.py --seed 31415 --per-type 30), rank-1
+     by scripts/eval/chain_calibration.py: not lower than base (143/150).
+  d. Demo (examples/demo copied to a temp dir, ograph harvest): `ograph chains INC-5377` ranks
+     ledger-db first.
+  Changes that pass ship; the rest are reverted from product code, with this file, its results
+  and the scripts kept.
+
+Results are appended below this line, unedited above.
