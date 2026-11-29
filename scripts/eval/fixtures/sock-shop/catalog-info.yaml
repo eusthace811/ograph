@@ -1,0 +1,158 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: front-end
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:carts
+    - component:catalogue
+    - component:orders
+    - component:session-db
+    - component:user
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: orders
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:carts
+    - component:orders-db
+    - component:payment
+    - component:shipping
+    - component:user
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: carts
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:carts-db
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: catalogue
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:catalogue-db
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: user
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:user-db
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payment
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shipping
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:rabbitmq
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: queue-master
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:rabbitmq
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: rabbitmq
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: rabbitmq-exporter
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+  dependsOn:
+    - component:rabbitmq
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: carts-db
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: catalogue-db
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: orders-db
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: user-db
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: session-db
+spec:
+  type: service
+  owner: sock-shop
+  system: sock-shop
