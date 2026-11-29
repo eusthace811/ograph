@@ -2064,4 +2064,91 @@ pub(crate) mod tests {
         assert_eq!(r.results[2].rationale, "only fuzzily matches id:app/ledger-db (0.914, under 0.93)");
         assert_eq!(r.skipped, ["sixth"]);
     }
+
+    fn iso(secs: i64) -> String {
+        crate::term::format_millis(secs * 1000)
+    }
+
+    const ALERT_ROWS: &str = "SELECT ?app ?name ?rb WHERE { ?e a evt:Alert ; evt:on ?a ; evt:summary ?name . ?a ops:name ?app . OPTIONAL { ?e evt:runbook ?rb } } ORDER BY ?app ?name";
+
+    #[test]
+    fn prometheus_alerts_are_read_from_the_api_the_rules_and_a_bare_list() {
+        let api = format!(
+            r#"{{"status":"success","data":{{"alerts":[{{"labels":{{"alertname":"PoolSaturated","namespace":"prod","pod":"ledger-db-7d5756fbd9-x2kq4","service":"prometheus-kube-prometheus-kubelet","severity":"critical"}},"annotations":{{"runbook_url":"https://runbooks.example/pool"}},"state":"firing","activeAt":"{}","value":"1e+00"}},{{"labels":{{"alertname":"Slow","service_name":"checkout"}},"state":"pending","activeAt":"{}"}},{{"labels":{{"alertname":"InfoInhibitor","pod":"checkout-7d5756fbd9-x2kq4","severity":"none"}},"state":"firing","activeAt":"{}"}},{{"labels":{{"alertname":"Watchdog","severity":"none"}},"state":"firing","activeAt":"{}"}}]}}}}"#,
+            iso(T - 600),
+            iso(T - 500),
+            iso(T - 400),
+            iso(T - 400)
+        );
+        let rules = format!(r#"{{"status":"success","data":{{"groups":[{{"name":"g","rules":[{{"name":"Lag","alerts":[{{"labels":{{"alertname":"Lag","namespace":"prod","deployment":"payments-api"}},"annotations":{{"runbook":"see the wiki: lag"}},"state":"firing","activeAt":"{}"}}]}}]}}]}}}}"#, iso(T - 300));
+        let bare = format!(r#"[{{"labels":{{"alertname":"Disk","namespace":"prod","pod":"ledger-db-0","service":"prometheus-kube-prometheus-kubelet"}},"annotations":{{"description":"disk"}},"state":"firing","activeAt":"{}"}},{{"labels":{{"alertname":"Canary","deployment":"canary","service":"checkout"}},"startsAt":"{}"}}]"#, iso(T - 200), iso(T - 100));
+        let root = fixture("prometheus-alerts", &[("alerts", "api.json", &api), ("alerts", "rules.json", &rules), ("alerts", "bare.json", &bare)]);
+        let out = harvest(&root, None);
+        let alerts: Vec<_> = out.iter().filter(|o| o.graph.contains("/alerts/")).collect();
+        assert!(alerts.iter().all(|o| o.quarantined.is_empty() && o.degraded.is_empty()), "{:?}", alerts.iter().map(|o| (&o.quarantined, &o.degraded)).collect::<Vec<_>>());
+        assert_eq!(sparql(&root, ALERT_ROWS), [["checkout", "Canary", ""], ["ledger-db", "Disk", ""], ["ledger-db", "PoolSaturated", "https://runbooks.example/pool"], ["payments-api", "Lag", "see the wiki: lag"]]);
+
+        let ws = Workspace::open(&root).unwrap();
+        let b = crate::query::before(&ws.store.snapshot().unwrap(), "INC-1", 3600, 4, 1800).unwrap();
+        let listed: Vec<(&str, Option<&str>)> = b.events.iter().map(|e| (e.event.as_str(), e.runbook.as_deref())).collect();
+        assert_eq!(listed, [
+            (format!("id:ev/alert-checkout-canary-{}000", T - 100).as_str(), None),
+            (format!("id:ev/alert-ledger-db-disk-{}000", T - 200).as_str(), None),
+            (format!("id:ev/alert-payments-api-lag-{}000", T - 300).as_str(), Some("see the wiki: lag")),
+            (format!("id:ev/alert-ledger-db-poolsaturated-{}000", T - 600).as_str(), Some("https://runbooks.example/pool")),
+        ]);
+    }
+
+    #[test]
+    fn a_workspace_whose_ontology_predates_runbooks_harvests_alerts_without_them() {
+        let alert = format!(r#"[{{"labels":{{"alertname":"PoolSaturated","service":"ledger-db"}},"annotations":{{"runbook_url":"https://runbooks.example/pool"}},"startsAt":{}}}]"#, T - 600);
+        let root = fixture("old-ontology", &[("alerts", "alerts.json", &alert)]);
+        let ttl = root.join(".ograph/ontology.ttl");
+        let old: String = std::fs::read_to_string(&ttl).unwrap().lines().filter(|l| !l.starts_with("evt:runbook ")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(&ttl, old).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        assert_eq!(sparql(&root, ALERT_ROWS), [["ledger-db", "PoolSaturated", ""]]);
+    }
+
+    fn rollback(root: &Path, known_at: Option<i64>) -> Vec<(String, Option<crate::correlate::Rollback>)> {
+        let ws = Workspace::open(root).unwrap();
+        let snap = match known_at {
+            Some(t) => ws.known_at(&crate::term::format_millis(t)).unwrap().0,
+            None => ws.store.snapshot().unwrap(),
+        };
+        let ids = crate::correlate::Ids::new(&snap).unwrap();
+        let a = crate::query::chains(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation, &mut Default::default()).unwrap();
+        a.apps.into_iter().map(|r| (format!("{}:{}", r.app, r.chain.map(|c| c.root.kind).unwrap_or_default()), r.rollback_to)).collect()
+    }
+
+    fn rollback_of_ledger(root: &Path, known_at: Option<i64>) -> Option<crate::correlate::Rollback> {
+        let ranked = rollback(root, known_at);
+        let (_, r) = ranked.iter().find(|(root, _)| root == "ledger-db:DEPLOYMENT").unwrap_or_else(|| panic!("{ranked:?}"));
+        r.clone()
+    }
+
+    #[test]
+    fn a_deployment_root_names_the_version_before_it_as_the_store_knew_it() {
+        use crate::correlate::Rollback;
+        let deploy = |v: &str, at: i64| format!("{{\"service\":\"ledger-db\",\"version\":\"{v}\",\"at\":{at}}}\n");
+        let root = fixture("rollback", &[("deployments", "deployments.jsonl", &(deploy("1.0", T - 2 * 86_400) + &deploy("1.2", T - 600))), ("alerts", "alerts.json", &format!("[{}]", alert("payments-api", "ErrorRate", T - 300)))]);
+        // Without own_degradation a deployment links to its caller's alert, so it roots a chain.
+        let config = root.join(".ograph/config.toml");
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\nown_degradation = false\n").unwrap();
+        harvest(&root, None);
+        let known = |version: &str, at: i64| Some(Rollback::Known { version: version.into(), deployed: crate::term::format_millis(at * 1000), event: format!("id:ev/deploy-ledger-db-{version}-{at}000") });
+        assert_eq!(rollback(&root, None), [("payments-api:ALERT".to_owned(), None), ("ledger-db:DEPLOYMENT".to_owned(), known("1.0", T - 2 * 86_400))]);
+
+        let t1 = pause();
+        // A redeploy of the same version is not one to roll back to; the version before it is.
+        std::fs::write(root.join("deployments.jsonl"), deploy("1.0", T - 2 * 86_400) + &deploy("1.1", T - 86_400) + &deploy("1.2", T - 3600) + &deploy("1.2", T - 600)).unwrap();
+        harvest(&root, None);
+        assert_eq!(rollback_of_ledger(&root, None), known("1.1", T - 86_400));
+        assert_eq!(rollback_of_ledger(&root, Some(t1)), known("1.0", T - 2 * 86_400));
+
+        std::fs::write(root.join("deployments.jsonl"), deploy("1.2", T - 600)).unwrap();
+        harvest(&root, None);
+        assert_eq!(rollback_of_ledger(&root, None), Some(Rollback::NoneKnown));
+    }
 }

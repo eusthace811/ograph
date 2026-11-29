@@ -297,22 +297,74 @@ pub(super) fn severity(label: &str) -> &'static str {
     }
 }
 
-/// Alertmanager webhook payloads (`{"alerts": [...]}`) or one alert per line.
+/// The alerts of one record: an Alertmanager webhook (`{"alerts": [...]}`), Prometheus'
+/// `/api/v1/alerts` (`{"data": {"alerts": [...]}}`) or `/api/v1/rules`
+/// (`{"data": {"groups": [{"rules": [{"alerts": [...]}]}]}}`), or else one alert.
+fn alert_list(r: serde_json::Value) -> Vec<serde_json::Value> {
+    let list = |v: Option<&serde_json::Value>| v.and_then(|a| a.as_array()).cloned();
+    let data = r.get("data");
+    if let Some(alerts) = list(r.get("alerts")).or_else(|| list(data.and_then(|d| d.get("alerts")))) {
+        return alerts;
+    }
+    if let Some(groups) = data.and_then(|d| d.get("groups")).and_then(|g| g.as_array()) {
+        let rules = groups.iter().filter_map(|g| g.get("rules")?.as_array()).flatten();
+        return rules.filter_map(|rule| list(rule.get("alerts"))).flatten().collect();
+    }
+    vec![r]
+}
+
+/// The labels kube-state-metrics gives the Kubernetes object an alert is about.
+const OBJECT_LABELS: [&str; 4] = ["deployment", "statefulset", "daemonset", "horizontalpodautoscaler"];
+
+/// The application an alert is about. Labels that name the subject come before `service` and
+/// `job`, which on a Prometheus-scraped alert name the scrape target: `service_name` (the
+/// OpenTelemetry service), kube-state-metrics' object labels, then the pod's workload. The last
+/// two name Kubernetes objects only beside a `namespace`, so a hand-written alert's
+/// `deployment: canary` is not taken for one.
+fn alert_service(labels: &serde_json::Value) -> Option<&str> {
+    let kubernetes = labels.get("namespace").is_some();
+    str_field(labels, &["service_name"])
+        .or_else(|| str_field(labels, &OBJECT_LABELS).filter(|_| kubernetes))
+        .or_else(|| str_field(labels, &["pod"]).filter(|_| kubernetes).map(workload_of))
+        .or_else(|| str_field(labels, &["service", "app", "job"]))
+}
+
+/// A pod's workload: its name without the suffixes Kubernetes generates, a Deployment's
+/// pod-template hash and pod id (`cart-7d5756fbd9-x2kq4`), a DaemonSet's or Job's pod id
+/// (`agent-x2kq4`) or a StatefulSet's ordinal (`db-0`). Generated parts use an alphabet with no
+/// vowels, so a word such as `cache` is never taken for one.
+fn workload_of(pod: &str) -> &str {
+    let generated = |s: &str, len: std::ops::RangeInclusive<usize>| len.contains(&s.len()) && s.bytes().all(|c| b"bcdfghjklmnpqrstvwxz2456789".contains(&c));
+    let Some((rest, last)) = pod.rsplit_once('-') else { return pod };
+    if !last.is_empty() && last.bytes().all(|c| c.is_ascii_digit()) {
+        return rest;
+    }
+    if !generated(last, 5..=5) {
+        return pod;
+    }
+    match rest.rsplit_once('-') {
+        Some((name, hash)) if generated(hash, 6..=10) => name,
+        _ => rest,
+    }
+}
+
+/// Alerts as Alertmanager or Prometheus give them (see [`alert_list`]), or one alert per line.
+/// An alert still pending (or an inactive rule's) has not fired, and one of severity `none`
+/// says it needs no one's attention (kube-prometheus' Watchdog and InfoInhibitor, which fire
+/// about the alerting itself), so both are left out uncounted.
 pub fn alerts(path: &Path, key: &str) -> anyhow::Result<Batch> {
     let mut b = Batch::new("alerts", key, "alertmanager-v1");
     let m = rule("alertmanager");
-    let mut flat = Vec::new();
-    for r in json_records(path)? {
-        match r.get("alerts").and_then(|a| a.as_array()) {
-            Some(list) => flat.extend(list.iter().cloned()),
-            None => flat.push(r),
-        }
-    }
-    let mut skipped = 0;
+    let flat: Vec<serde_json::Value> = json_records(path)?.into_iter().flat_map(alert_list).collect();
+    let (mut skipped, mut firing) = (0, 0);
     for (i, a) in flat.iter().enumerate() {
-        let ev = b.record(format!("{key}#{}", i + 1));
         let labels = a.get("labels").unwrap_or(a);
-        let (Some(svc), Some(t)) = (str_field(labels, &["service", "app", "job"]), ["startsAt", "at", "time"].iter().find_map(|f| a.get(*f).and_then(parse_time))) else {
+        if matches!(str_field(a, &["state"]), Some("pending" | "inactive")) || str_field(labels, &["severity"]) == Some("none") {
+            continue;
+        }
+        firing += 1;
+        let ev = b.record(format!("{key}#{}", i + 1));
+        let (Some(svc), Some(t)) = (alert_service(labels), ["startsAt", "activeAt", "at", "time"].iter().find_map(|f| a.get(*f).and_then(parse_time))) else {
             skipped += 1;
             continue;
         };
@@ -320,8 +372,11 @@ pub fn alerts(path: &Path, key: &str) -> anyhow::Result<Batch> {
         let s = known("ev", &format!("alert/{}/{}/{t}", slug(svc), slug(name)));
         let severity = severity(str_field(labels, &["severity"]).unwrap_or(""));
         event(&mut b, &s, Event { class: evt::ALERT, on: svc, at: t, signal: "ALERT", severity, value: None }, [(evt::SUMMARY, lit(name))], &ev, &m);
+        if let Some(runbook) = a.get("annotations").and_then(|n| str_field(n, &["runbook_url", "runbook"])) {
+            b.add(s, evt::RUNBOOK, lit(runbook), &ev, &m);
+        }
     }
-    b.skipped(skipped, flat.len(), "alerts", "no service (labels.service, app or job) or no time ograph can read (startsAt, at or time)");
+    b.skipped(skipped, firing, "alerts", "no service (labels.service_name, deployment, pod, service, app or job) or no time ograph can read (startsAt, activeAt, at or time)");
     Ok(b)
 }
 
@@ -333,6 +388,9 @@ pub struct Deploy {
     version: String,
     at: i64,
 }
+
+/// The version a deployment whose record states none gets.
+pub const UNKNOWN_VERSION: &str = "unknown";
 
 /// The fields a deployment's time is read from, in order.
 const DEPLOY_TIMES: [&str; 5] = ["at", "time", "started_at", "start_time", "finished_at"];
@@ -351,8 +409,8 @@ pub fn deployments(path: &Path, key: &str) -> anyhow::Result<(Batch, Vec<Deploy>
             continue;
         };
         let version = str_field(r, &["version", "tag", "commit"]);
-        let s = known("ev", &format!("deploy/{}/{}/{t}", slug(svc), slug(version.unwrap_or("unknown"))));
-        event(&mut b, &s, Event { class: evt::DEPLOYMENT, on: svc, at: t, signal: "DEPLOYMENT", severity: "SEV4", value: None }, [(evt::VERSION, lit(version.unwrap_or("unknown")))], &ev, &m);
+        let s = known("ev", &format!("deploy/{}/{}/{t}", slug(svc), slug(version.unwrap_or(UNKNOWN_VERSION))));
+        event(&mut b, &s, Event { class: evt::DEPLOYMENT, on: svc, at: t, signal: "DEPLOYMENT", severity: "SEV4", value: None }, [(evt::VERSION, lit(version.unwrap_or(UNKNOWN_VERSION)))], &ev, &m);
         if let Some(version) = version {
             deploys.push(Deploy { event: s, evidence: ev, service: svc.to_owned(), version: version.to_owned(), at: t });
         }
@@ -517,5 +575,18 @@ mod tests {
         assert_eq!(at, [("pay".to_owned(), "2026-11-20T10:00:00Z".to_owned()), ("cart".to_owned(), "2026-11-20T11:00:00Z".to_owned())]);
         assert_eq!(b.left_out, ["d.jsonl: 2 of 4 deployments left out: no service (service or app) or no time ograph can read (at, time, started_at, start_time, finished_at)"]);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_pod_names_its_workload_without_the_suffixes_kubernetes_generates() {
+        let cases = [
+            ("frontend-675fd7b5c5-cmhqq", "frontend"),
+            ("otel-collector-564d9c7987-ls78p", "otel-collector"),
+            ("prometheus-prometheus-kube-prometheus-prometheus-0", "prometheus-prometheus-kube-prometheus-prometheus"),
+            ("clickhouse-unified-recorder-tbbfv", "clickhouse-unified-recorder"),
+            ("ledger-cache", "ledger-cache"),
+            ("checkout", "checkout"),
+        ];
+        assert_eq!(cases.map(|(pod, _)| super::workload_of(pod)), cases.map(|(_, w)| w));
     }
 }

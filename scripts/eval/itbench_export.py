@@ -20,7 +20,7 @@ input formats and a `.ograph/config.toml`. ground_truth.yaml is read only to wri
   (Watchdog, InfoInhibitor, which fire about the alerting itself) are left out.
 - deployments.jsonl: Kubernetes ScalingReplicaSet events that roll a deployment onto a new
   ReplicaSet after its first one (a rollout); the first ReplicaSet of each deployment is the
-  install, not a change.
+  install, not a change. --installs writes the installs too (the version before a rollout).
 - incidents.json: one incident, "Storefront degraded", on frontend-proxy (the demo's entry, which
   the load generator calls), opened when the first alert of severity warning or above started
   (its activeAt), among the alerts that started once the metrics begin: in four scenarios the
@@ -323,8 +323,9 @@ def alerts(case):
     return sorted(seen.values(), key=lambda a: a["startsAt"]), sorted(x for x in dropped if x)
 
 
-def deployments(case):
-    """A ReplicaSet scaled up from 0 for a deployment that already had another one."""
+def deployments(case, installs=False):
+    """A ReplicaSet scaled up from 0 for a deployment that already had another one; with
+    installs, each deployment's first ReplicaSet too."""
     first, out, seen = {}, [], set()
     evs = []
     for r in rows(case / "k8s_events_raw.tsv"):
@@ -342,7 +343,10 @@ def deployments(case):
         if dep not in SERVICES:
             continue
         if dep not in first:
-            first[dep] = rs; continue
+            first[dep] = rs
+            if installs:
+                out.append({"service": dep, "version": rs.removeprefix(dep + "-"), "at": at})
+            continue
         if rs != first[dep]:
             out.append({"service": dep, "version": rs.removeprefix(dep + "-"), "at": at})
     return out
@@ -364,7 +368,7 @@ def k8s_events(case, path):
     return kept
 
 
-def export(case, out, catalog, open_at, with_k8s=False):
+def export(case, out, catalog, open_at, with_k8s=False, installs=False):
     cid = "c-" + hashlib.sha256(case.name.encode()).hexdigest()[:10]
     lab = label(case / "ground_truth.yaml")
     d = out / cid
@@ -376,7 +380,7 @@ def export(case, out, catalog, open_at, with_k8s=False):
     first_alert = ts((paging or recorded)[0]["startsAt"]) if recorded else last
     opened = first_alert if open_at == "first-alert" else last
     (d / "alerts.json").write_text(json.dumps({"alerts": al}))
-    dep = deployments(case)
+    dep = deployments(case, installs)
     with open(d / "deployments.jsonl", "w") as fh:
         for r in dep:
             fh.write(json.dumps(r) + "\n")
@@ -413,6 +417,8 @@ def main():
                     help="when the incident opens: the first alert, or the last metric point (the whole snapshot is before it)")
     ap.add_argument("--k8s-events", action="store_true",
                     help="also write k8s-events.tsv and a k8s_events source (off: the baseline export)")
+    ap.add_argument("--installs", action="store_true",
+                    help="also write each deployment's first ReplicaSet (the install) as a deployment, so the version before a rollout is known")
     a = ap.parse_args()
     data, out = pathlib.Path(a.data), pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -425,7 +431,7 @@ def main():
     unscored = json.loads((out / "unscored.json").read_text()) if (out / "unscored.json").exists() else {}
     stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}
     with cf.ProcessPoolExecutor(a.jobs) as ex:
-        for cid, lab, st in ex.map(export, cases, [out] * len(cases), [catalog] * len(cases), [a.open] * len(cases), [a.k8s_events] * len(cases)):
+        for cid, lab, st in ex.map(export, cases, [out] * len(cases), [catalog] * len(cases), [a.open] * len(cases), [a.k8s_events] * len(cases), [a.installs] * len(cases)):
             labels.pop(cid, None); unscored.pop(cid, None)
             (labels if lab["root"] and "unscored" not in lab else unscored)[cid] = lab
             stats[cid] = st

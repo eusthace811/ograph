@@ -1,0 +1,41 @@
+Scenario-1    c-34e69405c3  converted   9  raw   9  both   9  missing from raw 0  raw only 0
+Scenario-2    c-3e7b69b42c  converted  18  raw  18  both  18  missing from raw 0  raw only 0
+Scenario-4    c-73f675a22a  converted   8  raw   8  both   8  missing from raw 0  raw only 0
+Scenario-5    c-f07625dfd6  converted  20  raw  20  both  20  missing from raw 0  raw only 0
+Scenario-6    c-466a94a0c0  converted   6  raw   6  both   6  missing from raw 0  raw only 0
+Scenario-7    c-f40bd07d3f  converted  23  raw  23  both  23  missing from raw 0  raw only 0
+Scenario-8    c-91ee74b2e1  converted   7  raw   7  both   7  missing from raw 0  raw only 0
+Scenario-9    c-4f543ed3ad  converted   6  raw   6  both   6  missing from raw 0  raw only 0
+Scenario-11   c-e9d20ff33a  converted   0  raw   0  both   0  missing from raw 0  raw only 0
+Scenario-12   c-8893e9cd4b  converted   1  raw   1  both   1  missing from raw 0  raw only 0
+Scenario-13   c-c4fbda5cb8  converted  23  raw  23  both  23  missing from raw 0  raw only 0
+Scenario-14   c-f548f2f20c  converted   6  raw   6  both   6  missing from raw 0  raw only 0
+Scenario-15   c-960a3102c6  converted  24  raw  24  both  24  missing from raw 0  raw only 0
+Scenario-16   c-aaf4271d94  converted  16  raw  16  both  16  missing from raw 0  raw only 0
+Scenario-17   c-5dcc978ff4  converted  15  raw  16  both  15  missing from raw 0  raw only 1
+Scenario-18   c-1cfda2ac97  converted  28  raw  28  both  28  missing from raw 0  raw only 0
+Scenario-19   c-f9215f6771  converted  16  raw  16  both  16  missing from raw 0  raw only 0
+Scenario-20   c-097105a79c  converted  70  raw  70  both  70  missing from raw 0  raw only 0
+Scenario-21   c-af8d608549  converted  16  raw  16  both  16  missing from raw 0  raw only 0
+Scenario-22   c-35eca2f61a  converted   8  raw   8  both   8  missing from raw 0  raw only 0
+Scenario-23   c-2777fa9225  converted  26  raw  26  both  26  missing from raw 0  raw only 0
+Scenario-24   c-1779b0b6b9  converted  54  raw  54  both  54  missing from raw 0  raw only 0
+Scenario-25   c-e0719fa1c9  converted   7  raw   7  both   7  missing from raw 0  raw only 0
+Scenario-29   c-44798967d3  converted  17  raw  17  both  17  missing from raw 0  raw only 0
+Scenario-31   c-7f830ac18a  converted   6  raw   6  both   6  missing from raw 0  raw only 0
+Scenario-33   c-dfad958f0e  converted   7  raw   7  both   7  missing from raw 0  raw only 0
+Scenario-34   c-7747882ced  converted  23  raw  23  both  23  missing from raw 0  raw only 0
+Scenario-35   c-1fabb9f57e  converted   7  raw   7  both   7  missing from raw 0  raw only 0
+Scenario-38   c-9e7b2a0fd3  converted  22  raw  29  both  22  missing from raw 0  raw only 7
+Scenario-80   c-0186fcbdd8  converted  14  raw  14  both  14  missing from raw 0  raw only 0
+Scenario-81   c-17b3d99a0d  converted   7  raw   7  both   7  missing from raw 0  raw only 0
+Scenario-83   c-b17d98eb13  converted   9  raw   9  both   9  missing from raw 0  raw only 0
+Scenario-91   c-b37bb4fb64  converted  18  raw  20  both  18  missing from raw 0  raw only 2
+Scenario-102  c-7b82a32858  converted  49  raw  49  both  49  missing from raw 0  raw only 0
+Scenario-105  c-72fda8fffa  converted  37  raw  37  both  37  missing from raw 0  raw only 0
+
+total: converted 623  raw 633  both 623  missing from raw 0  raw only 10  recall of converted events 1.000
+raw-only events by (alert name, application), events:
+    10  KafkaConnectionClosureRate on otel-collector
+
+runbooks: 16128 firing raw alert records, 11181 with runbook_url or runbook; 85 stored ALERT events carry evt:runbook; mismatches 0

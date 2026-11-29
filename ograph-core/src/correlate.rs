@@ -217,6 +217,19 @@ pub struct Ranked {
     /// higher only because the geometric mean drops this root's link.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub explains: Vec<String>,
+    /// For a chain whose root is a deployment: the version to roll back to, as the store knows it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rollback_to: Option<Rollback>,
+}
+
+/// The version an application ran before a deployment, from the deployments the store holds.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Rollback {
+    /// The latest earlier deployment of the application with another version.
+    Known { version: String, deployed: String, event: String },
+    /// The store holds no earlier deployment of the application with a version of its own.
+    NoneKnown,
 }
 
 /// A root people accepted as the cause of a past incident that resembles the one under analysis.
@@ -744,7 +757,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
             for c in &chains {
                 let e = per_app.entry(c.root.app).or_insert_with(|| {
                     let first = cands.iter().filter(|x| x.app == c.root.app).map(|x| x.at_ms).min().unwrap_or(c.root.at_ms);
-                    Ranked { app: c.root.app_name.clone(), score: f64::MIN, first_ms: first, chain: None, precedent: None, explains: vec![] }
+                    Ranked { app: c.root.app_name.clone(), score: f64::MIN, first_ms: first, chain: None, precedent: None, explains: vec![], rollback_to: None }
                 });
                 if c.confidence > e.score {
                     e.score = c.confidence;
@@ -767,7 +780,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
                 });
                 let onset = ((t - peak_at) as f64 / w_ms).clamp(0.0, 1.0);
                 let score = ws * strength + wc * chain.as_ref().map_or(0.0, |c| c.confidence) + wp * spread + we * onset;
-                per_app.insert(x, Ranked { app: cands[strongest].app_name.clone(), score, first_ms: cands[mine[0]].at_ms, chain, precedent: None, explains: vec![] });
+                per_app.insert(x, Ranked { app: cands[strongest].app_name.clone(), score, first_ms: cands[mine[0]].at_ms, chain, precedent: None, explains: vec![], rollback_to: None });
             }
         }
     }
@@ -938,7 +951,7 @@ mod tests {
         let confidence = (scores.iter().map(|l| l.score.ln()).sum::<f64>() / scores.len() as f64).exp();
         let weakest = super::Weakest { from: String::new(), to: String::new(), score: 0.0 };
         let chain = super::Chain { id: path[0].iri.clone(), root: path[0].clone(), links: path[1..].to_vec(), confidence, scores, weakest };
-        super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![] }
+        super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![], rollback_to: None }
     }
 
     #[test]

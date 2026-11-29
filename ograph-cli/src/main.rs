@@ -360,6 +360,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     if let Some(c) = &e.chronic {
                         println!("                 chronic: {c}");
                     }
+                    if let Some(r) = &e.runbook {
+                        println!("                 runbook: {r}");
+                    }
                 }
                 print_withheld(&b.withheld);
                 if let Some(w) = &b.beyond_window {
@@ -437,6 +440,11 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     if let Some(p) = &r.precedent {
                         let gain = if st.precedent_weight == 0.0 { String::new() } else { format!(", score {:+.3}", st.precedent_weight * p.similarity) };
                         println!("     {}:{} was accepted as the cause of {} (similarity {:.3}{gain}): {}", p.app, p.signal, p.incident, p.similarity, p.evidence.join("; "));
+                    }
+                    match &r.rollback_to {
+                        Some(correlate::Rollback::Known { version, deployed, .. }) => println!("     rollback to {version} (deployed {deployed})"),
+                        Some(correlate::Rollback::NoneKnown) => println!("     rollback: no earlier version known"),
+                        None => {}
                     }
                     if let Some(c) = &r.chain {
                         let path: Vec<String> = c.events().map(|s| format!("{}:{}", s.app_name, s.kind)).collect();

@@ -1,0 +1,7 @@
+Scenario-1   root load-generator faulty rollout 7d5756fbd9, before it c7cbc4c99, store holds earlier none: rank 2 rollback_to {'status': 'none_known'} OK
+Scenario-16  root shipping faulty rollout 5ffdc77bc8, before it 75d58f5d84, store holds earlier none: no top-5 chain has the rollout as root
+Scenario-20  root product-catalog faulty rollout 56fbb5f966, before it 7c7f8b68dc, store holds earlier none: no top-5 chain has the rollout as root
+Scenario-23  root checkout faulty rollout d75b77f99, before it 5dccddf8bb, store holds earlier none: no top-5 chain has the rollout as root
+Scenario-29  root ad: no rollout of it exported (ReplicaSets ['554b849958']); nothing to check
+chains checked 1, wrong rollback_to 0
+35 scenarios: deployment-rooted chains 2, known 0, none_known 2, wrong 0
