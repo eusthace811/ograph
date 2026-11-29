@@ -251,3 +251,22 @@ D3, a first word with a digit goes to one wildcard branch.
 What a user gets: on logs whose lines start with a host, port, address or id, one event per
 message kind instead of one per value, so a burst spread over hosts is one burst and a message
 is not "new" each time a new host writes it.
+
+RCAEval's preprocessing, checked (RCAEval main.py keeps only ts-* columns for Train Ticket and
+drops `_latency-50`). On RE2-TT the only column outside ts-* is istio-init, which the catalog
+does not hold, so that filter changes nothing. Dropping the 28 `_latency-50` series
+(scripts/eval/drop_latency50.py), dev split, baseline build: RE2-TT 16 -> 13, RE2-OB 28 -> 26,
+RE2-SS 25 -> 25 (0 newly right, 5 newly wrong). ograph keeps the median-latency series.
+
+Counter-evidence on each chain (kwatch proof.go, proof_counterfactual.go), checked against what
+chains already carry: `chronic` (the series fired again and again before the incident),
+`explains` (the application's anomaly was already under way when its caller's began),
+own_degradation (a deploy is credited only with what its own application shows), and similar's
+`ruled_out` (roots a verdict rejected). What kwatch has that chains lack is a "siblings
+healthy" line. Not built: the coverage lane's control run shows that more lines in the tool
+output cost the agent runs on Train Ticket (41 -> 36 of 60), and rank-1 guidance already holds
+held-out agent accuracy at 0.914 against 0.948 for chains rank 1 itself (rank1-guidance.txt), so
+the room for a new hint is small and its cost is measured.
+
+RCAEval's own blind agent harness (rcaeval-agent export) was not adopted: agent_rca_eval.py
+already runs blind copies with opaque ids and voids any run that sees a label.
