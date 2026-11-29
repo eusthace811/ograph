@@ -1,0 +1,68 @@
+Rank-1 guidance: does one paragraph on when to leave `chains` rank 1 make the mcp agent better?
+Written and committed before the held-out run (2026-11-29).
+
+Why. In bundle-arm.txt (Haiku, runner claude) the mcp arm scored 77/95 and chains rank 1 87/95.
+The model arms were wrong on 38 of the 46 runs where they left rank 1, often for the earliest
+weak anomaly on a path over a rank-1 application scoring 1.0, and on the sparse distractors mcp
+named the planted application 6 of 7 times. Lane S (agent-rca-guidance.txt) tried rank-1 text
+before; on Haiku it lifted mcp but failed its gate on the skill arm and on "says hypothesis".
+This lane tests one smaller paragraph on the mcp arm only, and keeps "A chain is a hypothesis.
+Say so." as it is.
+
+What changes. Only step 2 of scripts/agent/SKILL.md, the text appended to the mcp agent's system
+prompt. Parent keeps "A chain is a hypothesis. Say so." Candidate adds after it:
+
+   Report rank 1 as the strongest candidate unless a fact the ranking does not use contradicts
+   it: a verdict, a chat message or operator action, or a change that no ranked chain contains.
+   Quote that fact when you leave rank 1. The ranking already weighed time, severity and
+   dependencies, so these are not such facts: an event earlier or stronger than rank 1's, a
+   rank-1 chain with no links (its root links straight to the incident), another order under
+   `rank: propagation`. Nor is a `chronic` event, or an application whose only event is one
+   metric anomaly.
+
+  Parent    = c7469e3 (reference-review-fixes)
+  Candidate = 41b3a9e (Parent plus the paragraph above; no other file differs)
+
+How the wording was made (dev data only). Two drafts, each run once per case with mcp@parent on
+RCAEval rep 1 (30 cases, --reps 1) and the distractor dev suite (seed 2026, 35 cases). Draft 1
+(a420a28): better on 16 cases, worse on 3. Its three wrong departures on RCAEval and sparse
+rejected rank 1 because its chain had no links, or followed `rank: propagation`; draft 2 names
+both. Draft 2 (41b3a9e): pooled 57/65 against Parent 44/65, better 14, worse 1 (p = 0.001);
+sparse 5/7 against 0/7; says hypothesis 55/65 against 61/65. Dev cost $0.74 over 195 model runs
+($0.0038 per run), which is the pilot. No held-out case or transcript was read to write it.
+
+Held-out data, never used above:
+  R  RCAEval RE2-OB reps 2 and 3, the 60 held-out cases (--reps 2,3).
+  D  distractor held suite: examples/distractors/generate.py --seed 31415 --per-type 30 (150
+     cases; labels.json sha256 32568af961441a37cca95be90ed6768fd85e66464a5a988be782c2131f0f3781).
+
+Arms (scripts/eval/agent_rca_eval.py, --guidance parent=c7469e3,candidate=41b3a9e):
+mcp@parent, mcp@candidate, chains. Runner claude, model claude-haiku-5-5, binary
+target/eval-bin/ograph (a release build of c7469e3; both arms share it), --runs 2, --run-budget
+0.5, timeout 600 s, the harness's isolation and leak checks. One --out per suite.
+
+Budget. Estimate: 210 cases x 2 arms x 2 runs = 840 model runs x $0.0038 = $3.2. Cap for the
+lane $15 by claude's total_cost_usd. If the first 100 held runs cost more than $0.02 each on
+average, the second run is dropped (1 run per case) and that is stated with the results. A
+usage-limit refusal stops model work; what did not finish is NOT MEASURED.
+
+Scoring: scripts/eval/rank1_gate.py --out R_OUT --out D_OUT --labels D_SUITE. Per case, each arm's
+pass rate over its scored runs (AC@1 on the reply's last ROOT: line); leak and error runs are
+dropped, and a case without a scored run in both arms is dropped.
+
+PASS, all of:
+  1. Pooled over R and D (210 cases): Candidate better than Parent on more cases than worse,
+     exact two-sided sign test p < 0.05.
+  2. On no distractor type (chronic, deploy, alert, sparse, precedent; 30 cases each) is the
+     Candidate's sum of per-case pass rates more than 2 below Parent's.
+Reported, not gated: AC@1 per suite and arm; chains AC@1; departures from chains rank 1 and how
+many were right; says hypothesis per arm; cost.
+
+Decision. If it passes, the paragraph ships in scripts/agent/SKILL.md, in skills/ograph/SKILL.md
+(rule 2) and in skills/ograph/references/investigation.md (the MCP `investigate` prompt, which
+also loses its sentence "The earliest strong events on the deepest dependency are usually the
+root"), and skill_coverage.py must still pass. The skill arm is not measured here; that is said
+with the result. If it fails, scripts/agent/SKILL.md goes back to Parent's text and this file,
+its results and rank1_gate.py stay.
+
+Results are appended below this line, unedited above.
