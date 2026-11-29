@@ -77,3 +77,52 @@ Decision. Each harness that passes ships as is (script or test, and this file). 
 root-caused; the fix ships with a regression test and the harness is rerun until it passes.
 
 Results are appended below this line, unedited above.
+
+Results (2026-11-29, release build of this branch).
+
+K. Crash consistency of harvest.
+
+First run, 140 rounds on the binary as it was (18d684c): 118 killed before exit, 20 kill
+points, 0 failed. Two problems with that run, found while checking that the harness can fail:
+  1. Its update mode did not do what the gate says. deployments.jsonl in the demo has 3 records,
+     so dropping the last 5 emptied it, and an empty file keeps the facts it had (by design,
+     enrich::read_text). The script now drops up to 5 records and keeps at least one (2 of 3
+     here), so the graph is replaced as the gate intended.
+  2. It missed a real crash bug. A harvest killed 2 to 4 ms after it starts, on a workspace with
+     no store, left a store.redb that every later command refused, harvest included:
+     "I/O error: Not a redb database: magic number mismatch" (4 of 4 kills at 3 ms). redb writes
+     a new file's header in two flushes and its magic number last, and treats a file with a
+     length and no magic as not a database. Uniform delays over a 280 ms harvest land in that
+     window about 1 time in 100, so 140 rounds did not hit it.
+     Fix (6e3d4b1): Store::open builds a new store at store.redb.new under the write lock and
+     renames it into place. Regression test ograph-core/tests/crash.rs kills a child process the
+     moment the file has a length: it fails without the fix (round 0, magic number mismatch) and
+     passes with it.
+
+Sensitivity: without the recovery harvest, a killed store differed from the reference in 5 of 8
+probes (the other 3 had been killed before their first commit or after their last).
+
+Final run, 200 rounds on the fixed binary (6e3d4b1 and later):
+  reference fresh 3487 quads (clean harvest 276 ms), update 3495 quads (91 ms)
+  200 rounds, 156 killed before the harvest exited, 0 failed, 19 distinct kill points
+  fresh  kill points 0-4, 6-8, 10-13, 17 (17 = every batch committed, killed before the marker)
+  update kill points 0, 3, 5, 7, 9, 16
+Verdict: PASS (156 >= 100 killed rounds, 19 >= 10 kill points, every round equal).
+
+P. Native query paths against SPARQL.
+
+1000 cases: 2412 before comparisons, 20136 blast comparisons, 1000 past views, 0 mismatches
+(the store's SPARQL and Oxigraph also agreed on every query in the view of the store now).
+Runs in about 95 s in `cargo test --workspace --release`.
+
+Sensitivity: five bugs planted one at a time, 1000 cases each.
+  dependency date compared with < instead of <=        135 mismatches
+  episode end compared with <= instead of <             132 mismatches
+  a dependency dated when any (not every) graph dates it  caught (native code panicked)
+  app_time rows kept when an event's evt:on is removed  123 mismatches
+  --known-at events_on excluding the window's end      68 mismatches
+The first was missed at first (0 of 300 cases): dates and query times were drawn from 2,880
+minutes, so they almost never coincided. The generator now draws half of them from the
+incidents' times and four fixed moments, which is the version that ran above.
+
+Verdict: PASS. No divergence between the native paths and SPARQL, so no product change from P.
