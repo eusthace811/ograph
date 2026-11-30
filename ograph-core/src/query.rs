@@ -712,6 +712,8 @@ pub fn chains_with(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, past: &[correl
     let t = a.at_ms;
     let sigs = a.apps.iter_mut().filter_map(|r| r.chain.as_mut()).flat_map(correlate::Chain::events_mut);
     correlate::mark_chronic(s, ids, t - st.window_s * 1000, t, &chronic_span(st.window_s), sigs)?;
+    let fresh = a.apps.iter().filter_map(|r| r.chain.as_ref()).filter(|c| c.root.chronic.is_none()).map(|c| c.confidence);
+    a.fresh_confidence = Some(fresh.fold(0.0, f64::max));
     Ok(a)
 }
 

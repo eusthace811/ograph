@@ -56,6 +56,31 @@ pub struct Settings {
     /// before it was generated it turned 29 cases right and none wrong
     /// (docs/evidence/deploy-ranking.txt, docs/evidence/deploy-ranking-power.txt).
     pub own_degradation: bool,
+    /// Chain ranking: the order of roots that tie on score and breadth. Left out of the
+    /// serialized settings at its default, so default chain ids and `corr:settings` stay as
+    /// they were.
+    #[serde(skip_serializing_if = "TieBreak::is_default")]
+    pub tie_break: TieBreak,
+}
+
+/// How chain ranking orders roots tied on score and on the applications their chains reach.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TieBreak {
+    /// The root that began first.
+    #[default]
+    Earliest,
+    /// The root that began last: background anomalies are under way before a fault starts.
+    Latest,
+    /// The root that began nearest the first event of the incident's own application in the
+    /// window (the incident's time when it has none), then the earlier.
+    Entry,
+}
+
+impl TieBreak {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 impl Settings {
@@ -113,6 +138,7 @@ impl Default for Settings {
             precedent_weight: 0.0,
             past_any_time: false,
             own_degradation: true,
+            tie_break: TieBreak::Earliest,
         }
     }
 }
@@ -259,6 +285,12 @@ pub struct Analysis {
     /// correlation did not follow them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub withheld: Vec<Withheld>,
+    /// The highest confidence among the ranked chains whose root is not marked chronic, 0 when
+    /// every root is: how strong the evidence is once background is set aside. Set by
+    /// `query::chains`, which marks chronic events; a rank-1 confidence well above it says the
+    /// strongest chain starts on background.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fresh_confidence: Option<f64>,
 }
 
 impl Analysis {
@@ -792,18 +824,26 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
     }
     match st.rank {
         // Sustained, saturated anomalies tie on confidence. Among ties the root whose chain
-        // reaches more applications explains more of the cascade, then the earlier onset wins.
-        RankMode::Chain => apps.sort_by_key(|r| {
-            let c = r.chain.as_ref();
-            (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or(i64::MAX, |c| c.root.at_ms), r.app.clone())
-        }),
+        // reaches more applications explains more of the cascade, then `tie_break` decides.
+        RankMode::Chain => {
+            let entry = cands.iter().filter(|c| c.app == app).map(|c| c.at_ms).min().unwrap_or(t);
+            let onset = |at: i64| match st.tie_break {
+                TieBreak::Earliest => (at, 0),
+                TieBreak::Latest => (-at, 0),
+                TieBreak::Entry => ((at - entry).abs(), at),
+            };
+            apps.sort_by_key(|r| {
+                let c = r.chain.as_ref();
+                (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or((i64::MAX, 0), |c| onset(c.root.at_ms)), r.app.clone())
+            })
+        }
         RankMode::Propagation => apps.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.first_ms.cmp(&b.first_ms)).then(a.app.cmp(&b.app))),
     }
     if st.own_degradation && st.rank == RankMode::Chain {
         explain(&mut apps, st.precedent_weight);
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
-    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld })
+    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld, fresh_confidence: None })
 }
 
 /// The least strength of a root that explains its callers: SEV2, the class the detectors give an
@@ -1015,6 +1055,30 @@ mod tests {
         super::explain(&mut apps, 0.1);
         let order: Vec<(&str, usize)> = apps.iter().map(|r| (r.app.as_str(), r.explains.len())).collect();
         assert_eq!(order, [("payments-api", 0), ("ledger-db", 0)]);
+    }
+
+    #[test]
+    fn tie_break_orders_roots_tied_on_score_and_breadth() {
+        // Every alert closes at the incident on the known pair's 0.9, and none links to another.
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 1200), alert("checkout", "ErrorRate", T - 900), alert("payments-api", "Latency", T - 300)];
+        let root = fixture("tie-break", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(",")))]);
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let ids = super::Ids::new(&snap).unwrap();
+        let order = |tie_break| {
+            let st = super::Settings { tie_break, ..super::Settings::default() };
+            let a = super::analyze(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap(), &st, &[]).unwrap();
+            a.apps.iter().map(|r| format!("{} {:.2}", r.app, r.score)).collect::<Vec<_>>()
+        };
+        assert_eq!(order(super::TieBreak::Earliest), ["ledger-db 0.90", "checkout 0.90", "payments-api 0.90"]);
+        assert_eq!(order(super::TieBreak::Latest), ["payments-api 0.90", "checkout 0.90", "ledger-db 0.90"]);
+        // checkout, the incident's application, first shows at T - 900: ledger-db is 300 s from it.
+        assert_eq!(order(super::TieBreak::Entry), ["checkout 0.90", "ledger-db 0.90", "payments-api 0.90"]);
+        // The default is left out of the settings a chain records, so its hash is unchanged.
+        let json = serde_json::to_string(&super::Settings::default()).unwrap();
+        assert!(!json.contains("tie_break"));
+        assert!(serde_json::to_string(&super::Settings { tie_break: super::TieBreak::Latest, ..super::Settings::default() }).unwrap().contains(r#""tie_break":"latest""#));
     }
 
     #[test]

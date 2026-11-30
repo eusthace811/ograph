@@ -25,11 +25,12 @@ def chains(binp, ws, incident):
     p = subprocess.run([binp, "chains", incident, "--json", "--top", "5"], cwd=ws, capture_output=True, text=True)
     if p.returncode not in (0, 1) or not p.stdout.strip():
         raise RuntimeError(f"{ws}: chains {incident} failed: {p.stderr.strip()[-300:]}")
-    return json.loads(p.stdout)["apps"]
+    return json.loads(p.stdout)
 
 
-def row_of(apps, lab):
-    r = {"ranked": bool(apps), "confident": False, "top": None, "events_ms": []}
+def row_of(answer, lab):
+    apps = answer["apps"]
+    r = {"ranked": bool(apps), "confident": False, "top": None, "events_ms": [], "fresh": answer.get("fresh_confidence")}
     if apps:
         top, chain = apps[0], apps[0].get("chain")
         r["top"] = top["app"]
