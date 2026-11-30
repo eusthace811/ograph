@@ -48,6 +48,7 @@ evt:Event a owl:Class ; rdfs:subClassOf og:Thing ; rdfs:comment "Something that 
 evt:Deployment a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "A release: a new version of an application's code was rolled out or rolled back." .
 evt:ConfigChange a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "A runtime setting or limit of an application changed without a deploy." .
 evt:Alert a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "A monitor fired on an application." .
+evt:KubernetesWarning a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "A Kubernetes warning event on one of an application's workloads (a pod, replica set, deployment or the like), from its first time to its last; evt:summary holds its reason and message, evt:count how often it repeated." .
 evt:LogError a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "A burst of one log template at error level, or the first lines of a new one. Raw lines stay in the log system." .
 evt:MetricAnomaly a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "A metric of an application left its normal band." .
 evt:TraceFailed a owl:Class ; rdfs:subClassOf evt:Event ; rdfs:comment "Request spans through an application ended with an error status." .
@@ -146,6 +147,7 @@ evt:signal og:vocabulary
   [ og:value "DEPLOYMENT" ; rdfs:comment "A new version of code was rolled out." ],
   [ og:value "CONFIG_CHANGE" ; rdfs:comment "A runtime setting, flag or limit changed without a deploy." ],
   [ og:value "ALERT" ; rdfs:comment "A monitor fired." ],
+  [ og:value "K8S_WARNING" ; rdfs:comment "Kubernetes reported a warning on a workload: a crash loop, an image or scheduling failure, a failed probe." ],
   [ og:value "INCIDENT" ; rdfs:comment "A declared incident." ],
   [ og:value "LOG_ERROR" ; rdfs:comment "A burst of error log lines with one template." ],
   [ og:value "LOG_NEW" ; rdfs:comment "The first error lines of a message the service had not written before, too few for a burst." ],

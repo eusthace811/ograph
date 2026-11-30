@@ -92,7 +92,7 @@ history_days = 90
 # [[source]]
 # kind = "incidents"      # JSON or JSON lines: id, title, service, opened, severity, status
 # path = "exports/incidents.json"
-# Other kinds: ownership, docs, deployments, config_changes, code, alerts, logs, metrics,
+# Other kinds: ownership, docs, deployments, config_changes, code, alerts, k8s_events, logs, metrics,
 # traces, errors, discussions, news. See docs/REFERENCE.md for each format.
 
 [detect]
@@ -722,7 +722,7 @@ pub(crate) mod tests {
         format!(r#"{{"labels":{{"alertname":"{name}","service":"{app}","severity":"critical"}},"startsAt":{at}}}"#)
     }
 
-    fn sparql(root: &Path, q: &str) -> Vec<Vec<String>> {
+    pub(crate) fn sparql(root: &Path, q: &str) -> Vec<Vec<String>> {
         let ws = Workspace::open(root).unwrap();
         let rows = crate::sparql::run(&ws.store.snapshot().unwrap(), &crate::sparql::parse(q).unwrap(), None).unwrap();
         let rows: Vec<Vec<Option<String>>> = serde_json::from_value(serde_json::to_value(&rows).unwrap()["rows"].clone()).unwrap();
