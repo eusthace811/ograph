@@ -285,3 +285,11 @@ record under precision/:
 The merged build (graph-history + alerts-remediation + D3), fresh harvest of every suite:
 newly right 0, newly wrong 0 on all 11, top 5 identical on 920 of 920; cargo test 208 passed;
 clippy clean.
+Benchmarks of the second round, baseline build, no product code:
+  OpenRCA (openrca.txt): 335 failures; chain AC@1 Bank 0.20, Telecom 0.04, cloudbed-1 0.03,
+    cloudbed-2 0.10. Rank 1 ties on score in 44% to 96% of cases; the earliest onset decides.
+  SREGym (sregym.txt): 9 live problems (7 faults, 2 without one) on a local kind cluster;
+    chain AC@1 0.43, AC@3 0.57. Both no-fault runs still rank a cause at 0.88 to 0.90.
+These, ITBench (0.06 at first alert) and OpenRCA say the same thing as the RCAEval lanes: the
+ranking's weak point is many saturated or tied candidates decided by onset, and confidence does
+not separate a real fault from none. That is the next lane, with these suites as fresh data.
