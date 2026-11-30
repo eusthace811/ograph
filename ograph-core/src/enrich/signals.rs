@@ -594,25 +594,32 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
 /// service, the traces that started in each 10 s by duration, failed or not
 /// ([`crate::spectrum`]). A trace is the spans of one trace id; it failed when one of them did.
 fn trace_profiles(b: &mut Batch, key: &str, spans: &[Span], trace_of: &[Option<Cow<str>>], services: &[Cow<str>]) {
-    let mut traces: FxHashMap<&Option<Cow<str>>, (i64, f64, bool, Vec<u32>, usize)> = FxHashMap::default();
+    struct Trace {
+        start: i64,
+        end: f64,
+        failed: bool,
+        services: Vec<u32>,
+        row: usize,
+    }
+    let mut traces: FxHashMap<&Option<Cow<str>>, Trace> = FxHashMap::default();
     for (s, trace) in spans.iter().zip(trace_of) {
         let end = s.start as f64 + s.dur_us / 1000.0;
-        let e = traces.entry(trace).or_insert((s.start, end, false, Vec::new(), s.row));
-        (e.0, e.1, e.2, e.4) = (e.0.min(s.start), e.1.max(end), e.2 || s.error, e.4.min(s.row));
-        if !e.3.contains(&s.service) {
-            e.3.push(s.service);
+        let e = traces.entry(trace).or_insert(Trace { start: s.start, end, failed: false, services: Vec::new(), row: s.row });
+        (e.start, e.end, e.failed, e.row) = (e.start.min(s.start), e.end.max(end), e.failed || s.error, e.row.min(s.row));
+        if !e.services.contains(&s.service) {
+            e.services.push(s.service);
         }
     }
     let mut all = crate::spectrum::Profile::default();
     let mut per: BTreeMap<u32, crate::spectrum::Profile> = BTreeMap::new();
     let mut first_row = usize::MAX;
-    for (start, end, failed, svcs, row) in traces.into_values() {
-        let ms = end - start as f64;
-        all.add(start, ms, failed);
-        for s in svcs {
-            per.entry(s).or_default().add(start, ms, failed);
+    for tr in traces.into_values() {
+        let ms = tr.end - tr.start as f64;
+        all.add(tr.start, ms, tr.failed);
+        for s in tr.services {
+            per.entry(s).or_default().add(tr.start, ms, tr.failed);
         }
-        first_row = first_row.min(row);
+        first_row = first_row.min(tr.row);
     }
     let m = Extraction::Rule { extractor: "trace-profile".into() };
     let ev = b.record(format!("{key}#{first_row}"));
