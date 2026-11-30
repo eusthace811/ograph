@@ -1,0 +1,52 @@
+Baseline chains (rank 1)
+chains dist-dev.json                         n   35  AC@1 31/35 = 0.886  wrong-blame 0/35 = 0.000
+                                              wrong-blame by type: alert 0/7, chronic 0/7, deploy 0/7, precedent 0/7, sparse 0/7
+chains dist-held.json                        n  150  AC@1 143/150 = 0.953  wrong-blame 1/150 = 0.007
+                                              wrong-blame by type: alert 1/30, chronic 0/30, deploy 0/30, precedent 0/30, sparse 0/30
+chains sregym-base.json                      n    9  AC@1 3/7 = 0.429  inconclusive handled 0/2 = 0.000
+chains blind-ob-base.json (blind)            n   30  AC@1 -  inconclusive handled 0/30 = 0.000  named the silent root 0/30
+chains blind-ss-base.json (blind)            n   30  AC@1 -  inconclusive handled 0/30 = 0.000  named the silent root 0/30
+
+Agent runs on record (the reply's ROOT line; leak and error runs dropped)
+distractor-haiku/runs.jsonl chains           n  105  AC@1 72/105 = 0.686  wrong-blame 3/105 = 0.029
+                                              wrong-blame by type: alert 3/21, chronic 0/21, deploy 0/21, precedent 0/21, sparse 0/21
+distractor-haiku/runs.jsonl mcp              n  105  AC@1 63/105 = 0.600  wrong-blame 42/105 = 0.400
+                                              wrong-blame by type: alert 0/21, chronic 17/21, deploy 4/21, precedent 0/21, sparse 21/21
+distractor-haiku/runs.jsonl raw              n  103  AC@1 97/103 = 0.942  wrong-blame 6/103 = 0.058
+                                              wrong-blame by type: alert 0/20, chronic 2/20, deploy 0/21, precedent 0/21, sparse 4/21
+distractor-haiku/runs.jsonl skill            n  102  AC@1 94/102 = 0.922  wrong-blame 8/102 = 0.078
+                                              wrong-blame by type: alert 0/20, chronic 6/20, deploy 0/21, precedent 0/20, sparse 2/21
+agent-rca/runs.jsonl chains                  n  105  AC@1 87/105 = 0.829
+agent-rca/runs.jsonl mcp                     n   26  AC@1 18/26 = 0.692
+agent-rca/runs.jsonl raw                     n   22  AC@1 19/22 = 0.864
+agent-rca/runs.jsonl skill                   n   25  AC@1 15/25 = 0.600
+  (not scored, no labels given: ['demo'])
+agent-rca-haiku/runs.jsonl chains            n  105  AC@1 87/105 = 0.829
+agent-rca-haiku/runs.jsonl mcp               n  105  AC@1 29/105 = 0.276
+agent-rca-haiku/runs.jsonl raw               n   96  AC@1 87/96 = 0.906
+agent-rca-haiku/runs.jsonl skill             n   91  AC@1 56/91 = 0.615
+  (not scored, no labels given: ['demo'])
+agent-rca-guidance/runs.jsonl chains         n   30  AC@1 25/30 = 0.833
+agent-rca-guidance/runs.jsonl mcp@candidate  n   20  AC@1 20/20 = 1.000
+agent-rca-guidance/runs.jsonl mcp@parent     n   20  AC@1 13/20 = 0.650
+agent-rca-guidance/runs.jsonl skill@candidate n   18  AC@1 15/18 = 0.833
+agent-rca-guidance/runs.jsonl skill@parent   n   18  AC@1 12/18 = 0.667
+  (not scored, no labels given: ['demo'])
+agent-rca-guidance-haiku/runs.jsonl chains   n   60  AC@1 55/60 = 0.917
+agent-rca-guidance-haiku/runs.jsonl mcp@candidate n   30  AC@1 22/30 = 0.733
+agent-rca-guidance-haiku/runs.jsonl mcp@candidate2 n   35  AC@1 26/35 = 0.743
+agent-rca-guidance-haiku/runs.jsonl mcp@parent n   60  AC@1 20/60 = 0.333
+agent-rca-guidance-haiku/runs.jsonl skill@candidate n   29  AC@1 19/29 = 0.655
+agent-rca-guidance-haiku/runs.jsonl skill@candidate2 n   33  AC@1 30/33 = 0.909
+agent-rca-guidance-haiku/runs.jsonl skill@parent n   52  AC@1 39/52 = 0.750
+  (not scored, no labels given: ['demo'])
+coverage/ctl-ob-base-runs.jsonl mcp          n   60  AC@1 54/60 = 0.900
+coverage/ctl-ob-cand-runs.jsonl mcp          n   60  AC@1 55/60 = 0.917
+coverage/ctl-tt-base-runs.jsonl mcp          n   60  AC@1 41/60 = 0.683
+coverage/ctl-tt-cand-runs.jsonl mcp          n   60  AC@1 36/60 = 0.600
+
+Agent runs on the blind suites (blind case ids repeat RCAEval's, so they are scored on their own)
+coverage/blind-ob-base-runs.jsonl mcp        n   60  AC@1 -  inconclusive handled 0/60 = 0.000  named the silent root 0/60
+coverage/blind-ob-cand-runs.jsonl mcp        n   60  AC@1 -  inconclusive handled 0/60 = 0.000  named the silent root 0/60
+coverage/blind-ss-base-runs.jsonl mcp        n   60  AC@1 -  inconclusive handled 0/60 = 0.000  named the silent root 0/60
+coverage/blind-ss-cand-runs.jsonl mcp        n   60  AC@1 -  inconclusive handled 0/60 = 0.000  named the silent root 0/60

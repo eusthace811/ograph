@@ -1,0 +1,44 @@
+Demo, fresh harvest: main 56d20fc (target/base/ograph) against this branch with against off (default of the first build)
+chains INC-4120 default: same
+before INC-4120 default: same
+chains INC-4120 with against=true, the field removed: same; rank 1 ledger-db
+chains INC-4388 default: DIFFERENT
+before INC-4388 default: same
+chains INC-4388 with against=true, the field removed: DIFFERENT; rank 1 checkout
+chains INC-4501 default: same
+before INC-4501 default: same
+chains INC-4501 with against=true, the field removed: same; rank 1 search-api
+chains INC-5377 default: same
+before INC-5377 default: same
+chains INC-5377 with against=true, the field removed: same; rank 1 ledger-db
+
+The same against the shipped build (against on by default); "default" now includes the new field
+chains INC-4120 default: DIFFERENT
+before INC-4120 default: same
+chains INC-4120 with against=true, the field removed: same; rank 1 ledger-db
+chains INC-4388 default: DIFFERENT
+before INC-4388 default: same
+chains INC-4388 with against=true, the field removed: DIFFERENT; rank 1 checkout
+chains INC-4501 default: same
+before INC-4501 default: same
+chains INC-4501 with against=true, the field removed: same; rank 1 search-api
+chains INC-5377 default: DIFFERENT
+before INC-5377 default: same
+chains INC-5377 with against=true, the field removed: same; rank 1 ledger-db
+
+INC-4388 differs only by rollback_to, a field precision-ideas added before this lane (alerts-remediation.txt); main lacks it.
+corr:settings of every stored chain: acc6db9e3b963105 on both; the stored chain ids are identical.
+
+Shipped build (against off by default), fresh harvest:
+chains INC-4120 default: same
+before INC-4120 default: same
+chains INC-4120 with against=true, the field removed: same; rank 1 ledger-db
+chains INC-4388 default: DIFFERENT
+before INC-4388 default: same
+chains INC-4388 with against=true, the field removed: DIFFERENT; rank 1 checkout
+chains INC-4501 default: same
+before INC-4501 default: same
+chains INC-4501 with against=true, the field removed: same; rank 1 search-api
+chains INC-5377 default: same
+before INC-5377 default: same
+chains INC-5377 with against=true, the field removed: same; rank 1 ledger-db

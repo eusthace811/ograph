@@ -60,6 +60,9 @@ The `[correlation]` keys `--set` takes (and `chains --set`, which ranks once wit
 | `signature_window_s` | 900 | the window `similar` compares |
 | `precedent_weight` | 0.0 | added to a root's score, times similarity, when a similar past incident's accepted cause has its application and signal |
 | `own_degradation` | true | a known pair holds within one application, and a root ranks above the applications its chain `explains`; false restores the old ranking |
+| `wide_entry` | true | on an incident whose application depends directly on 20 or more applications, ties on score and breadth go to the larger anomaly and call-gap episodes count; false restores the earlier ranking |
+| `tie_break` | `earliest` | among roots tied on score and breadth, the earliest onset ranks first; `latest` reverses it (off by default: it broke more cases than it fixed) |
+| `against` | false | lists on each ranked application the facts that weaken it; output only, off because agents shown it lost runs |
 | `depth` | 4 | dependency hops in scope |
 | `max_chains` | 10 | ranked applications whose chains a harvest stores |
 

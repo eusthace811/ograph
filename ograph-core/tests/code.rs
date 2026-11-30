@@ -300,6 +300,32 @@ fn a_burst_of_a_new_message_is_one_event_and_the_detector_can_be_turned_off() {
     assert_eq!(signals(&short), ["LOG_ERROR"]);
 }
 
+#[test]
+fn a_new_message_is_sev4() {
+    let root = workspace("log-new-sev4", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &first_lines(2))]);
+    harvest(&root);
+    assert_eq!(values(&root, "SELECT ?s WHERE { ?e evt:signal \"LOG_NEW\" ; evt:severity ?s }"), ["SEV4"]);
+}
+
+#[test]
+fn a_config_naming_a_removed_setting_is_refused_with_its_name() {
+    let root = workspace("removed-settings", CATALOG, &[]);
+    let config = std::fs::read_to_string(root.join(".ograph/config.toml")).unwrap();
+    for (section, line, name) in [
+        ("detect", "log_new_severity = \"SEV2\"", "log_new_severity"),
+        ("detect", "drain_equal_words = true", "drain_equal_words"),
+        ("output", "coverage = true", "output"),
+        ("correlation", "abstain = true", "abstain"),
+        ("correlation", "tie_break = \"spectrum\"", "spectrum"),
+        ("correlation", "tie_break = \"magnitude\"", "magnitude"),
+        ("correlation", "tie_break = \"entry\"", "entry"),
+    ] {
+        std::fs::write(root.join(".ograph/config.toml"), format!("{config}[{section}]\n{line}\n")).unwrap();
+        let err = format!("{:#}", Workspace::open(&root).err().unwrap_or_else(|| panic!("{line} was accepted")));
+        assert!(err.contains(&format!("`{name}`")), "{err}");
+    }
+}
+
 const DEPLOYS: &str = "[[source]]\nkind = \"deployments\"\npath = \"deployments.jsonl\"\n";
 
 fn deployments() -> String {

@@ -33,6 +33,7 @@ ograph chains INC-5377 --top 10
 ograph chains INC-5377 --rank propagation   # second opinion: anomaly spread, not chain score
 ograph chains INC-5377 --window 60m --set depth=6   # what a wider correlation would rank (stores nothing)
 ograph blast ledger-db                 # name, alias or IRI of an application; --depth limits the hops
+ograph blast ledger-db --at INC-5377   # as it was then: dependents with an event of their own, and owners
 ograph similar INC-5377 --top 3
 ograph code INC-5377 --top 3           # lines, commits, files and write-ups behind it; nothing without a code source (exit 1)
 ograph suspects INC-5377               # likely causes from dependencies and recent commits, no telemetry needed
@@ -47,7 +48,7 @@ ograph why INC-5377                    # every fact: graph, source, extractor, t
 ograph why id:app/ledger-db            # also lists quarantined proposals about the node
 ograph why id:ev/alert-ledger-db-ledgerpoolsaturated-1795385980000
 ograph changes --since 2d              # facts the sources added, removed or changed since then
-ograph chains INC-5377 --known-at 2026-11-20T09:00:00Z   # the answer the store gave then; also on before, blast, sparql
+ograph chains INC-5377 --known-at 2026-11-20T09:00:00Z   # the answer the store gave then; also on before, blast, why, sparql
 ```
 
 `--known-at` and `--since` take a dateTime with a zone or how long ago (`90m`, `2d`). The time is
@@ -144,7 +145,9 @@ Inside SPARQL, escape a `/` in a prefixed name, and the dots of a version (`id:a
    `--rank propagation`. Nor is a `chronic` event, or an application whose only event is one
    metric anomaly.
 3. Check `similar` before proposing a fix: a mitigation that worked before is the best lead.
-4. Run `blast` on the suspected cause to say who else is affected.
+4. Run `blast APP --at INC` on the suspected cause to say who else is affected: `affected`
+   dependents show an event of their own in the incident's window; the others are reached only
+   through the dependency graph.
 5. Run `why` on any fact you cite, and name its source record so a person can open it.
 6. Record a verdict only when a person confirmed the cause. Ask once for their name and a ticket
    or postmortem id if they gave none; if they have none, quote their confirmation as the
@@ -162,8 +165,10 @@ Inside SPARQL, escape a `/` in a prefixed name, and the dots of a version (`id:a
    such as `-canary`, or a tie) and `unresolved` are not applications: say so.
 11. Run `cite-check` on your answer before you give it. Fix or drop every `stale` or `unknown`
    citation; a stale chain means the graph changed since you read it.
-12. The graph keeps episodes and pointers, not raw detail. For a config change's old and new
-   value, a log line or a metric curve, open the event's `source_record` (`--json`) in its file.
+12. The graph keeps episodes and pointers, not raw detail. `before` shows a config change's new
+   value and the one before it when a source states them, and `why INC` the config in effect
+   when it opened. For anything else, such as a log line or a metric curve, open the event's
+   `source_record` (`--json`) in its file.
 13. When rank 1 differs from an earlier answer, run `ograph chains INC --since T`. Report only the
    files it names.
 14. When a source turns out wrong, `ograph uses FILE[#n]` lists the facts, chains and verdicts

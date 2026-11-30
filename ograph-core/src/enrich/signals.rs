@@ -239,7 +239,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
         };
         timed += 1;
         let errorish = level.is_some_and(|l| ["error", "err", "fatal", "critical", "warn", "warning"].iter().any(|k| l.eq_ignore_ascii_case(k))) || error_like().is_match(&msg);
-        let entry = per.entry(svc.into_owned()).or_default();
+        let entry = per.entry(svc.into_owned()).or_insert_with(|| (Drain::default(), Vec::new(), Vec::new()));
         let Some(idx) = entry.0.add(&msg) else { continue };
         entry.1.push((t, idx, errorish));
         if locate {
@@ -515,8 +515,47 @@ pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             }
         }
     }
+    if d.call_gap {
+        call_gaps(&mut b, key, d, &spans, &parents, &by_id, &services);
+    }
     Ok(b)
 }
+
+type SpanKey<'a> = (Option<Cow<'a, str>>, Cow<'a, str>);
+
+/// `[detect] call_gap`: per callee, the time its callers spend around its spans, the parent
+/// span's duration minus the callee's, as a series of 10 s medians through the metric detector.
+/// A lossy link shows there before either side's own duration moves (coroot's call gap).
+fn call_gaps(b: &mut Batch, key: &str, d: &Detect, spans: &[Span], parents: &[Option<SpanKey<'_>>], by_id: &FxHashMap<SpanKey<'_>, usize>, services: &[Cow<str>]) {
+    let mut per: BTreeMap<u32, BTreeMap<i64, (Vec<f64>, usize)>> = BTreeMap::new();
+    for (i, p) in parents.iter().enumerate() {
+        let Some(&j) = p.as_ref().and_then(|p| by_id.get(p)) else { continue };
+        let (callee, caller) = (&spans[i], &spans[j]);
+        if callee.service == caller.service {
+            continue;
+        }
+        let bucket = per.entry(callee.service).or_default().entry(callee.start.div_euclid(10_000)).or_insert((Vec::new(), callee.row));
+        bucket.0.push(caller.dur_us - callee.dur_us);
+        bucket.1 = bucket.1.min(callee.row);
+    }
+    let m = Extraction::Rule { extractor: "call-gap".into() };
+    for (svc, buckets) in per {
+        let series: Vec<(i64, f64, usize)> = buckets.into_iter().map(|(k, (mut gaps, row))| (k * 10_000, median(&mut gaps), row)).collect();
+        if series.len() < 40 {
+            continue;
+        }
+        let svc = &services[svc as usize];
+        for e in episodes(&series, d, false) {
+            let ev = b.record(format!("{key}#{}", e.first_row));
+            let s = known("ev", &format!("metric/{}/call_gap/{}", slug(svc), e.start_ms));
+            let details = [(evt::UNTIL, dt(e.end_ms)), (evt::METRIC, lit(CALL_GAP))];
+            event(b, &s, Event { class: evt::METRIC_ANOMALY, on: svc, at: e.start_ms, signal: "METRIC_ANOMALY", severity: severity(strength(e.peak)), value: Some(e.peak) }, details, &ev, &m);
+        }
+    }
+}
+
+/// The metric name of a call-gap episode.
+pub const CALL_GAP: &str = "call_gap";
 
 /// A span status that says it failed: OpenTelemetry's ERROR (`2`, `error`, `STATUS_CODE_ERROR`)
 /// or an HTTP status of 500 and above, written as a number or as a string. A 4xx is the
@@ -624,6 +663,30 @@ mod tests {
             .map(|f| (name(&f.subject), match &f.object { crate::model::Object::Entity(e) => name(e), o => format!("{o:?}") }))
             .collect();
         assert_eq!(edges, [("checkout".to_owned(), "ledger-db".to_owned()), ("web".to_owned(), "pay".to_owned())]);
+    }
+
+    #[test]
+    fn a_callers_wait_around_a_callee_is_a_call_gap_episode_when_the_setting_is_on() {
+        let mut spans = Vec::new();
+        for k in 0..80i64 {
+            let gap = if (60..66).contains(&k) { 50_000 } else { 1_000 + (k % 3) * 10 };
+            for n in 0..3 {
+                let (trace, start) = (format!("t{k}-{n}"), 1795386000000 + k * 10_000 + n * 100);
+                spans.push(format!(r#"{{"trace_id": "{trace}", "span_id": "p", "service": "api", "start_ms": {start}, "duration_us": {}}}"#, 5_000 + gap));
+                spans.push(format!(r#"{{"trace_id": "{trace}", "span_id": "c", "parent_span_id": "p", "service": "db", "start_ms": {start}, "duration_us": 5000}}"#));
+            }
+        }
+        let path = std::env::temp_dir().join(format!("ograph-call-gap-{}.json", std::process::id()));
+        std::fs::write(&path, spans.join("\n")).unwrap();
+        let gaps = |call_gap: bool| {
+            let b = traces(&path, "t.json", &Detect { call_gap, ..Detect::default() }).unwrap();
+            b.facts.iter().filter(|f| f.predicate.as_str() == evt::METRIC && matches!(&f.object, crate::model::Object::Literal(l) if l.value() == CALL_GAP)).map(|f| format!("{:?}", f.subject)).collect::<Vec<_>>()
+        };
+        let (off, on) = (gaps(false), gaps(true));
+        let _ = std::fs::remove_file(&path);
+        assert!(off.is_empty());
+        assert_eq!(on.len(), 1);
+        assert!(on[0].contains("ev/metric-db-call_gap-1795386600000"), "{on:?}");
     }
 
     #[test]

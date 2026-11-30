@@ -1,0 +1,3 @@
+c-54eaff8bb0 productcatalogservice base productcatalogservice new recommendationservice tie 4 sp {'productcatalogservice': 235.3, 'recommendationservice': 364.9, 'adservice': 0, 'frontend': 0}
+c-d7fc5dfaee currencyservice base cartservice new currencyservice tie 3 sp {'cartservice': 0, 'currencyservice': 641.8, 'recommendationservice': 407.8}
+target/optin/dev-default/re2ob base 28 new 28

@@ -1,0 +1,119 @@
+SREGym: live fault-injection problems on a local kind cluster, exported into ograph workspaces
+and scored on the baseline build target/base/ograph (main 56d20fc, not rebuilt). 2026-11-29.
+This lane adds a benchmark only; it changes no Rust product code.
+
+Source. SREGym (https://github.com/SREGym/SREGym, the successor of AIOpsLab), commit
+334a2b261a2f83d6eb84ea767363d6d449bd3d7d (2026-11-26), submodule SREGym-applications at
+647cd5584632460c260019f85ab008b64a799ad3. The registry at that commit holds no no_op problem: the
+"noop" stage (the agent sees the healthy, deployed application before any fault and must say
+nothing is wrong) was removed from the conductor in 38c5c4a2 (2025-11-13), after the no_op
+problems were deleted from the registry in a7d3d8da and efc486a4 (2025-06-11). This lane
+rebuilds that stage: a no-fault case is the same deployment, workload and windows with
+inject_fault() not called.
+
+Gate (written before any case is run or scored).
+  Built: scripts/eval/sregym_export.py, which drives SREGym's own Conductor (deploy_app, the
+  default workload, inject_fault, recover through its cleanup) for each chosen problem on the
+  smallest application it supports here (Hotel Reservation), pulls the telemetry SREGym's
+  agent tools read (Prometheus, Jaeger, Loki, Kubernetes events), and writes one ograph
+  workspace per case under data/sregym-cases/ with an opaque id c-<sha256(run key)[:10]> and a
+  neutral incident title; labels.json (fault cases) and noop.json (no-fault cases) are read
+  only by the scorer. scripts/eval/fixtures/hotel-reservation/catalog-info.yaml is the catalog,
+  each edge cited from the application's source.
+  Checks:
+    1. At least 5 cases run end to end, at least one of them no-fault; each workspace
+       harvests with 0 quarantined facts and no DEGRADED note.
+    2. No file, field or title in a case directory names the problem, its fault or its root.
+    3. Score target/base/ograph: `chains INC --json --top 5` (chain and propagation ranks),
+       rank 1 and position of the label in the top 5, per case, against a uniform guess over
+       the catalog. For a no-fault case: does rank 1 still claim a cause, and with what
+       confidence (the chain's `confidence`, reported as is).
+  Pass rule: the lane records a measurement, not a product change, so it passes when checks 1
+  and 2 hold and every number in RESULT comes from the scorer output below. If the cluster or
+  SREGym cannot run on this machine after about 90 minutes, the lane records what failed
+  (commands, errors, resources) here instead, and that is the outcome.
+  No published SREGym number is quoted unless cited exactly.
+
+Machine. Apple silicon (arm64), Docker Desktop 29.9.3 with 12 CPUs and 7.75 GiB of memory
+(unchanged; SREGym-Lite documents 8 vCPU and 16 GB as its minimum). kind v0.33.0, helm
+v4.3.2, uv 0.13.7, installed into a scratch bin directory from their GitHub and get.helm.sh
+releases, each checked against its published sha256. The cluster is SREGym's
+kind/setup_kind_cluster.sh (Calico v3.29.3, SREGym's kind node image) with one control plane
+and one worker instead of three workers, to fit the memory, and SREGYM_PROFILE=svelte (no
+Alertmanager, Pushgateway, OpenSearch, Grafana or OpenEBS NDM). The cluster is deleted at the
+end.
+
+RESULT (2026-11-30). Checks 1 and 2 hold: 9 cases ran end to end, 7 with a fault and 2
+without. PASS as a recorded measurement; no product code changed.
+
+Runs. Problems on Hotel Reservation, one Conductor run each (baseline 480 s of the default wrk2
+workload, inject, propagation 240 s, collect, SREGym's own cleanup), 2026-11-29 22:37 to
+2026-11-30 01:03, about 16 minutes per case; every run exited 0. Peak memory with the stack
+and the application up: kind-control-plane 2.17 GiB, kind-worker 1.96 GiB (docker stats).
+  fault: misconfig_app_hotel_res (root geo), revoke_auth_mongodb-1 (mongodb-geo),
+    network_policy_block (recommendation), storage_user_unregistered-2 (mongodb-rate),
+    cfs_cpu_throttling_hotel_reservation (geo), service_port_conflict_hotel_reservation
+    (recommendation), wrong_dns_policy_hotel_reservation (profile).
+  no fault (--noop): the misconfig_app_hotel_res and network_policy_block deployments.
+  root is the problem's structured root cause, `component=...`, mapped to the catalog
+  (revoke_auth names service/mongodb-geo-db, read as mongodb-geo).
+  Per case 5k to 8k spans, 1.2k to 14k log lines, 1 to 3 event alerts (export-stats.json).
+Check 1: every workspace harvests with 0 facts quarantined and no degraded note (an empty
+  deployments source is left out of config.toml). Check 2: no case file matches
+  misconfig|revoke|network_policy|port_conflict|wrong_dns|unregistered|noop|fault_spec|sregym|chaos.
+
+Exporter fixes made after the first score, before these numbers. Both are input bugs, not
+tuning, but they were found by looking at results: (1) the collector's span metrics and
+cAdvisor's counters move about once a minute, so 30 s differences alternated between 0 and twice
+the rate; counters are now differenced over the trailing minute. (2) ograph's metric detector
+skips a column with fewer than 40 points (signals.rs) and the 30 s grid held 28, so no metric
+event was proposed at all; the grid is now 15 s, Prometheus' query step.
+
+Scores (scripts/eval/sregym_score.py --bin target/base/ograph --cases data/sregym-cases,
+window_s 1800 from the case config). Uniform guess over 18 components: AC@1 0.06, AC@3 0.17.
+  | case | problem | label | chain rank 1 (conf) | pos | propagation rank 1 (conf) | pos |
+  | c-130fc1fe47 | network_policy_block | recommendation | profile (0.91) | 2 | consul (0.95) | 4 |
+  | c-5a76d8557e | cfs_cpu_throttling_hotel_reservation | geo | geo (1.00) | 1 | geo (1.00) | 1 |
+  | c-911e0a3959 | revoke_auth_mongodb-1 | mongodb-geo | profile (0.93) | - | reservation (0.99) | 4 |
+  | c-9a52449d06 | misconfig_app_hotel_res | geo | frontend (1.00) | 4 | rate (0.96) | 5 |
+  | c-a4ddf2840f | service_port_conflict_hotel_reservation | recommendation | recommendation (0.96) | 1 | frontend (1.00) | 2 |
+  | c-baca001699 | storage_user_unregistered-2 | mongodb-rate | profile (0.93) | - | search (1.00) | - |
+  | c-c89fccb924 | wrong_dns_policy_hotel_reservation | profile | profile (0.96) | 1 | profile (0.96) | 1 |
+  chain: AC@1 0.43, AC@3 0.57, Avg@5 0.60 (7 cases)
+  propagation: AC@1 0.29, AC@3 0.43, Avg@5 0.54 (7 cases)
+  rcaeval_score.py on the same cases: zmax 0.00/0.00/0.00 (it needs 30 points in the 5 min
+  before inject; a 15 s grid holds 20), sparql_meanshift AC@1 0.00, AC@3 0.71, Avg@5 0.51.
+
+  No-fault cases: rank 1 claims a cause in both, above min_confidence 0.6.
+  | c-04871b92f6 | chain | mongodb-geo 0.90 | mongodb-geo:ALERT |
+  | c-04871b92f6 | propagation | mongodb-geo 0.90 | mongodb-geo:ALERT |
+  | c-25db1935a3 | chain | mongodb-profile 0.90 | mongodb-profile:ALERT |
+  | c-25db1935a3 | propagation | search 0.88 | search:METRIC_ANOMALY |
+  For comparison, rank 1 in the fault cases scored 0.91 to 1.00, so confidence does not
+  separate "no fault" from "fault" here, as docs/evidence/placebo.txt found on RCAEval.
+
+  Same stores, `--window 10m` (chosen after seeing the above, so an observation, not a
+  setting): chain AC@1 0.43, AC@3 0.57, Avg@5 0.60; propagation 0.29, 0.57, 0.60. No-fault rank
+  1: memcached-profile:METRIC_ANOMALY 0.65 (chain), consul:LOG_ERROR 0.65 (propagation);
+  search:METRIC_ANOMALY 0.79 (both ranks). Still a claimed cause in all four.
+
+What the misses show (read from the chains, inferred causes).
+  - The no-fault ALERT roots are FailedScheduling Warning events on the MongoDB pods while their
+    OpenEBS volumes bind, about 490 s before the injection: SREGym's deploy, inside the 30 min
+    window. Any deployment SREGym makes leaves them, so a no-fault case always has a "cause".
+  - In 4 of 7 fault cases a chain root is profile:METRIC_ANOMALY on `requests`, 46 to 57 s
+    after the injection, linked to frontend errors or latency: profile's traffic falls when the
+    request path through search or recommendation fails, and `requests` is two-sided, so the
+    drop on a callee becomes the earliest anomaly and ranks first (revoke, unregistered,
+    network policy). In the DNS case profile is the real root and the same signal is right.
+  - network_policy_block leaves no Kubernetes event and no error log on recommendation.
+Small sample: 7 fault cases, one run each, one application. These numbers are not comparable
+with SREGym's published agent results, which grade diagnosis by an LLM judge; none is quoted.
+
+Reproduce. kind/setup_kind_cluster.sh with KIND_CONFIG pointing at a one-worker copy of
+kind/kind-config.yaml; SREGYM_PROFILE=svelte; per case
+  uv run --directory SREGYM python scripts/eval/sregym_export.py run --problem P --raw data/sregym-raw --spans 50 [--noop]
+then sregym_export.py export --raw data/sregym-raw --out data/sregym-cases and
+sregym_score.py --bin target/base/ograph --cases data/sregym-cases [--window 10m].
+Raw telemetry is in data/sregym-raw/ (gitignored). The kind cluster was deleted after the runs
+(`kind delete cluster --name kind`); the other container on the machine was not touched.

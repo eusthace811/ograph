@@ -1,0 +1,17 @@
+harvested 17 batches in 19.8 s; 4 facts quarantined (see `ograph sparql` on graph g:quarantine/...)
+harvested 17 batches in 19.2 s; 4 facts quarantined (see `ograph sparql` on graph g:quarantine/...)
+chains INC-4120 DIFFERENT
+before INC-4120 identical
+chains INC-4388 DIFFERENT
+before INC-4388 identical
+chains INC-4501 DIFFERENT
+before INC-4501 identical
+chains INC-5377 DIFFERENT
+before INC-5377 identical
+INC-5377 rank 1: ledger-db
+DIFFERENT but for rollback_to: new-chains-INC-4388.json
+corr:settings of every stored chain identical (7 chains)
+identical but for fresh_confidence, rollback_to: new-chains-INC-4120.json
+identical but for fresh_confidence, rollback_to: new-chains-INC-4388.json
+identical but for fresh_confidence, rollback_to: new-chains-INC-4501.json
+identical but for fresh_confidence, rollback_to: new-chains-INC-5377.json

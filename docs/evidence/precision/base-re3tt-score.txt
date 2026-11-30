@@ -1,0 +1,66 @@
+30 cases in 10 s; 0 errors []
+harvest per case: median 0.66 s, max 1.01 s
+
+All RE3-TT (30 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.67 | 0.87 | 0.84 |
+| zmax | 0.03 | 0.63 | 0.57 |
+| sparql_meanshift | 0.07 | 0.37 | 0.34 |
+
+Tuning split (rep 1) (8 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.88 | 1.00 | 0.97 |
+| zmax | 0.12 | 0.62 | 0.65 |
+| sparql_meanshift | 0.00 | 0.50 | 0.35 |
+
+Held-out split (reps 2-3) (22 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.59 | 0.82 | 0.79 |
+| zmax | 0.00 | 0.64 | 0.55 |
+| sparql_meanshift | 0.09 | 0.32 | 0.34 |
+
+Fault f1 (7 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.57 | 0.71 | 0.71 |
+| zmax | 0.14 | 0.86 | 0.66 |
+| sparql_meanshift | 0.29 | 0.71 | 0.57 |
+
+Fault f2 (7 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.86 | 0.86 | 0.86 |
+| zmax | 0.00 | 0.71 | 0.57 |
+| sparql_meanshift | 0.00 | 0.43 | 0.31 |
+
+Fault f3 (10 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.50 | 0.90 | 0.84 |
+| zmax | 0.00 | 0.60 | 0.58 |
+| sparql_meanshift | 0.00 | 0.00 | 0.18 |
+
+Fault f4 (6 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.83 | 1.00 | 0.97 |
+| zmax | 0.00 | 0.33 | 0.47 |
+| sparql_meanshift | 0.00 | 0.50 | 0.37 |
+
+Cases with traces (30 cases)
+
+| method | AC@1 | AC@3 | Avg@5 |
+|---|---|---|---|
+| chain | 0.67 | 0.87 | 0.84 |
+| zmax | 0.03 | 0.63 | 0.57 |
+| sparql_meanshift | 0.07 | 0.37 | 0.34 |

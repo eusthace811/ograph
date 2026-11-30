@@ -1,0 +1,5 @@
+scripts/eval/openrca_archive.py on rca/archive/agent-*.csv of github.com/microsoft/OpenRCA at commit 2a481ae63cb045c3eadbeca9eddaa10ec1151979 (RCA-agent, Claude 3.5 Sonnet, as the README names it)
+rca/archive/agent-Bank.csv: 136 single-failure queries of 136; component 0.18, time within 60 s 0.12, both 0.09
+rca/archive/agent-Telecom.csv: 51 single-failure queries of 51; component 0.10, time within 60 s 0.08, both 0.04
+rca/archive/agent-Market-cloudbed-1.csv: 70 single-failure queries of 70; component 0.07, time within 60 s 0.06, both 0.03
+rca/archive/agent-Market-cloudbed-2.csv: 78 single-failure queries of 78; component 0.06, time within 60 s 0.06, both 0.03

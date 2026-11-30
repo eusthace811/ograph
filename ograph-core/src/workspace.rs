@@ -92,7 +92,7 @@ history_days = 90
 # [[source]]
 # kind = "incidents"      # JSON or JSON lines: id, title, service, opened, severity, status
 # path = "exports/incidents.json"
-# Other kinds: ownership, docs, deployments, config_changes, code, alerts, logs, metrics,
+# Other kinds: ownership, docs, deployments, config_changes, code, alerts, k8s_events, logs, metrics,
 # traces, errors, discussions, news. See docs/REFERENCE.md for each format.
 
 [detect]
@@ -697,7 +697,8 @@ pub(crate) mod tests {
                 format!(r#"{{"data":{{"edges":[{edges}],"entity":{{"id":"{id}","kind":"service","locations":[{{"file":"c.yaml","line":1}}]}}}}}}"#)
             };
             let body = [line("checkout", "payments-api"), line("payments-api", "ledger-db"), line("ledger-db", "")].join("\n");
-            std::fs::write(&p, format!("#!/bin/sh\ncat <<'X'\n{body}\nX\n")).unwrap();
+            // A test adds entities by writing `entities.extra` next to its catalog.
+            std::fs::write(&p, format!("#!/bin/sh\ncat <<'X'\n{body}\nX\n[ -f entities.extra ] && cat entities.extra\nexit 0\n")).unwrap();
             std::process::Command::new("chmod").args(["+x", p.to_str().unwrap()]).status().unwrap();
             // SAFETY: every test sets the same value once, before any harvest reads it.
             unsafe { std::env::set_var("OGRAPH_OGREP", &p) };
@@ -722,7 +723,7 @@ pub(crate) mod tests {
         format!(r#"{{"labels":{{"alertname":"{name}","service":"{app}","severity":"critical"}},"startsAt":{at}}}"#)
     }
 
-    fn sparql(root: &Path, q: &str) -> Vec<Vec<String>> {
+    pub(crate) fn sparql(root: &Path, q: &str) -> Vec<Vec<String>> {
         let ws = Workspace::open(root).unwrap();
         let rows = crate::sparql::run(&ws.store.snapshot().unwrap(), &crate::sparql::parse(q).unwrap(), None).unwrap();
         let rows: Vec<Vec<Option<String>>> = serde_json::from_value(serde_json::to_value(&rows).unwrap()["rows"].clone()).unwrap();
@@ -991,7 +992,7 @@ pub(crate) mod tests {
         assert!(sparql(&root, cause).is_empty());
         assert_eq!(violations(&root), 0);
         let ws = Workspace::open(&root).unwrap();
-        let why = crate::query::why(&ws.store.snapshot().unwrap(), &chain, Some(1800)).unwrap();
+        let why = crate::query::why(&ws.store.snapshot().unwrap(), &chain, Some(1800), 4).unwrap();
         let seen: Vec<_> = why.verdicts.iter().map(|e| (e.verdict.as_str(), e.state.as_str(), e.by.as_str(), e.evidence.clone(), e.rank.as_deref(), e.superseded_by.as_deref())).collect();
         let v2 = format!("{v}-v2");
         assert_eq!(seen, [(v.as_str(), "accepted", "oncall", vec!["PM-1".to_owned()], Some("1"), Some(v2.as_str())), (v2.as_str(), "rejected", "lead", vec!["rollback changed nothing".to_owned()], Some("1"), None)]);
@@ -1215,11 +1216,97 @@ pub(crate) mod tests {
         harvest(&root, None);
         let ws = Workspace::open(&root).unwrap();
         let snap = ws.store.snapshot().unwrap();
-        let open = |at: Option<i64>| crate::query::blast(&snap, "ledger-db", 8, at).unwrap().open_incidents;
+        let open = |at: Option<i64>| crate::query::blast(&snap, "ledger-db", 8, at.map(crate::term::format_millis).as_deref(), &ws.config.correlation).unwrap().open_incidents;
         assert_eq!(open(None), ["id:inc/inc-1"]);
         assert_eq!(open(Some((T - 700) * 1000)), ["id:inc/inc-2"]);
         assert_eq!(open(Some((T - 100) * 1000)), Vec::<String>::new());
         assert_eq!(open(Some(T * 1000)), ["id:inc/inc-1"]);
+    }
+
+    #[test]
+    fn blast_at_an_incident_splits_dependents_by_their_own_events() {
+        let alerts = format!("[{},{},{}]", alert("ledger-db", "PoolSaturated", T - 900), alert("payments-api", "ErrorRate", T - 600), alert("checkout", "ErrorRate", T - 4000));
+        let root = fixture("blast-affected", &[("alerts", "alerts.json", &alerts)]);
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let b = crate::query::blast(&snap, "ledger-db", 8, Some("INC-1"), &ws.config.correlation).unwrap();
+        let affected: Vec<(&str, usize, &str, &str)> = b.affected.as_ref().unwrap().iter().map(|a| (a.app.as_str(), a.distance, a.signal.as_str(), a.at.as_str())).collect();
+        assert_eq!(affected, [("payments-api", 1, "ALERT", "2026-11-22T22:16:40Z")]);
+        assert_eq!(b.topology_only, Some(vec![("checkout".to_owned(), 2)]));
+        assert_eq!(b.dependents, [("payments-api".to_owned(), 1), ("checkout".to_owned(), 2)]);
+        let at_time = crate::query::blast(&snap, "ledger-db", 8, Some(&crate::term::format_millis(T * 1000)), &ws.config.correlation).unwrap();
+        assert_eq!((at_time.affected, at_time.topology_only, at_time.dependents), (None, None, b.dependents));
+    }
+
+    #[test]
+    fn the_owner_at_an_incident_is_the_latest_dated_owner_by_then() {
+        let d = 86_400;
+        let rows = |more: &str| format!("{{\"app\":\"ledger-db\",\"team\":\"storage\"}}\n{{\"app\":\"checkout\",\"team\":\"web\",\"since\":{}}}\n{{\"app\":\"payments-api\",\"process\":\"billing\",\"team\":\"billing\"}}\n{{\"app\":\"payments-api\",\"owner\":\"finance\"}}\n{more}", T - 10 * d);
+        let root = fixture("owners", &[("ownership", "ownership.jsonl", &rows(""))]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-0","service":"checkout","opened":{}}},{{"id":"INC-1","service":"checkout","opened":{}}},{{"id":"INC-2","service":"checkout","opened":{T}}}]"#, T - 20 * d, T - 5 * d)).unwrap();
+        harvest(&root, None);
+        let between = pause();
+        std::fs::write(root.join("ownership.jsonl"), rows(&format!("{{\"app\":\"checkout\",\"team\":\"platform\",\"since\":{}}}\n", T - 2 * d))).unwrap();
+        let out = harvest(&root, None);
+        let reasons: Vec<&str> = out.iter().flat_map(|o| &o.quarantined).map(|q| q.reason.as_str()).collect();
+        assert_eq!(reasons, ["SHACL MaxCountConstraintComponent: 2 values, at most 1 allowed"; 2]);
+        assert_eq!(violations(&root), 0);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let why = |inc: &str| crate::query::why(&snap, inc, None, 4).unwrap().owner;
+        assert_eq!([why("INC-0"), why("INC-1"), why("INC-2")], [None, Some("web".to_owned()), Some("platform".to_owned())]);
+        let owners = |snap: &crate::store::Snapshot, at: &str| {
+            let b = crate::query::blast(snap, "ledger-db", 8, Some(at), &ws.config.correlation).unwrap();
+            (b.owner, b.owners)
+        };
+        let checkout = |team: &str| vec![("checkout".to_owned(), team.to_owned())];
+        assert_eq!(owners(&snap, "INC-0"), (Some("storage".to_owned()), vec![]));
+        assert_eq!(owners(&snap, "INC-1"), (Some("storage".to_owned()), checkout("web")));
+        assert_eq!(owners(&snap, "INC-2"), (Some("storage".to_owned()), checkout("platform")));
+        let then = ws.known_at(&crate::term::format_millis(between)).unwrap().0;
+        assert_eq!(owners(&then, "INC-2"), (Some("storage".to_owned()), checkout("web")));
+    }
+
+    #[test]
+    fn a_null_since_is_undated_and_a_future_owner_does_not_own_yet() {
+        let later = crate::store::now_ms() / 1000 + 30 * 86_400;
+        let rows = format!("{{\"app\":\"ledger-db\",\"team\":\"storage\",\"since\":null}}\n{{\"app\":\"ledger-db\",\"team\":\"platform\",\"since\":{later}}}\n");
+        let root = fixture("owners-null", &[("ownership", "ownership.jsonl", &rows)]);
+        let out = harvest(&root, None);
+        assert!(out.iter().all(|o| o.quarantined.is_empty() && o.degraded.is_empty()), "{out:?}");
+        let ws = Workspace::open(&root).unwrap();
+        let b = crate::query::blast(&ws.store.snapshot().unwrap(), "ledger-db", 8, None, &ws.config.correlation).unwrap();
+        assert_eq!(b.owner, Some("storage".to_owned()));
+    }
+
+    #[test]
+    fn dated_owners_on_an_older_ontology_copy_get_a_note_not_a_quarantine() {
+        let root = fixture("owners-old-ontology", &[("ownership", "ownership.jsonl", &format!("{{\"app\":\"checkout\",\"team\":\"web\",\"since\":{T}}}\n{{\"app\":\"ledger-db\",\"team\":\"storage\"}}\n"))]);
+        let ttl = crate::ontology::DEFAULT_TTL.lines().filter(|l| !["Ownership", "ownershipOf", "ownerTeam", "ownedSince"].iter().any(|t| l.contains(t))).collect::<Vec<_>>().join("\n");
+        std::fs::write(root.join(".ograph/ontology.ttl"), ttl).unwrap();
+        let out = harvest(&root, None);
+        let own = out.iter().find(|o| o.graph.contains("/ownership/")).unwrap();
+        assert!(own.quarantined.is_empty(), "{:?}", own.quarantined);
+        assert!(own.degraded.iter().any(|d| d.contains("has no ops:Ownership")), "{:?}", own.degraded);
+        assert_eq!(sparql(&root, "SELECT ?t WHERE { id:app\\/ledger-db ops:ownedBy ?x . ?x ops:name ?t }"), [["storage"]]);
+    }
+
+    #[test]
+    fn similar_lists_what_changed_on_the_cause_since_the_precedent_ended() {
+        let deploy = |app: &str, v: &str, at: i64| format!("{{\"service\":\"{app}\",\"version\":\"{v}\",\"at\":{at}}}\n");
+        let deploys = [deploy("ledger-db", "1", T + 3000), deploy("ledger-db", "2", T + 5000), deploy("payments-api", "7", T + 6000), deploy("ledger-db", "3", T + 86_500)].concat();
+        let root = fixture("recurrence", &[("alerts", "alerts.json", &format!("[{}]", alert("ledger-db", "PoolSaturated", T - 600))), ("deployments", "deployments.jsonl", &deploys), ("config_changes", "config.jsonl", &format!("{{\"service\":\"ledger-db\",\"key\":\"pool_size\",\"at\":{}}}\n", T + 7000))]);
+        std::fs::write(root.join("incidents.json"), format!(r#"[{{"id":"INC-1","service":"checkout","opened":{T},"resolved":{}}},{{"id":"INC-2","service":"checkout","opened":{}}}]"#, T + 3600, T + 86_400)).unwrap();
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let changed = |ws: &Workspace| crate::query::similar(&ws.store.snapshot().unwrap(), "INC-2", &ws.config.correlation, 5, &mut Default::default()).unwrap()[0].changed_since.clone();
+        assert_eq!(changed(&ws), None);
+        let chain = sparql(&root, "SELECT ?c WHERE { ?c corr:leadsTo ?i ; corr:candidateApp id:app\\/ledger-db . ?i inc:id \"INC-1\" }");
+        ws.verdict(&chain[0][0], true, "oncall", &[]).unwrap();
+        let listed: Vec<(String, String, Option<String>, Option<String>)> = changed(&ws).unwrap().into_iter().map(|c| (c.signal, c.at, c.version, c.key)).collect();
+        let at = |t: i64| crate::term::format_millis(t * 1000);
+        assert_eq!(listed, [("DEPLOYMENT".to_owned(), at(T + 5000), Some("2".to_owned()), None), ("CONFIG_CHANGE".to_owned(), at(T + 7000), None, Some("pool_size".to_owned()))]);
     }
 
     #[test]
@@ -1550,8 +1637,22 @@ pub(crate) mod tests {
         // The marks come only from the lookback before the incident: one episode in it is not enough.
         let short = crate::query::before(&snap, "INC-1", 1800, 4, 300).unwrap();
         assert!(short.events.iter().all(|e| e.chronic.is_none()));
-        let why = crate::query::why(&snap, &before.events[3].event, Some(1800)).unwrap();
+        let why = crate::query::why(&snap, &before.events[3].event, Some(1800), 4).unwrap();
         assert!(why.chronic.is_some());
+        // fresh_confidence sets chronic roots aside: with the latency series it is rank 1's
+        // confidence; with the disk bursts alone nothing is left.
+        let fresh = |root: &Path| {
+            let ws = Workspace::open(root).unwrap();
+            let snap = ws.store.snapshot().unwrap();
+            let a = crate::query::chains(&snap, &crate::correlate::Ids::new(&snap).unwrap(), crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation, &mut Default::default()).unwrap();
+            let c = a.apps[0].chain.as_ref().unwrap();
+            (c.root.chronic.is_some(), format!("{:.3}", c.confidence), a.fresh_confidence.map(|f| format!("{f:.3}")))
+        };
+        assert_eq!(fresh(&root), (false, "0.995".to_owned(), Some("0.995".to_owned())));
+        let disk_only: String = csv.lines().map(|l| l.rsplit_once(',').unwrap().0.to_owned() + "\n").collect();
+        let root = fixture("chronic-only", &[("metrics", "metrics.csv", &disk_only)]);
+        harvest(&root, None);
+        assert_eq!(fresh(&root), (true, "0.875".to_owned(), Some("0.000".to_owned())));
     }
 
     #[test]
@@ -1652,7 +1753,7 @@ pub(crate) mod tests {
         );
         assert_eq!(top, "payments-api");
         let ws = Workspace::open(&root).unwrap();
-        let why = crate::query::why(&ws.store.snapshot().unwrap(), "INC-1", Some(1800)).unwrap();
+        let why = crate::query::why(&ws.store.snapshot().unwrap(), "INC-1", Some(1800), 4).unwrap();
         let at: Vec<&str> = why.facts.iter().filter(|f| f.predicate == "evt:at").map(|f| f.object.as_str()).collect();
         assert_eq!(at, ["2026-11-22T23:06:40Z"]);
         assert_eq!(why.quarantined.len(), 2);
@@ -2001,5 +2102,170 @@ pub(crate) mod tests {
         ]);
         assert_eq!(r.results[2].rationale, "only fuzzily matches id:app/ledger-db (0.914, under 0.93)");
         assert_eq!(r.skipped, ["sixth"]);
+    }
+
+    fn iso(secs: i64) -> String {
+        crate::term::format_millis(secs * 1000)
+    }
+
+    const ALERT_ROWS: &str = "SELECT ?app ?name ?rb WHERE { ?e a evt:Alert ; evt:on ?a ; evt:summary ?name . ?a ops:name ?app . OPTIONAL { ?e evt:runbook ?rb } } ORDER BY ?app ?name";
+
+    #[test]
+    fn prometheus_alerts_are_read_from_the_api_the_rules_and_a_bare_list() {
+        let api = format!(
+            r#"{{"status":"success","data":{{"alerts":[{{"labels":{{"alertname":"PoolSaturated","namespace":"prod","pod":"ledger-db-7d5756fbd9-x2kq4","service":"prometheus-kube-prometheus-kubelet","severity":"critical"}},"annotations":{{"runbook_url":"https://runbooks.example/pool"}},"state":"firing","activeAt":"{}","value":"1e+00"}},{{"labels":{{"alertname":"Slow","service_name":"checkout"}},"state":"pending","activeAt":"{}"}},{{"labels":{{"alertname":"InfoInhibitor","pod":"checkout-7d5756fbd9-x2kq4","severity":"none"}},"state":"firing","activeAt":"{}"}},{{"labels":{{"alertname":"Watchdog","severity":"none"}},"state":"firing","activeAt":"{}"}}]}}}}"#,
+            iso(T - 600),
+            iso(T - 500),
+            iso(T - 400),
+            iso(T - 400)
+        );
+        let rules = format!(r#"{{"status":"success","data":{{"groups":[{{"name":"g","rules":[{{"name":"Lag","alerts":[{{"labels":{{"alertname":"Lag","namespace":"prod","deployment":"payments-api"}},"annotations":{{"runbook":"see the wiki: lag"}},"state":"firing","activeAt":"{}"}}]}}]}}]}}}}"#, iso(T - 300));
+        let bare = format!(r#"[{{"labels":{{"alertname":"Disk","namespace":"prod","pod":"ledger-db-0","service":"prometheus-kube-prometheus-kubelet"}},"annotations":{{"description":"disk"}},"state":"firing","activeAt":"{}"}},{{"labels":{{"alertname":"Canary","deployment":"canary","service":"checkout"}},"startsAt":"{}"}}]"#, iso(T - 200), iso(T - 100));
+        let root = fixture("prometheus-alerts", &[("alerts", "api.json", &api), ("alerts", "rules.json", &rules), ("alerts", "bare.json", &bare)]);
+        let out = harvest(&root, None);
+        let alerts: Vec<_> = out.iter().filter(|o| o.graph.contains("/alerts/")).collect();
+        assert!(alerts.iter().all(|o| o.quarantined.is_empty() && o.degraded.is_empty()), "{:?}", alerts.iter().map(|o| (&o.quarantined, &o.degraded)).collect::<Vec<_>>());
+        assert_eq!(sparql(&root, ALERT_ROWS), [["checkout", "Canary", ""], ["ledger-db", "Disk", ""], ["ledger-db", "PoolSaturated", "https://runbooks.example/pool"], ["payments-api", "Lag", "see the wiki: lag"]]);
+
+        let ws = Workspace::open(&root).unwrap();
+        let b = crate::query::before(&ws.store.snapshot().unwrap(), "INC-1", 3600, 4, 1800).unwrap();
+        let listed: Vec<(&str, Option<&str>)> = b.events.iter().map(|e| (e.event.as_str(), e.runbook.as_deref())).collect();
+        assert_eq!(listed, [
+            (format!("id:ev/alert-checkout-canary-{}000", T - 100).as_str(), None),
+            (format!("id:ev/alert-ledger-db-disk-{}000", T - 200).as_str(), None),
+            (format!("id:ev/alert-payments-api-lag-{}000", T - 300).as_str(), Some("see the wiki: lag")),
+            (format!("id:ev/alert-ledger-db-poolsaturated-{}000", T - 600).as_str(), Some("https://runbooks.example/pool")),
+        ]);
+    }
+
+    #[test]
+    fn a_workspace_whose_ontology_predates_runbooks_harvests_alerts_without_them() {
+        let alert = format!(r#"[{{"labels":{{"alertname":"PoolSaturated","service":"ledger-db"}},"annotations":{{"runbook_url":"https://runbooks.example/pool"}},"startsAt":{}}}]"#, T - 600);
+        let root = fixture("old-ontology", &[("alerts", "alerts.json", &alert)]);
+        let ttl = root.join(".ograph/ontology.ttl");
+        let old: String = std::fs::read_to_string(&ttl).unwrap().lines().filter(|l| !l.starts_with("evt:runbook ")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(&ttl, old).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        assert_eq!(sparql(&root, ALERT_ROWS), [["ledger-db", "PoolSaturated", ""]]);
+    }
+
+    const HOUR: i64 = 3_600;
+    const DAY: i64 = 86_400;
+
+    /// ledger-db's pool_size set three times (the second stating the old value), its timeout_ms
+    /// once (a JSON number), payments-api's retries set and then changed without a value, and one
+    /// change after INC-1.
+    fn config_rows(more: &str) -> String {
+        let row = |app: &str, key: &str, rest: &str, at: i64| format!("{{\"service\":\"{app}\",\"key\":\"{key}\"{rest},\"at\":{at}}}\n");
+        [
+            row("ledger-db", "pool_size", r#","value":"50""#, T - 10 * DAY),
+            row("ledger-db", "timeout_ms", r#","value":30"#, T - 8 * DAY),
+            row("payments-api", "retries", r#","value":"3""#, T - 6 * DAY),
+            row("ledger-db", "pool_size", r#","value":"100","from":"50""#, T - 5 * DAY),
+            row("payments-api", "retries", "", T - 3 * DAY),
+            row("ledger-db", "pool_size", r#","value":"200""#, T - DAY),
+            row("ledger-db", "pool_size", r#","value":"800""#, T + HOUR),
+            more.to_owned(),
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn each_config_change_holds_until_the_next_change_of_its_key() {
+        let root = fixture("config-history", &[("config_changes", "config.jsonl", &config_rows(""))]);
+        let opened = |id: &str, at: i64| format!(r#"{{"id":"{id}","service":"checkout","opened":{at}}}"#);
+        std::fs::write(root.join("incidents.json"), format!("[{},{},{},{}]", opened("INC-0", T - 20 * DAY), opened("INC-A", T - 7 * DAY), opened("INC-B", T - 2 * DAY), opened("INC-1", T))).unwrap();
+        harvest(&root, None);
+        let between = pause();
+        std::fs::write(root.join("config.jsonl"), config_rows(&format!("{{\"service\":\"ledger-db\",\"key\":\"pool_size\",\"value\":\"400\",\"from\":\"200\",\"at\":{}}}\n", T - 12 * HOUR))).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        let ws = Workspace::open(&root).unwrap();
+        let at = |t: i64| crate::term::format_millis(t * 1000);
+        let ev = |app: &str, key: &str, t: i64| format!("id:ev/config-{app}-{key}-{t}000");
+        let in_effect = |snap: &crate::store::Snapshot, inc: &str| -> Vec<(String, String, Option<String>, String)> {
+            crate::query::why(snap, inc, None, 4).unwrap().config.into_iter().map(|c| (c.app, c.key, c.value, c.since)).collect()
+        };
+        let set = |app: &str, key: &str, value: Option<&str>, t: i64| (app.to_owned(), key.to_owned(), value.map(str::to_owned), at(t));
+        let snap = ws.store.snapshot().unwrap();
+        assert_eq!(in_effect(&snap, "INC-0"), []);
+        assert_eq!(in_effect(&snap, "INC-A"), [set("ledger-db", "pool_size", Some("50"), T - 10 * DAY), set("ledger-db", "timeout_ms", Some("30"), T - 8 * DAY)]);
+        assert_eq!(in_effect(&snap, "INC-B"), [set("ledger-db", "pool_size", Some("100"), T - 5 * DAY), set("ledger-db", "timeout_ms", Some("30"), T - 8 * DAY), set("payments-api", "retries", None, T - 3 * DAY)]);
+        assert_eq!(in_effect(&snap, "INC-1"), [set("ledger-db", "pool_size", Some("400"), T - 12 * HOUR), set("ledger-db", "timeout_ms", Some("30"), T - 8 * DAY), set("payments-api", "retries", None, T - 3 * DAY)]);
+        let then = ws.known_at(&crate::term::format_millis(between)).unwrap().0;
+        assert_eq!(in_effect(&then, "INC-1")[0], set("ledger-db", "pool_size", Some("200"), T - DAY));
+
+        use crate::query::Previous::{EarlierChange, Stated};
+        let rows = |snap: &crate::store::Snapshot| -> Vec<(String, String, Option<String>, Option<crate::query::Previous>)> {
+            let b = crate::query::before(snap, "INC-1", 30 * DAY, 4, 1800).unwrap();
+            b.events.into_iter().filter(|e| e.signal == "CONFIG_CHANGE").map(|e| (e.app, e.at, e.value, e.previous)).collect()
+        };
+        let row = |app: &str, t: i64, value: Option<&str>, previous: Option<crate::query::Previous>| (app.to_owned(), at(t), value.map(str::to_owned), previous);
+        let stated = |v: &str| Some(Stated { value: v.to_owned() });
+        let earlier = |v: &str, app: &str, key: &str, t: i64| Some(EarlierChange { value: v.to_owned(), at: at(t), event: ev(app, key, t) });
+        assert_eq!(rows(&snap), [
+            row("ledger-db", T - 12 * HOUR, Some("400"), stated("200")),
+            row("ledger-db", T - DAY, Some("200"), earlier("100", "ledger-db", "pool_size", T - 5 * DAY)),
+            row("payments-api", T - 3 * DAY, None, None),
+            row("ledger-db", T - 5 * DAY, Some("100"), stated("50")),
+            row("payments-api", T - 6 * DAY, Some("3"), None),
+            row("ledger-db", T - 8 * DAY, Some("30"), None),
+            row("ledger-db", T - 10 * DAY, Some("50"), None),
+        ]);
+        assert_eq!(rows(&then).len(), 6);
+    }
+
+    #[test]
+    fn a_workspace_whose_ontology_predates_config_values_harvests_changes_without_them() {
+        let root = fixture("old-ontology-config", &[("config_changes", "config.jsonl", &config_rows(""))]);
+        let ttl = root.join(".ograph/ontology.ttl");
+        let old: String = std::fs::read_to_string(&ttl).unwrap().lines().filter(|l| !l.starts_with("evt:configValue ") && !l.starts_with("evt:previousValue ")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(&ttl, old).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        assert_eq!(sparql(&root, "SELECT (COUNT(?e) AS ?n) WHERE { ?e a evt:ConfigChange }"), [["7"]]);
+        assert!(sparql(&root, "SELECT ?v WHERE { ?e evt:configValue ?v }").is_empty());
+    }
+
+    fn rollback(root: &Path, known_at: Option<i64>) -> Vec<(String, Option<crate::correlate::Rollback>)> {
+        let ws = Workspace::open(root).unwrap();
+        let snap = match known_at {
+            Some(t) => ws.known_at(&crate::term::format_millis(t)).unwrap().0,
+            None => ws.store.snapshot().unwrap(),
+        };
+        let ids = crate::correlate::Ids::new(&snap).unwrap();
+        let a = crate::query::chains(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation, &mut Default::default()).unwrap();
+        a.apps.into_iter().map(|r| (format!("{}:{}", r.app, r.chain.map(|c| c.root.kind).unwrap_or_default()), r.rollback_to)).collect()
+    }
+
+    fn rollback_of_ledger(root: &Path, known_at: Option<i64>) -> Option<crate::correlate::Rollback> {
+        let ranked = rollback(root, known_at);
+        let (_, r) = ranked.iter().find(|(root, _)| root == "ledger-db:DEPLOYMENT").unwrap_or_else(|| panic!("{ranked:?}"));
+        r.clone()
+    }
+
+    #[test]
+    fn a_deployment_root_names_the_version_before_it_as_the_store_knew_it() {
+        use crate::correlate::Rollback;
+        let deploy = |v: &str, at: i64| format!("{{\"service\":\"ledger-db\",\"version\":\"{v}\",\"at\":{at}}}\n");
+        let root = fixture("rollback", &[("deployments", "deployments.jsonl", &(deploy("1.0", T - 2 * 86_400) + &deploy("1.2", T - 600))), ("alerts", "alerts.json", &format!("[{}]", alert("payments-api", "ErrorRate", T - 300)))]);
+        // Without own_degradation a deployment links to its caller's alert, so it roots a chain.
+        let config = root.join(".ograph/config.toml");
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\nown_degradation = false\n").unwrap();
+        harvest(&root, None);
+        let known = |version: &str, at: i64| Some(Rollback::Known { version: version.into(), deployed: crate::term::format_millis(at * 1000), event: format!("id:ev/deploy-ledger-db-{version}-{at}000") });
+        assert_eq!(rollback(&root, None), [("payments-api:ALERT".to_owned(), None), ("ledger-db:DEPLOYMENT".to_owned(), known("1.0", T - 2 * 86_400))]);
+
+        let t1 = pause();
+        // A redeploy of the same version is not one to roll back to; the version before it is.
+        std::fs::write(root.join("deployments.jsonl"), deploy("1.0", T - 2 * 86_400) + &deploy("1.1", T - 86_400) + &deploy("1.2", T - 3600) + &deploy("1.2", T - 600)).unwrap();
+        harvest(&root, None);
+        assert_eq!(rollback_of_ledger(&root, None), known("1.1", T - 86_400));
+        assert_eq!(rollback_of_ledger(&root, Some(t1)), known("1.0", T - 2 * 86_400));
+
+        std::fs::write(root.join("deployments.jsonl"), deploy("1.2", T - 600)).unwrap();
+        harvest(&root, None);
+        assert_eq!(rollback_of_ledger(&root, None), Some(Rollback::NoneKnown));
     }
 }

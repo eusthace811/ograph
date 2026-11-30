@@ -1,0 +1,193 @@
+Loghub-2.0: how well ograph's Drain parses logs, against the published Drain (2026-11-29)
+
+What is measured. ograph keys a log event on its Drain template (ograph-core/src/enrich/drain.rs,
+fed by enrich/signals.rs `logs()`: one Drain per service, the message text, one `add` per line).
+A template that splits one message kind into many makes one event look like several series; a
+template that merges kinds makes different events one series. Loghub-2.0 has ground-truth
+templates for every line of 14 system logs, and the standard metrics for both failure shapes.
+ograph is unchanged by this work: drain.rs is git blob ccc1c29 (HEAD d04896b, last changed in
+4ca7678), the release build of ograph-bench at that tree.
+
+Provenance and licence.
+  - Repo: https://github.com/logpai/loghub-2.0, commit ac4aad2 (2025-10-08), cloned to
+    data/loghub2/repo (gitignored, like all of data/).
+  - Data: Zenodo record 8275861, "Loghub-2.0: a collection of large-scale datasets for log
+    parsing", 14 zip files, the full annotated sets (not a subset), in data/loghub2/zip and
+    unpacked to data/loghub2/full (12 GB). Every md5 matches the one Zenodo lists:
+      Apache 578629 0c52d166e5ee118b2d19d8a57cd2d0b4    BGL 86118141 521ee643375bb6e9d0dd88636ff7ece1
+      HDFS 321944794 f23880dd4938379a535ab71a8d27a798   HPC 4792408 07d035b50ede61f7850e0453e43f85bb
+      Hadoop 4263949 e8d413f0ea3f3e90956f185da9d635a8   HealthApp 3960708 6b90126e1c78591454aef10ecc1da098
+      Linux 428410 a1a1db599519eb6b12b3368f37d274f7     Mac 3017741 e5b392e013be0f10a55b5b009f4b9c9d
+      OpenSSH 8166947 fef920579c366462ea7d341af8f533d8  OpenStack 7387614 707faeedf8b1b9f920c073114139a023
+      Proxifier 380635 2e4b67dc68c3a4f1c18e267c341c52a2 Spark 230699188 ca0ef9c6e8ece0df602793bd302e03a6
+      Thunderbird 293018641 a8d365d003845c3bef61661375513910 Zookeeper 870580 e696a94a9b703eb3fd93a2c78e3050ed
+  - Licence: Zenodo lists CC-BY-4.0. The repo's LICENSE says the datasets "are freely available
+    for research or academic work", provided any use or distribution refers to the repo URL and
+    cites Jiang et al., ISSTA 2024 and Zhu et al., ISSRE 2023, and the notice is included in all
+    copies. A local evaluation is within that; no data is committed.
+  - Evaluation code licence: benchmark/evaluation/utils/*.py carry a GPL-3.0 header (TA-Eval-Rep,
+    University of Luxembourg); benchmark/logparser/utils/evaluator.py says MIT (LogPAI). So the
+    metrics are reimplemented in scripts/eval/loghub_eval.py, not vendored.
+
+Input. Each dataset's `<D>_full.log_structured.csv` holds LineId, Content, EventId, EventTemplate.
+Content is the message after the benchmark's header regex split, the same text its Drain
+parses; drain_parse gets the Content column, one line each, in file order, into one Drain (a
+dataset is one service). Line counts are CSV rows; the README's are one lower for Apache, HPC
+and OpenSSH, whose files end without a newline.
+
+Metrics (as in the Loghub-2.0 code; parsed lines are grouped by template text, as the benchmark
+groups its parsers' EventTemplate column; lines whose ground truth pandas reads as NaN are
+dropped, except from PA's denominator).
+  GA   share of lines in a ground-truth template whose lines all have one parsed template that
+       no other line has (evaluator.get_accuracy).
+  FGA  F1 of the same test counted per template: right templates over parsed templates and
+       over ground-truth templates.
+  PA   share of lines whose parsed template text equals the ground truth exactly
+       (PA_calculator.calculate_parsing_accuracy).
+  FTA  F1 over templates where a parsed template's lines are exactly one ground-truth template
+       and its text equals it (template_level_analysis.evaluate_template_level).
+  Also reported: PA_tok (calculate_parsing_accuracy_lstm in the same file: a ground-truth token
+  holding <*> anywhere counts as <*>); GA_id/FGA_id (grouped by Drain template index, what ograph
+  keys on; equal to GA/FGA on all 14 datasets, so no two templates end with the same text).
+  Cross-check: the same parsed output scored by the benchmark's own pandas logic (copied into a
+  scratch script) gives identical GA, FGA, PA, FTA to three decimals on Apache, OpenSSH,
+  Proxifier, Mac, OpenStack, HealthApp, Hadoop and Linux.
+
+Published numbers.
+  - Jiang et al., ISSTA 2024 (arXiv 2308.10828v2): the paper itself prints no per-dataset
+    accuracy table, only box plots (Figure 3) and prose ("dropping from 0.75 to approximately
+    0.55" for Drain's FGA). The numbers are in the repo: RQs_experiments/RQ2/effectiveness_results.csv,
+    each cell "Loghub-2k / Loghub-2.0". The Drain column's Loghub-2.0 side is used below. Its
+    Average row: GA 0.840, FGA 0.550, PA 0.470, FTA 0.280.
+  - Jiang et al., LILAC, FSE 2024 (arXiv 2310.01796v3), Table 1 "Accuracy comparison between
+    baselines and LILAC on public datasets (%)", on Loghub-2.0. Its Drain per-dataset row equals
+    the CSV's Loghub-2.0 side to three decimals. Averages, GA / FGA / PA / FTA:
+      AEL 85.6 / 55.5 / 44.2 / 25.2      Drain 84.3 / 55.4 / 46.8 / 28.2
+      UniParser 71.6 / 57.8 / 73.0 / 31.7   LogPPT 61.2 / 57.4 / 73.6 / 47.8
+      LILAC 92.7 / 92.4 / 84.2 / 81.0
+    The repo CSV gives other LogPPT and UniParser averages (LogPPT 0.560 / 0.590 / 0.760 /
+    0.490, UniParser 0.660 / 0.500 / 0.680 / 0.260), so those two depend on the run.
+  - Brain: not found. It is in neither table (LILAC cites it only in references); no number is
+    given here for it.
+  Both arXiv tables were read through a web fetch of the arXiv HTML; the CSV was read directly.
+  The benchmark's Drain is tuned per dataset (header format, preprocessing regexes such as
+  `blk_-?\d+` and `([\w-]+\.)+[\w-]+(:\d+)?`, similarity 0.2 to 0.7, tree depth 3 to 6:
+  benchmark/old_benchmark/Drain_benchmark.py). ograph's Drain has one fixed rule set.
+
+Run.
+  cargo build --release -p ograph-bench
+  python3 -I scripts/eval/loghub_eval.py --bin target/release/drain_parse \
+      --data data/loghub2/full --examples <dir> --json <file>
+  All 14 datasets (49.8 M lines) in 112 s, peak 9.8 GB resident (the Python side). Deterministic.
+
+Results. "Drain" is the published Loghub-2.0 number; averages are over the 14 datasets.
+  dataset         lines  gt tpl ours tpl   GA ours/Drain  FGA ours/Drain  PA ours/Drain  FTA ours/Drain  PA_tok
+  Hadoop         179993    236     296     0.920 0.921    0.820 0.785     0.569 0.541    0.545 0.384     0.881
+  HDFS         11167740     46     197     0.999 0.999    0.305 0.935     0.967 0.621    0.230 0.609     1.000
+  OpenStack      207632     48      36     0.345 0.752    0.667 0.007     0.039 0.029    0.214 0.002     0.119
+  Spark        16075117    236     252     0.754 0.888    0.824 0.861     0.419 0.394    0.459 0.412     0.747
+  Zookeeper       74273     89      77     0.994 0.994    0.904 0.904     0.825 0.843    0.747 0.614     0.857
+  BGL           4631261    320     327     0.925 0.919    0.699 0.624     0.408 0.407    0.250 0.193     0.919
+  HPC            429988     74     149     0.843 0.793    0.556 0.309     0.721 0.721    0.278 0.152     0.924
+  Thunderbird  16601745   1241   12936     0.823 0.831    0.152 0.237     0.322 0.216    0.066 0.071     0.538
+  Linux           23921    338     309     0.924 0.686    0.760 0.778     0.136 0.111    0.451 0.259     0.642
+  Mac            100314    626    2510     0.730 0.761    0.308 0.229     0.354 0.357    0.118 0.069     0.537
+  Apache          51978     29      29     1.000 1.000    1.000 1.000     0.287 0.727    0.483 0.517     0.753
+  OpenSSH        638947     38      38     0.705 0.707    0.842 0.872     0.616 0.586    0.500 0.487     0.647
+  HealthApp      212394    156     165     0.862 0.862    0.879 0.010     0.326 0.312    0.449 0.004     0.823
+  Proxifier       21320     11    1587     0.000 0.692    0.000 0.206     0.006 0.688    0.003 0.176     0.006
+  Average                                  0.773 0.843    0.622 0.554     0.428 0.468    0.342 0.282     0.671
+  (The mean of the CSV's per-dataset Drain cells is 0.843 / 0.554 / 0.468 / 0.282; its own
+  Average row rounds to 0.840 / 0.550 / 0.470 / 0.280.)
+  Without Proxifier, GA is 0.833 against 0.855.
+
+Where the errors come from. scripts/eval/loghub_eval.py also sorts every line GA misses by
+mechanism (share of all lines; a "minority" line is one outside the main template of its group;
+the merge causes compare one message per ground-truth template against the main one, so they
+approximate what Drain compared, which is the generalised template):
+  dataset       split:first-token  split:length  split:other  merge:mask  merge:masked-sim  merge:generalise
+  Proxifier          0.4921           0.1233        0           0           0.0343           0.0021
+  Mac                0.0924           0.0071        0           0.0001      0.0118           0.0223
+  Thunderbird        0.0293           0.0036        0.0014      0.0004      0.0022           0.0131
+  Linux              0.0131           0.0008        0           0.0003      0.0384           0.0081
+  OpenStack          0                0             0           0           0.0795           0.0597
+  Hadoop             0.0035           0.0004        0.0084      0           0                0.0140
+  HealthApp          0                0.0001        0           0.0022      0                0.0032
+  Spark              0.0001           0            0            0           0.0013           0.0179
+  BGL                0                0.0014        0           0           0.0001           0.0142
+  (HDFS, HPC, Zookeeper, OpenSSH, Apache: under 0.01 in every column.)
+  GA counts a whole ground-truth group wrong when a small one joins it, so GA losses are larger
+  than these minority shares: Spark loses 0.134 GA mostly because 20,709 lines of "Finished task
+  <*> in stage <*> (TID <*>) in <*> ms on <*> (<*>)" joined the 2.1 M lines of "... (TID <*>).
+  <*> bytes result sent to driver" (same 13 tokens, more than half agreeing).
+
+Findings.
+
+1. Defect, over-merge: a masked position counts as agreeing when Drain scores similarity.
+   drain.rs counts `MASKED == MASKED` in `same`; the Loghub Drain (logparser/Drain/Drain.py
+   seqDist) skips `<*>` positions and scores only equal words. So two lines whose words share
+   under half the positions merge once their variables make up the rest. Examples:
+     OpenStack: "[instance: <*>] Creating image", "[instance: <*>] Claim successful" and
+       "[instance: <*>] Terminating instance" (2066 + 2065 + 2064 lines) are one template
+       "[instance: <*> <*> <*>": two words differ, the uuid is masked, "[instance:" agrees, 2/4.
+     Linux: 58 ground-truth templates of kernel stack frames ("[<*>] do_page_fault+<*>",
+       "[<*>] __alloc_pages+<*>", ...) are one template "<*> <*>" (1254 lines, 5.2 %).
+   Size: minority lines merged this way, 7.95 % of OpenStack, 3.84 % Linux, 3.43 % Proxifier,
+   1.18 % Mac, under 0.25 % elsewhere. For ograph: "creating image" and "terminating instance"
+   are one LOG_ERROR series and one LOG_NEW novelty, and any two-token line with a variable
+   joins any other two-token line with a variable and the same first token.
+
+2. Defect, over-merge and lost text: a mask takes the whole token, literal part included.
+   `is_variable` masks a token whole when the value after its last `=` is variable, or when it
+   is mostly digits, so the key or prefix goes with it ("setDiffTotalSteps=0", "audit(1131538441.365:1):",
+   "lr:003625f0"). Different events that differ only in that key become one:
+     HealthApp: "setTodayTotalDetailSteps=<*>", "setWriteDBLastDataMinute=<*>", "setDiffTotalSteps=<*>"
+       and 3 more ground-truth templates are the one-token template "<*>" (27,897 lines, 13.1 %;
+       the 470 lines not of the main kind are 0.22 %).
+     BGL: "lr:<*> cr:<*> xer:<*> ctr:<*>" and "msr=<*> dear=<*> esr=<*> fpscr=<*>" (two register
+       dumps) are both "<*> <*> <*> <*>".
+     Thunderbird: "audit(<*>): initialized" and "<*>: message-id=<*>" are "<*> <*>" (6381 minority lines).
+   Size: minority lines whose merge needs the mask to erase a literal the ground truth keeps:
+   0.22 % HealthApp, 0.04 % Thunderbird, under 0.03 % elsewhere. All-wildcard templates, where a
+   template keeps no word at all, hold 13.1 % of HealthApp, 12.7 % of HPC (one kind, "ambient=<*>",
+   no merge), 5.2 % of Linux and 0.5 % of Thunderbird. The same rule is most of the PA gap: whole
+   tokens drop punctuation and keys the ground truth keeps ("[client <*>]" shows as "[client <*>",
+   "error_code=<*>" as "<*>"). Counting any ground-truth token holding <*> as <*> lifts the
+   average PA from 0.428 to 0.671 (Apache 0.287 to 0.753). Text matters to ograph: an event's
+   evt:template is what an agent reads, and "<*>" names nothing.
+
+3. Defect, over-split: the first token picks the bucket as written. drain.rs groups by token
+   count, then by the first token's text; a first token that is variable but not masked (too
+   few digits, no `=`) puts each value in its own bucket, where no merge can reach. The Loghub
+   Drain sends digit-bearing tokens to a `<*>` branch and, for these sets, masks host names by
+   regex.
+     Proxifier: "<*> open through proxy <*> HTTPS" is 525 parsed templates, one per host:port
+       ("api.github.com:443 open through proxy ...", "get.sogou.com:80 open ..."); GA 0.000.
+     Mac: "<*>: scheduler_evaluate_activity told me to run this job; ..." is 7 templates, one per
+       job label ("com.apple.CacheDelete.daily:", ...).
+     HDFS: "<*>:Transmitted block <*> to <*>" is 153 templates ("10.251.70.37:50010:Transmitted":
+       15 digits in 31 characters, one short of the digit-majority rule).
+   Size: 49.2 % of Proxifier lines, 9.2 % Mac, 2.9 % Thunderbird, 1.3 % Linux, under 0.4 %
+   elsewhere. Template counts show it more: Thunderbird has 12,936 against 1,241, Mac 2,510
+   against 626, HDFS 197 against 46, and of the extra parsed templates (those outside their
+   ground-truth template's main one) 11,689 of 11,774, 1,876 of 1,958 and 153 of 154 differ from
+   the main one in the first token. That is the low FGA on those three (0.152, 0.308, 0.305). For ograph: one
+   event per host, so a burst spread over hosts is many small bursts, and a template "new"
+   whenever a new host logs it.
+
+4. Smaller: `key:value` is not a key. Only `=` splits a key from its value, so Hadoop's
+   "PendingReds:0 ScheduledMaps:1 ..." keeps each count in the word and one ground-truth template
+   is 20 parsed ones (split:other 0.84 % of Hadoop).
+
+5. Where ograph does better than the published Drain, with no per-dataset tuning: FGA on
+   HealthApp (0.879 against 0.010) and OpenStack (0.667 against 0.007), and GA on Linux (0.924
+   against 0.686), because digits are masked up front and the published Drain has no regex for
+   HealthApp and generalises Linux at similarity 0.39. Average FGA 0.622 and FTA 0.342 are above
+   the published Drain (0.554, 0.282); average GA 0.773 and PA 0.428 are below (0.843, 0.468).
+   Against LILAC (92.7 / 92.4 / 84.2 / 81.0) the gap is large on every metric.
+
+No ograph code was changed. Findings 1 to 3 are each a change to drain.rs with its own risk to
+correlation; judging one would need the RCAEval and distractor gates in
+docs/evidence/log-templates.txt as well as this benchmark.
+
+REMOVED (2026-11-30, lane-prune): [detect] drain_equal_words (D1) and drain_parse --equal-words were removed from the product; this evidence stays as the record.

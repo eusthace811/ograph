@@ -9,7 +9,8 @@ the real incident's application, and runs chains for it. The case directory itse
 harvested, never edited.
 
 Usage: placebo.py --bin target/release/ograph --suite data/rcaeval-cases --suite DISTRACTORS
-         [--copies data/placebo] [--jobs 6] [--out FILE]
+         [--copies data/placebo] [--jobs 6] [--out FILE] [--reps 1,2,3]
+(--reps keeps only the cases whose label has one of those reps.)
 """
 import argparse, collections, concurrent.futures as cf, csv, json, pathlib, re, shutil, subprocess
 
@@ -25,11 +26,12 @@ def chains(binp, ws, incident):
     p = subprocess.run([binp, "chains", incident, "--json", "--top", "5"], cwd=ws, capture_output=True, text=True)
     if p.returncode not in (0, 1) or not p.stdout.strip():
         raise RuntimeError(f"{ws}: chains {incident} failed: {p.stderr.strip()[-300:]}")
-    return json.loads(p.stdout)["apps"]
+    return json.loads(p.stdout)
 
 
-def row_of(apps, lab):
-    r = {"ranked": bool(apps), "confident": False, "top": None, "events_ms": []}
+def row_of(answer, lab):
+    apps = answer["apps"]
+    r = {"ranked": bool(apps), "confident": False, "top": None, "events_ms": [], "fresh": answer.get("fresh_confidence"), "inconclusive": answer.get("inconclusive")}
     if apps:
         top, chain = apps[0], apps[0].get("chain")
         r["top"] = top["app"]
@@ -169,13 +171,15 @@ def main():
     ap.add_argument("--copies", default="data/placebo")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--out")
+    ap.add_argument("--reps", help="comma-separated reps to keep (default: every case)")
     a = ap.parse_args()
+    reps = {int(r) for r in a.reps.split(",")} if a.reps else None
     binp = str(pathlib.Path(a.bin).resolve())
     copies = pathlib.Path(a.copies).resolve()
     cases = []
     for s in a.suite:
         root = pathlib.Path(s).resolve()
-        cases += [(root / cid, lab) for cid, lab in sorted(json.loads((root / "labels.json").read_text()).items())]
+        cases += [(root / cid, lab) for cid, lab in sorted(json.loads((root / "labels.json").read_text()).items()) if reps is None or lab.get("rep") in reps]
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         rows = [r for rs in ex.map(lambda c: measure(binp, *c, copies), cases) for r in rs]
     if a.out:

@@ -12,7 +12,7 @@
 # properties are derived from ograph.ttl in code, so they are not repeated here.
 
 shape:Event a sh:NodeShape ;
-  sh:targetClass evt:Deployment, evt:ConfigChange, evt:Alert, evt:LogError, evt:MetricAnomaly, evt:TraceFailed, evt:TraceSlow, evt:Commit, evt:Exception, evt:OperatorAction, inc:Incident ;
+  sh:targetClass evt:Deployment, evt:ConfigChange, evt:Alert, evt:KubernetesWarning, evt:LogError, evt:MetricAnomaly, evt:TraceFailed, evt:TraceSlow, evt:Commit, evt:Exception, evt:OperatorAction, inc:Incident ;
   sh:property [ sh:path evt:at ; sh:minCount 1 ; sh:message "an event needs a time" ] ;
   sh:property [ sh:path evt:on ; sh:minCount 1 ; sh:message "an event needs the application it happened on" ] .
 
@@ -35,6 +35,12 @@ shape:Dependency a sh:NodeShape ;
   sh:property [ sh:path ops:caller ; sh:minCount 1 ; sh:message "a dated dependency needs the application that depends" ] ;
   sh:property [ sh:path ops:callee ; sh:minCount 1 ; sh:message "a dated dependency needs the application depended on" ] ;
   sh:property [ sh:path ops:validFrom ; sh:minCount 1 ; sh:message "a dated dependency needs its date" ] .
+
+shape:Ownership a sh:NodeShape ;
+  sh:targetClass ops:Ownership ;
+  sh:property [ sh:path ops:ownershipOf ; sh:minCount 1 ; sh:message "an ownership needs the application owned" ] ;
+  sh:property [ sh:path ops:ownerTeam ; sh:minCount 1 ; sh:message "an ownership needs its team" ] ;
+  sh:property [ sh:path ops:ownedSince ; sh:minCount 1 ; sh:message "an ownership needs the time it began" ] .
 
 shape:Incident a sh:NodeShape ;
   sh:targetClass inc:Incident ;

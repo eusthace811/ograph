@@ -1,0 +1,16 @@
+re2ob: 90 cases, 291 against items in the top 5, 0 cases with a mismatch
+re2ss: 90 cases, 193 against items in the top 5, 0 cases with a mismatch
+re2tt: 90 cases, 722 against items in the top 5, 0 cases with a mismatch
+re3ob: 30 cases, 89 against items in the top 5, 0 cases with a mismatch
+re1ob: 125 cases, 276 against items in the top 5, 0 cases with a mismatch
+re1ss: 125 cases, 277 against items in the top 5, 0 cases with a mismatch
+re1tt: 125 cases, 841 against items in the top 5, 0 cases with a mismatch
+re3ss: 30 cases, 73 against items in the top 5, 0 cases with a mismatch
+re3tt: 30 cases, 156 against items in the top 5, 0 cases with a mismatch
+dist-dev: 35 cases, 111 against items in the top 5, 0 cases with a mismatch
+dist-held: 150 cases, 410 against items in the top 5, 0 cases with a mismatch
+demo INC-4120: rank 1 ledger-db, 1 items, problems []
+demo INC-4388: rank 1 checkout, 1 items, problems []
+demo INC-4501: rank 1 search-api, 0 items, problems []
+demo INC-5377: rank 1 ledger-db, 3 items, problems []
+check: PASS (0 cases with a mismatch)

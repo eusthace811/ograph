@@ -1,0 +1,5 @@
+snapshot-end dev      n 19  base 2  new 4  newly right 2  newly wrong 0  sign p 0.5000  rank 1 moved 2  top 5 differ 3
+    + Scenario-23   checkout         base frontend  new checkout
+    + Scenario-105  product-catalog  base frontend  new product-catalog
+snapshot-end held out n 14  base 0  new 0  newly right 0  newly wrong 0  sign p 1.0000  rank 1 moved 0  top 5 differ 0
+FAIL

@@ -1,0 +1,5 @@
+c-1d7171dd93 ts-train-service base ts-route-service new ts-train-service tie 2 sp {'ts-route-service': 90.3, 'ts-train-service': 111.9}
+c-98e2b2ba99 ts-route-service base ts-route-service new ts-basic-service tie 4 sp {'ts-route-service': 248.1, 'ts-travel-service': 38.2, 'ts-admin-travel-service': 2.9, 'ts-basic-service': 284.2}
+c-b22c4e1832 ts-train-service base ts-admin-travel-service new ts-train-service tie 2 sp {'ts-admin-travel-service': 0.2, 'ts-train-service': 11.1}
+c-be71b41b30 ts-route-service base ts-admin-travel-service new ts-route-service tie 2 sp {'ts-admin-travel-service': 0.2, 'ts-route-service': 5.3}
+target/optin/dev-default/re2tt base 16 new 18

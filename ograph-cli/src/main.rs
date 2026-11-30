@@ -110,7 +110,13 @@ enum Cmd {
         since: Option<String>,
     },
     /// Provenance of every fact about a node; for a chain, also every verdict on it
-    Why { node: String },
+    Why {
+        node: String,
+        /// Answer from what the store held at this time: a dateTime with a zone, or how long
+        /// ago (90m, 2d)
+        #[arg(long)]
+        known_at: Option<String>,
+    },
     /// What depends on a source file, directory or record (`FILE#n`): its facts, the events
     /// and incidents only it states, the chains that would change without it, their verdicts,
     /// and its quarantined proposals
@@ -282,10 +288,13 @@ fn with_sets(st: &correlate::Settings, set: &[String]) -> anyhow::Result<correla
     let mut v = serde_json::to_value(st)?;
     for kv in set {
         let (k, val) = kv.split_once('=').ok_or_else(|| anyhow::anyhow!("--set wants key=value"))?;
-        anyhow::ensure!(v.get(k).is_some(), "--set: no setting {k}");
+        // A setting at its default may be left out of the JSON, so serde decides which keys exist.
+        let mut one = serde_json::Map::new();
+        one.insert(k.to_owned(), serde_json::Value::Null);
+        anyhow::ensure!(v.get(k).is_some() || !serde_json::from_value::<correlate::Settings>(one.into()).is_err_and(|e| e.to_string().starts_with("unknown field")), "--set: no setting {k}");
         v[k] = serde_json::from_str(val).unwrap_or_else(|_| serde_json::Value::String(val.to_owned()));
     }
-    let st: correlate::Settings = serde_json::from_value(v)?;
+    let st: correlate::Settings = serde_json::from_value(v).map_err(|e| anyhow::anyhow!("--set: {e}"))?;
     st.check()?;
     Ok(st)
 }
@@ -360,6 +369,17 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     if let Some(c) = &e.chronic {
                         println!("                 chronic: {c}");
                     }
+                    if let Some(r) = &e.runbook {
+                        println!("                 runbook: {r}");
+                    }
+                    if let Some(v) = &e.value {
+                        let was = match &e.previous {
+                            Some(query::Previous::Stated { value }) => format!(" (was {value}, as the change states)"),
+                            Some(query::Previous::EarlierChange { value, at, .. }) => format!(" (was {value}, set {at})"),
+                            None => String::new(),
+                        };
+                        println!("                 set to {v}{was}");
+                    }
                 }
                 print_withheld(&b.withheld);
                 if let Some(w) = &b.beyond_window {
@@ -370,14 +390,29 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
         }
         Cmd::Blast { app, depth, at, known_at } => {
             let snap = view(&ws, known_at.as_deref())?;
-            let at = at.map(|w| query::time_of(&snap, &w)).transpose()?;
-            let b = query::blast(&snap, &app, depth, at)?;
+            let b = query::blast(&snap, &app, depth, at.as_deref(), &ws.config.correlation)?;
             let found = !b.dependents.is_empty() || !b.processes.is_empty();
             print(json, &b, |b| {
                 let when = b.at.as_ref().map_or(String::new(), |t| format!(" at {t}"));
-                println!("{} is depended on by {} applications{when}", b.app, b.dependents.len());
-                for (a, d) in &b.dependents {
-                    println!("  {d}  {a}");
+                let owner = b.owner.as_ref().map_or(String::new(), |o| format!(" (owner {o})"));
+                println!("{}{owner} is depended on by {} applications{when}", b.app, b.dependents.len());
+                let owner_of = |a: &str| b.owners.iter().find(|(x, _)| x == a).map_or(String::new(), |(_, o)| format!("  owner {o}"));
+                match (&b.affected, &b.topology_only) {
+                    (Some(hit), Some(miss)) => {
+                        println!("  affected, with an event of their own in the incident's correlation window:");
+                        for x in hit {
+                            println!("    {}  {}  {} {:.2} at {}{}", x.distance, x.app, x.signal, x.severity, x.at, owner_of(&x.app));
+                        }
+                        println!("  reached only through dependencies, no event of their own:");
+                        for (a, d) in miss {
+                            println!("    {d}  {a}{}", owner_of(a));
+                        }
+                    }
+                    _ => {
+                        for (a, d) in &b.dependents {
+                            println!("  {d}  {a}{}", owner_of(a));
+                        }
+                    }
                 }
                 for (p, apps) in &b.processes {
                     println!("  process {p}: via {}", apps.join(", "));
@@ -422,6 +457,18 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     if let Some(p) = &r.precedent {
                         let gain = if st.precedent_weight == 0.0 { String::new() } else { format!(", score {:+.3}", st.precedent_weight * p.similarity) };
                         println!("     {}:{} was accepted as the cause of {} (similarity {:.3}{gain}): {}", p.app, p.signal, p.incident, p.similarity, p.evidence.join("; "));
+                    }
+                    match &r.rollback_to {
+                        Some(correlate::Rollback::Known { version, deployed, .. }) => println!("     rollback to {version} (deployed {deployed})"),
+                        Some(correlate::Rollback::NoneKnown) => println!("     rollback: no earlier version known"),
+                        None => {}
+                    }
+                    for x in &r.against {
+                        match x {
+                            correlate::Against::CalleeEarlier { app, signal, at, .. } => println!("     against: {app}, a dependency, was degraded first ({signal} at {at})"),
+                            correlate::Against::SiblingsDegraded { callee, apps } => println!("     against: other callers of {callee} that do not depend on it are degraded too: {}", apps.join(", ")),
+                            correlate::Against::ChangeWithoutAnomaly => println!("     against: its root is a change and it shows no degraded event of its own after it"),
+                        }
                     }
                     if let Some(c) = &r.chain {
                         let path: Vec<String> = c.events().map(|s| format!("{}:{}", s.app_name, s.kind)).collect();
@@ -477,6 +524,15 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     for t in &s.threads {
                         let label = [t.channel.as_deref(), t.category.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(", ");
                         println!("         thread {} at {}{}", t.thread, t.at.as_deref().unwrap_or("an unknown time"), if label.is_empty() { String::new() } else { format!(" ({label})") });
+                    }
+                    match s.changed_since.as_deref() {
+                        Some([]) => println!("         changed since: nothing on {} after it ended", s.cause_apps.join(", ")),
+                        Some(changes) => {
+                            for c in changes {
+                                println!("         changed since: {} {} at {}: {}", c.signal, c.app, c.at, c.version.as_deref().or(c.key.as_deref()).unwrap_or(""));
+                            }
+                        }
+                        None => {}
                     }
                 }
             });
@@ -541,9 +597,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             });
             Ok(found)
         }
-        Cmd::Why { node } => {
-            let snap = ws.store.snapshot()?;
-            let p = query::why(&snap, &node, Some(ws.config.correlation.window_s))?;
+        Cmd::Why { node, known_at } => {
+            let snap = view(&ws, known_at.as_deref())?;
+            let p = query::why(&snap, &node, Some(ws.config.correlation.window_s), ws.config.correlation.depth)?;
             print(json, &p, |p| {
                 println!("{}", p.node);
                 for f in &p.facts {
@@ -558,6 +614,15 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 }
                 if let Some(c) = &p.chronic {
                     println!("  chronic: {c}");
+                }
+                if let Some(o) = &p.owner {
+                    println!("  owner when it opened: {o}");
+                }
+                if !p.config.is_empty() {
+                    println!("  config in effect when it opened:");
+                }
+                for c in &p.config {
+                    println!("    {} {} = {} (since {}, {})", c.app, c.key, c.value.as_deref().unwrap_or("(value not stated)"), c.since, c.event);
                 }
                 if !p.verdicts.is_empty() {
                     println!("  verdicts, oldest first:");

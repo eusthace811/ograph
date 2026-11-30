@@ -56,6 +56,64 @@ pub struct Settings {
     /// before it was generated it turned 29 cases right and none wrong
     /// (docs/evidence/deploy-ranking.txt, docs/evidence/deploy-ranking-power.txt).
     pub own_degradation: bool,
+    /// Chain ranking: the order of roots that tie on score and breadth. Left out of the
+    /// serialized settings, and so of [`Settings::hash`], at its default, so default chain ids
+    /// and `corr:settings` stay as they were.
+    #[serde(skip_serializing_if = "TieBreak::is_default")]
+    pub tie_break: TieBreak,
+    /// Lists on each ranked application the facts that weaken its hypothesis
+    /// ([`Ranked::against`]). Output only: the ranking does not change. Off by default: it
+    /// separates wrong rank 1 from right, but with it Haiku agents left a right rank 1 for a
+    /// listed dependency more often than they gained (docs/evidence/precision/against.txt).
+    /// Left out of the settings hash while off, so chain ids and `corr:settings` do not change.
+    #[serde(skip_serializing_if = "is_false")]
+    pub against: bool,
+    /// On an incident whose application is a [wide entry](WIDE_ENTRY_DEPENDENCIES), chain ranking
+    /// orders roots tied on score and breadth by their share of the uncapped detector values per
+    /// signal kind ([`magnitude`], TORAI) before `tie_break`, and counts call-gap episodes
+    /// (`[detect] call_gap`); elsewhere it does neither. On by default: on held-out Train Ticket
+    /// it turned 8 cases right and 1 wrong, and changed no rank 1 on the systems it does not
+    /// apply to (docs/evidence/precision/gateway.txt). Left out of the settings hash while on.
+    #[serde(skip_serializing_if = "is_true")]
+    pub wide_entry: bool,
+}
+
+/// How chain ranking orders roots tied on score and on the applications their chains reach.
+/// `latest` failed its gate and is opt-in (docs/evidence/precision/ties.txt).
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TieBreak {
+    /// The root that began first.
+    #[default]
+    Earliest,
+    /// The root that began last: background anomalies are under way before a fault starts.
+    Latest,
+}
+
+/// An application with at least this many direct dependencies is a wide entry: an incident on it
+/// sees dozens of saturated anomalies one hop away that tie on score (Train Ticket's
+/// ts-ui-dashboard has 38; Online Boutique's frontend 7). Fixed from the topology alone before
+/// any held-out case was scored (docs/evidence/precision/gateway.txt).
+pub const WIDE_ENTRY_DEPENDENCIES: usize = 20;
+
+/// Whether the [`Settings::wide_entry`] rules apply to an incident on `app` at `t`: the setting is
+/// on and `app` depends directly on at least [`WIDE_ENTRY_DEPENDENCIES`] other applications then.
+pub fn is_wide_entry(s: &Snapshot, ids: &Ids, st: &Settings, app: Id, t: i64) -> anyhow::Result<bool> {
+    Ok(st.wide_entry && ids.callees(s, app, Some(t))?.into_iter().filter(|&y| y != app).count() >= WIDE_ENTRY_DEPENDENCIES)
+}
+
+impl TieBreak {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Settings {
@@ -113,6 +171,9 @@ impl Default for Settings {
             precedent_weight: 0.0,
             past_any_time: false,
             own_degradation: true,
+            tie_break: TieBreak::Earliest,
+            against: false,
+            wide_entry: true,
         }
     }
 }
@@ -217,6 +278,40 @@ pub struct Ranked {
     /// higher only because the geometric mean drops this root's link.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub explains: Vec<String>,
+    /// For a chain whose root is a deployment: the version to roll back to, as the store knows it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rollback_to: Option<Rollback>,
+    /// Facts the store holds that weaken this application's hypothesis, when
+    /// [`Settings::against`] is on (see [`mark_against`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub against: Vec<Against>,
+}
+
+/// A fact that weakens a ranked application's hypothesis (kwatch's counter-evidence). Each is a
+/// statement about events and dependencies the store holds, not a judgement.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Against {
+    /// A dependency of the application was degraded before its chain's root event began: the
+    /// application may itself be a symptom of it. Its earliest such event.
+    CalleeEarlier { app: String, signal: String, at: String, event: String },
+    /// Other callers of one of the application's dependencies, which do not depend on the
+    /// application, are degraded too: if it were the cause they would be healthy, so a shared
+    /// dependency may be.
+    SiblingsDegraded { callee: String, apps: Vec<String> },
+    /// The chain's root is a deployment or configuration change, and the application shows no
+    /// degraded event of its own at or after it.
+    ChangeWithoutAnomaly,
+}
+
+/// The version an application ran before a deployment, from the deployments the store holds.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum Rollback {
+    /// The latest earlier deployment of the application with another version.
+    Known { version: String, deployed: String, event: String },
+    /// The store holds no earlier deployment of the application with a version of its own.
+    NoneKnown,
 }
 
 /// A root people accepted as the cause of a past incident that resembles the one under analysis.
@@ -246,6 +341,12 @@ pub struct Analysis {
     /// correlation did not follow them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub withheld: Vec<Withheld>,
+    /// The highest confidence among the ranked chains whose root is not marked chronic, 0 when
+    /// every root is: how strong the evidence is once background is set aside. Set by
+    /// `query::chains`, which marks chronic events; a rank-1 confidence well above it says the
+    /// strongest chain starts on background.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fresh_confidence: Option<f64>,
 }
 
 impl Analysis {
@@ -486,13 +587,16 @@ pub fn candidates(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings) -> anyho
         }
     let opens = t - st.window_s * 1000;
     let (from, to) = (term::time_id(opens - EPISODE_LOOKBACK_MS), term::time_id(t + st.after_s * 1000));
+    // Call-gap episodes count only for an incident on a wide entry.
+    let call_gaps = is_wide_entry(s, ids, st, app, t)?;
+    let call_gap = |e: Id| ids.metric.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v)).is_some_and(|m| m == crate::enrich::signals::CALL_GAP);
     let mut out = Vec::new();
     let mut names = FxHashMap::default();
     for (&x, &d) in &scope {
         for (tid, e) in s.events_on(x, from, to)? {
             let at_ms = term::millis(tid).unwrap_or(0);
             let until_ms = ids.until.and_then(|p| s.object(e, p).ok().flatten()).and_then(term::millis).unwrap_or(at_ms).max(at_ms);
-            if until_ms < opens || e == incident || ids.incident.is_some_and(|c| s.contains([e, ids.ty, c]).unwrap_or(false)) {
+            if until_ms < opens || e == incident || ids.incident.is_some_and(|c| s.contains([e, ids.ty, c]).unwrap_or(false)) || (!call_gaps && call_gap(e)) {
                 continue;
             }
             let kind = kind_of(s, ids, e);
@@ -744,7 +848,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
             for c in &chains {
                 let e = per_app.entry(c.root.app).or_insert_with(|| {
                     let first = cands.iter().filter(|x| x.app == c.root.app).map(|x| x.at_ms).min().unwrap_or(c.root.at_ms);
-                    Ranked { app: c.root.app_name.clone(), score: f64::MIN, first_ms: first, chain: None, precedent: None, explains: vec![] }
+                    Ranked { app: c.root.app_name.clone(), score: f64::MIN, first_ms: first, chain: None, precedent: None, explains: vec![], rollback_to: None, against: vec![] }
                 });
                 if c.confidence > e.score {
                     e.score = c.confidence;
@@ -767,7 +871,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
                 });
                 let onset = ((t - peak_at) as f64 / w_ms).clamp(0.0, 1.0);
                 let score = ws * strength + wc * chain.as_ref().map_or(0.0, |c| c.confidence) + wp * spread + we * onset;
-                per_app.insert(x, Ranked { app: cands[strongest].app_name.clone(), score, first_ms: cands[mine[0]].at_ms, chain, precedent: None, explains: vec![] });
+                per_app.insert(x, Ranked { app: cands[strongest].app_name.clone(), score, first_ms: cands[mine[0]].at_ms, chain, precedent: None, explains: vec![], rollback_to: None, against: vec![] });
             }
         }
     }
@@ -779,18 +883,69 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
     }
     match st.rank {
         // Sustained, saturated anomalies tie on confidence. Among ties the root whose chain
-        // reaches more applications explains more of the cascade, then the earlier onset wins.
-        RankMode::Chain => apps.sort_by_key(|r| {
-            let c = r.chain.as_ref();
-            (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or(i64::MAX, |c| c.root.at_ms), r.app.clone())
-        }),
+        // reaches more applications explains more of the cascade, then `tie_break` decides.
+        RankMode::Chain => {
+            let onset = |at: i64| match st.tie_break {
+                TieBreak::Earliest => at,
+                TieBreak::Latest => -at,
+            };
+            let share = if is_wide_entry(s, ids, st, app, t)? { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
+            apps.sort_by_key(|r| {
+                let c = r.chain.as_ref();
+                let shared = c.and_then(|c| share.get(&c.root.app)).map_or(0, |&x| quantize(x));
+                (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), std::cmp::Reverse(shared), c.map_or(i64::MAX, |c| onset(c.root.at_ms)), r.app.clone())
+            })
+        }
         RankMode::Propagation => apps.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.first_ms.cmp(&b.first_ms)).then(a.app.cmp(&b.app))),
     }
     if st.own_degradation && st.rank == RankMode::Chain {
         explain(&mut apps, st.precedent_weight);
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
-    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld })
+    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld, fresh_confidence: None })
+}
+
+/// Whether a cause event says its application is degraded for [`mark_against`]: not a change,
+/// not chronic, and at least [`EXPLAINING_SEVERITY`] strong.
+fn degraded(e: &Signal) -> bool {
+    !matches!(e.kind.as_str(), "DEPLOYMENT" | "CONFIG_CHANGE") && e.chronic.is_none() && e.severity >= EXPLAINING_SEVERITY
+}
+
+/// Fills [`Ranked::against`] for every ranked application with a chain, from `cands`, the
+/// incident's cause events as [`causes`] reads them, and the dependencies that held at `t`.
+pub fn mark_against(s: &Snapshot, ids: &Ids, st: &Settings, a: &mut Analysis, mut cands: Vec<Signal>, t: i64) -> anyhow::Result<()> {
+    mark_chronic(s, ids, t - st.window_s * 1000, t, "", cands.iter_mut())?;
+    let mut by_app: FxHashMap<Id, Vec<&Signal>> = FxHashMap::default();
+    for e in cands.iter().filter(|e| degraded(e)) {
+        by_app.entry(e.app).or_default().push(e);
+    }
+    for r in &mut a.apps {
+        let Some(root) = r.chain.as_ref().map(|c| &c.root) else { continue };
+        let mine = by_app.get(&root.app).map_or(&[][..], Vec::as_slice);
+        let mut callees: Vec<(String, Id)> = ids.callees(s, root.app, Some(t))?.into_iter().filter(|&c| c != root.app).map(|c| (app_name(s, ids, c), c)).collect();
+        callees.sort();
+        let mut earlier: Vec<(i64, String, Against)> = vec![];
+        let mut siblings = vec![];
+        let up: FxHashSet<Id> = upstream(s, ids, root.app, st.depth, Some(t))?.into_iter().map(|(x, _)| x).collect();
+        for (name, c) in &callees {
+            if let Some(e) = by_app.get(c).and_then(|es| es.iter().find(|e| e.at_ms < root.at_ms)) {
+                let item = Against::CalleeEarlier { app: name.clone(), signal: e.kind.clone(), at: term::format_millis(e.at_ms), event: crate::vocab::compact(&e.iri) };
+                earlier.push((e.at_ms, name.clone(), item));
+            }
+            let mut apps: Vec<String> = ids.callers(s, *c, Some(t))?.into_iter().filter(|x| *x != root.app && x != c && !up.contains(x) && by_app.contains_key(x)).map(|x| app_name(s, ids, x)).collect();
+            apps.sort();
+            apps.dedup();
+            if !apps.is_empty() {
+                siblings.push(Against::SiblingsDegraded { callee: name.clone(), apps });
+            }
+        }
+        earlier.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        r.against = earlier.into_iter().map(|(_, _, x)| x).chain(siblings).collect();
+        if matches!(root.kind.as_str(), "DEPLOYMENT" | "CONFIG_CHANGE") && !mine.iter().any(|e| e.at_ms >= root.at_ms) {
+            r.against.push(Against::ChangeWithoutAnomaly);
+        }
+    }
+    Ok(())
 }
 
 /// The least strength of a root that explains its callers: SEV2, the class the detectors give an
@@ -873,6 +1028,31 @@ fn link_scores(s: &Snapshot, ids: &Ids, st: &Settings, cands: &[Signal], path: &
 }
 
 /// Confidence at the resolution ranking cares about, so float noise cannot break a tie.
+/// Per application, its share of the uncapped detector values (`evt:value`) of the
+/// candidates: per signal kind, its largest value over the sum of every application's largest,
+/// summed over kinds. Events whose series fired again and again in the window (chronic) and
+/// events without a value count for nothing.
+fn magnitude(s: &Snapshot, ids: &Ids, t: i64, st: &Settings, cands: &[Signal]) -> anyhow::Result<FxHashMap<Id, f64>> {
+    let mut sigs = cands.to_vec();
+    mark_chronic(s, ids, t - st.window_s * 1000, t, "", sigs.iter_mut())?;
+    let mut largest: FxHashMap<&str, FxHashMap<Id, f64>> = FxHashMap::default();
+    for c in sigs.iter().filter(|c| c.chronic.is_none()) {
+        let Some(v) = ids.value.and_then(|p| s.object(c.id, p).ok().flatten()).and_then(|v| literal(s, v)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()) else { continue };
+        let e = largest.entry(c.kind.as_str()).or_default().entry(c.app).or_insert(f64::MIN);
+        *e = e.max(v.abs());
+    }
+    let mut share: FxHashMap<Id, f64> = FxHashMap::default();
+    for per_app in largest.values() {
+        let sum: f64 = per_app.values().sum();
+        if sum > 0.0 {
+            for (&a, &v) in per_app {
+                *share.entry(a).or_default() += v / sum;
+            }
+        }
+    }
+    Ok(share)
+}
+
 fn quantize(x: f64) -> i64 {
     (x * 1e9).round() as i64
 }
@@ -938,7 +1118,14 @@ mod tests {
         let confidence = (scores.iter().map(|l| l.score.ln()).sum::<f64>() / scores.len() as f64).exp();
         let weakest = super::Weakest { from: String::new(), to: String::new(), score: 0.0 };
         let chain = super::Chain { id: path[0].iri.clone(), root: path[0].clone(), links: path[1..].to_vec(), confidence, scores, weakest };
-        super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![] }
+        super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![], rollback_to: None, against: vec![] }
+    }
+
+    #[test]
+    fn the_against_setting_leaves_the_settings_hash_of_the_default_alone() {
+        // The hash main (56d20fc) stores as corr:settings on the demo's chains.
+        assert_eq!(super::Settings::default().hash(), "acc6db9e3b963105");
+        assert_ne!(super::Settings { against: true, ..Default::default() }.hash(), "acc6db9e3b963105");
     }
 
     #[test]
@@ -1005,6 +1192,28 @@ mod tests {
     }
 
     #[test]
+    fn tie_break_orders_roots_tied_on_score_and_breadth() {
+        // Every alert closes at the incident on the known pair's 0.9, and none links to another.
+        let alerts = [alert("ledger-db", "PoolSaturated", T - 1200), alert("checkout", "ErrorRate", T - 900), alert("payments-api", "Latency", T - 300)];
+        let root = fixture("tie-break", &[("alerts", "alerts.json", &format!("[{}]", alerts.join(",")))]);
+        harvest(&root, None);
+        let ws = Workspace::open(&root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let ids = super::Ids::new(&snap).unwrap();
+        let order = |tie_break| {
+            let st = super::Settings { tie_break, ..super::Settings::default() };
+            let a = super::analyze(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap(), &st, &[]).unwrap();
+            a.apps.iter().map(|r| format!("{} {:.2}", r.app, r.score)).collect::<Vec<_>>()
+        };
+        assert_eq!(order(super::TieBreak::Earliest), ["ledger-db 0.90", "checkout 0.90", "payments-api 0.90"]);
+        assert_eq!(order(super::TieBreak::Latest), ["payments-api 0.90", "checkout 0.90", "ledger-db 0.90"]);
+        // The default is left out of the settings a chain records, so its hash is unchanged.
+        let json = serde_json::to_string(&super::Settings::default()).unwrap();
+        assert!(!json.contains("tie_break"));
+        assert!(serde_json::to_string(&super::Settings { tie_break: super::TieBreak::Latest, ..super::Settings::default() }).unwrap().contains(r#""tie_break":"latest""#));
+    }
+
+    #[test]
     fn a_link_names_where_its_dependency_comes_from() {
         let root = fixture("link-edges", &[("alerts", "alerts.json", &format!("[{}]", alert("ledger-db", "PoolSaturated", T - 600)))]);
         harvest(&root, None);
@@ -1016,5 +1225,112 @@ mod tests {
         std::fs::write(root.join(".ograph/config.toml"), config + "[[source]]\nkind = \"traces\"\npath = \"traces.jsonl\"\n").unwrap();
         harvest(&root, None);
         assert_eq!(links(&root)[0].1, ["ledger-db:ALERT -> incident 0.9000 time 0.6667 severity 1.00 known true Trace"]);
+    }
+
+    /// payments-api's latency saturates at T - 300 s and ledger-db's, far larger, at T - 200 s;
+    /// both last to the incident, so their one-event chains tie on score and breadth.
+    fn tied(name: &str, tie_break: Option<&str>) -> std::path::PathBuf {
+        let rows: Vec<String> = std::iter::once("time,payments-api_latency,ledger-db_latency".to_owned())
+            .chain((0..71).map(|k| {
+                let at = T - 700 + k * 10;
+                let base = 10 + k % 3;
+                format!("{at},{},{}", if at >= T - 300 { 10_000 } else { base }, if at >= T - 200 { 1_000_000 } else { base })
+            }))
+            .collect();
+        let rows = rows.join("\n");
+        let root = fixture(name, &[("metrics", "metrics.csv", rows.as_str())]);
+        if let Some(tb) = tie_break {
+            let config = root.join(".ograph/config.toml");
+            std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + &format!("\n[correlation]\ntie_break = \"{tb}\"\n")).unwrap();
+        }
+        harvest(&root, None);
+        root
+    }
+
+    fn order(root: &Path) -> Vec<String> {
+        links(root).into_iter().map(|(app, ..)| app.split(' ').next().unwrap().to_owned()).collect()
+    }
+
+    /// Makes checkout, the incident's application, depend on [`super::WIDE_ENTRY_DEPENDENCIES`]
+    /// more applications, and harvests again.
+    fn make_wide_entry(root: &Path) {
+        let entity = |id: &str, edges: &[String]| {
+            let edges: Vec<String> = edges.iter().map(|to| format!(r#"{{"evidence":{{"file":"c.yaml","line":1}},"from":"{id}","provenance":"declared","relation":"depends_on","to":"{to}"}}"#)).collect();
+            format!(r#"{{"data":{{"edges":[{}],"entity":{{"id":"{id}","kind":"service","locations":[{{"file":"c.yaml","line":1}}]}}}}}}"#, edges.join(","))
+        };
+        let more: Vec<String> = (0..super::WIDE_ENTRY_DEPENDENCIES).map(|k| format!("svc-{k}")).collect();
+        let lines: Vec<String> = more.iter().map(|m| entity(m, &[])).chain([entity("checkout", &more)]).collect();
+        std::fs::write(root.join("entities.extra"), lines.join("\n") + "\n").unwrap();
+        harvest(root, None);
+    }
+
+    fn wide_entry(root: &Path) -> bool {
+        let ws = Workspace::open(root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let ids = super::Ids::new(&snap).unwrap();
+        let (app, t) = super::incident_anchor(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap()).unwrap();
+        super::is_wide_entry(&snap, &ids, &ws.config.correlation, app, t).unwrap()
+    }
+
+    #[test]
+    fn on_a_wide_entry_magnitude_breaks_a_tie_toward_the_larger_anomaly() {
+        // checkout depends on payments-api alone: not a wide entry, so the earlier root wins.
+        let root = tied("wide-entry", None);
+        assert!(!wide_entry(&root));
+        assert_eq!(order(&root), ["payments-api", "ledger-db"]);
+        make_wide_entry(&root);
+        assert!(wide_entry(&root));
+        assert_eq!(order(&root), ["ledger-db", "payments-api"]);
+        let off = tied("wide-entry-off", None);
+        let config = off.join(".ograph/config.toml");
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\nwide_entry = false\n").unwrap();
+        make_wide_entry(&off);
+        assert!(!wide_entry(&off));
+        assert_eq!(order(&off), ["payments-api", "ledger-db"]);
+    }
+
+    #[test]
+    fn call_gap_episodes_count_only_for_an_incident_on_a_wide_entry() {
+        let mut spans = Vec::new();
+        for k in 0..80i64 {
+            let gap = if (60..66).contains(&k) { 50_000 } else { 1_000 + (k % 3) * 10 };
+            for n in 0..3 {
+                let (trace, start) = (format!("t{k}-{n}"), (T - 800 + k * 10) * 1000 + n * 100);
+                spans.push(format!(r#"{{"trace_id":"{trace}","span_id":"p","service":"checkout","start_ms":{start},"duration_us":{}}}"#, 5_000 + gap));
+                spans.push(format!(r#"{{"trace_id":"{trace}","span_id":"c","parent_span_id":"p","service":"payments-api","start_ms":{start},"duration_us":5000}}"#));
+            }
+        }
+        let root = fixture("call-gap-scope", &[("traces", "traces.jsonl", spans.join("\n").as_str())]);
+        harvest(&root, None);
+        let call_gaps = |root: &Path| {
+            let ws = Workspace::open(root).unwrap();
+            let snap = ws.store.snapshot().unwrap();
+            let ids = super::Ids::new(&snap).unwrap();
+            let (_, _, cands) = super::causes(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation).unwrap();
+            cands.iter().filter(|c| c.iri.contains("call_gap")).map(|c| c.app_name.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(crate::workspace::tests::sparql(&root, "SELECT ?e WHERE { ?e evt:metric \"call_gap\" }").len(), 1);
+        assert!(call_gaps(&root).is_empty());
+        make_wide_entry(&root);
+        assert_eq!(call_gaps(&root), ["payments-api"]);
+    }
+
+    #[test]
+    fn latest_in_the_config_breaks_a_tie_toward_the_later_root() {
+        assert_eq!(order(&tied("tie-earliest", None)), ["payments-api", "ledger-db"]);
+        assert_eq!(order(&tied("tie-latest", Some("latest"))), ["ledger-db", "payments-api"]);
+    }
+
+    #[test]
+    fn the_tie_break_enters_the_settings_hash_only_when_it_is_not_the_default() {
+        let default = super::Settings::default();
+        assert!(!serde_json::to_string(&default).unwrap().contains("tie_break"));
+        let earliest: super::Settings = toml::from_str("tie_break = \"earliest\"").unwrap();
+        assert_eq!(earliest.hash(), default.hash());
+        let latest: super::Settings = toml::from_str("tie_break = \"latest\"").unwrap();
+        assert_ne!(latest.hash(), default.hash());
+        assert!(!serde_json::to_string(&default).unwrap().contains("wide_entry"));
+        let off: super::Settings = toml::from_str("wide_entry = false").unwrap();
+        assert_ne!(off.hash(), default.hash());
     }
 }

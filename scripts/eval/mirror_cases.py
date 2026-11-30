@@ -13,11 +13,11 @@ src, out = pathlib.Path(a.cases).resolve(), pathlib.Path(a.out).resolve()
 out.mkdir(parents=True, exist_ok=True)
 shutil.copy(src / "labels.json", out / "labels.json")
 n = 0
-for d in sorted(src.glob("c-*")):
+for d in sorted(src.glob("[cx]-*")):
     m = out / d.name
     (m / ".ograph").mkdir(parents=True, exist_ok=True)
     for f in d.iterdir():
-        if f.is_file():
+        if f.is_file() or (f.is_dir() and f.name != ".ograph"):
             link = m / f.name
             if not link.is_symlink():
                 link.symlink_to(f)

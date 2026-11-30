@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export RCAEval cases (RE2-OB, RE2-TT, RE2-SS, RE3-OB) into ograph workspaces with opaque ids.
+"""Export RCAEval cases (RE1, RE2 and RE3 of OB, SS and TT) into ograph workspaces with opaque ids.
 
 The case folder name holds the answer (root-cause service and fault), so ograph never sees it:
 each case becomes `OUT/c-<hash>/` holding the telemetry in ograph's input formats and a
@@ -36,6 +36,11 @@ SUITES = {
     "re3ob": ("online-boutique", "frontend", OB_OWNERSHIP),
     "re2tt": ("train-ticket", "ts-ui-dashboard", []),
     "re2ss": ("sock-shop", "front-end", []),
+    "re1ob": ("online-boutique", "frontend", OB_OWNERSHIP),
+    "re1ss": ("sock-shop", "front-end", []),
+    "re1tt": ("train-ticket", "ts-ui-dashboard", []),
+    "re3ss": ("sock-shop", "front-end", []),
+    "re3tt": ("train-ticket", "ts-ui-dashboard", []),
 }
 
 def install_fixture(name):

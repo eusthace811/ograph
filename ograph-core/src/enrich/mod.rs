@@ -9,6 +9,7 @@ pub mod discussions;
 pub mod docs;
 pub mod drain;
 pub mod errors;
+pub mod kube;
 pub mod ogrep;
 pub mod otlp;
 pub mod records;
@@ -48,6 +49,9 @@ pub enum Source {
         since: String,
     },
     Alerts { path: PathBuf },
+    /// `kubectl get events -o json`, a watch stream, or a tab-separated export with a `Body`
+    /// column: warnings on the catalog's workloads.
+    K8sEvents { path: PathBuf },
     /// `classify` asks the model for the fault class of each incident title these files state.
     Incidents {
         path: PathBuf,
@@ -92,6 +96,7 @@ impl Source {
             Source::ConfigChanges { .. } => "config",
             Source::Code { .. } => "code",
             Source::Alerts { .. } => "alerts",
+            Source::K8sEvents { .. } => "k8s_events",
             Source::Incidents { .. } => "incidents",
             Source::Logs { .. } => "logs",
             Source::Metrics { .. } => "metrics",
@@ -111,6 +116,7 @@ impl Source {
             | Source::ConfigChanges { path }
             | Source::Code { path, .. }
             | Source::Alerts { path }
+            | Source::K8sEvents { path }
             | Source::Incidents { path, .. }
             | Source::Logs { path }
             | Source::Metrics { path }
@@ -140,11 +146,27 @@ pub struct Detect {
     pub trace_slow_factor: f64,
     /// Metric names (substrings) where a drop is as anomalous as a rise, such as throughput.
     pub two_sided: Vec<String>,
+    /// Per callee, the median of parent span duration minus the callee's span duration per 10 s,
+    /// through the metric detector, as `METRIC_ANOMALY` with metric `call_gap`. Correlation
+    /// reads these only for an incident on a wide entry (`[correlation] wide_entry`).
+    pub call_gap: bool,
 }
 
 impl Default for Detect {
     fn default() -> Self {
-        Self { metric_z: 5.0, metric_baseline_s: 300, metric_min_run: 3, metric_min_history_s: 150, log_burst_factor: 3.0, log_min_count: 3, log_new_after_s: 600, trace_error_rate: 0.05, trace_slow_factor: 2.0, two_sided: vec!["workload".into(), "throughput".into(), "requests".into()] }
+        Self {
+            metric_z: 5.0,
+            metric_baseline_s: 300,
+            metric_min_run: 3,
+            metric_min_history_s: 150,
+            log_burst_factor: 3.0,
+            log_min_count: 3,
+            log_new_after_s: 600,
+            trace_error_rate: 0.05,
+            trace_slow_factor: 2.0,
+            two_sided: vec!["workload".into(), "throughput".into(), "requests".into()],
+            call_gap: true,
+        }
     }
 }
 
@@ -263,6 +285,7 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
             }),
             Source::ConfigChanges { .. } => records::config_changes(&file, &key),
             Source::Alerts { .. } => records::alerts(&file, &key),
+            Source::K8sEvents { .. } => kube::harvest(&file, &key, ctx),
             Source::News { .. } => records::news(&file, &key),
             Source::Logs { .. } => signals::logs(&file, &key, ctx).map(|(b, fired)| {
                 bursts.push((out.len(), fired));
@@ -279,6 +302,27 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
         }));
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
+    // A workspace whose ontology copy predates one of these terms would quarantine every fact
+    // that uses it.
+    let unknown: Vec<&str> = [crate::vocab::evt::RUNBOOK, crate::vocab::evt::CONFIG_VALUE, crate::vocab::evt::PREVIOUS_VALUE].into_iter().filter(|p| ctx.ontology.property(p).is_none()).collect();
+    if !unknown.is_empty() {
+        for b in &mut out {
+            b.facts.retain(|f| !unknown.contains(&f.predicate.as_str()));
+        }
+    }
+    if !ctx.ontology.is_class(crate::vocab::ops::OWNERSHIP) {
+        for b in &mut out {
+            let before = b.facts.len();
+            b.facts.retain(|f| {
+                let p = f.predicate.as_str();
+                let typed = p == crate::vocab::RDF_TYPE && matches!(&f.object, crate::model::Object::Entity(crate::model::EntityRef::Known(c)) if c.as_str() == crate::vocab::ops::OWNERSHIP);
+                !typed && ![crate::vocab::ops::OWNERSHIP_OF, crate::vocab::ops::OWNER_TEAM, crate::vocab::ops::OWNED_SINCE].contains(&p)
+            });
+            if b.facts.len() < before {
+                b.left_out.push("ownership rows with a since: the workspace ontology has no ops:Ownership; copy the current ontology.ttl and shapes.ttl into .ograph/ to read them".into());
+            }
+        }
+    }
     out
 }
 
@@ -404,6 +448,7 @@ pub const WRITES: &[(&str, &str)] = &[
     (evt::DEPLOYMENT, "DEPLOYMENT"),
     (evt::CONFIG_CHANGE, "CONFIG_CHANGE"),
     (evt::ALERT, "ALERT"),
+    (evt::KUBERNETES_WARNING, "K8S_WARNING"),
     (crate::vocab::inc::INCIDENT, "INCIDENT"),
     (evt::LOG_ERROR, "LOG_ERROR"),
     (evt::LOG_ERROR, "LOG_NEW"),

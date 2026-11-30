@@ -28,6 +28,10 @@ id:inc/inc-5377 on checkout at 2026-11-22T22:26:40Z; scope: checkout(0) auth-ser
   signal and metric or log template) fired at least twice in the correlation window before the
   incident. A series that keeps firing is background noise, however early or strong: a sparse
   series reaches full strength on any change. Look past it for the first event that is not.
+- `set to V (was W, ...)` under a config change (`value` and `previous` in `--json`) is the value
+  it set and the one before: as the change states it, or as the latest earlier change of that
+  key set it. A source that states no value gives no line.
+- `runbook: URL` under an alert is the runbook link the alert itself states.
 - Nothing found? `--window 30m`, then `--window 2h`. Still nothing: say so.
 - `--json` adds `source_record` per event (`alerts.json#3`, `metrics.csv:347`), the raw record
   to open in the source system.
@@ -92,6 +96,15 @@ ograph chains INC-5377
 - A line `app:SIGNAL was accepted as the cause of id:inc/... (similarity 0.97)` under an
   application means people accepted that same application and signal as the cause of a
   similar past incident. Report it as support for the candidate, with the incident it names.
+- `rollback to V (deployed T)` under an application whose chain starts at a deployment
+  (`rollback_to` in `--json`) is the version its latest earlier deployment in the store had;
+  `rollback: no earlier version known` means the store has none. It is a record of what ran
+  before, not a check that rolling back is safe or that the deployment is the cause.
+- `fresh_confidence` in `--json` is the best chain confidence once chains rooted on `chronic`
+  events are set aside. Well below rank 1's confidence, it says the strongest chain starts on
+  background: report that with rank 1, not instead of it.
+- On an incident whose application depends directly on 20 or more applications (a gateway),
+  ties go to the larger anomaly (`wide_entry`, references/verdicts.md).
 - The chain id is stable across re-harvests. Use it for verdicts.
 
 When rank 1 is not what it was earlier, such as at the last update or before a harvest, ask why:
@@ -139,27 +152,35 @@ ograph similar INC-5377
   there. It says what that incident was not. It does not rule the application out here: on
   ograph's labeled benchmark incidents, 9 of the 11 top-ranked roots that matched an earlier
   rejection were the true cause (docs/EVIDENCE.md).
+- A line `changed since: ...` under a past incident with an accepted cause lists the
+  deployments and config changes on the cause's application from when that incident ended until
+  this one opened (`changed_since` in `--json`). `nothing on APP after it ended` means the fix
+  that held then was not changed since.
 
 ## 4. What does it affect
 
 ```bash
-ograph blast ledger-db
+ograph blast ledger-db --at INC-5377
 ```
 
 ```
-ledger-db is depended on by 5 applications
-  1  inventory
-  1  orders-api
-  1  payments-api
-  2  checkout
-  3  web-frontend
+ledger-db is depended on by 5 applications at 2026-11-22T22:26:40Z
+  affected, with an event of their own in the incident's correlation window:
+    1  payments-api  LOG_ERROR 1.00 at 2026-11-22T22:20:00Z
+    2  checkout  METRIC_ANOMALY 0.63 at 2026-11-22T22:24:10Z
+  reached only through dependencies, no event of their own:
+    1  inventory
+    1  orders-api
+    3  web-frontend
   process card payments: via payments-api, ledger-db
   process online sales: via checkout, web-frontend
   process order fulfilment: via orders-api
   open incidents: id:inc/inc-5377
 ```
 
-Distance is in dependency hops. Business processes come from the ownership source.
+Distance is in dependency hops. Business processes come from the ownership source, and so do
+owning teams (`owner`, `owners` in `--json`), as owned at `--at` when given. Without `--at`,
+`blast` lists every dependent by distance, with no `affected` split.
 
 ## 5. Where in the code
 
@@ -275,7 +296,8 @@ every event in the top five chains with its verdict, and an `ograph verdict` com
 1. The timeline, newest first, minutes before the incident.
 2. The top candidates with score and chain id, called hypotheses.
 3. The similar past incident, its confirmed cause and the mitigation that worked.
-4. The blast radius: applications, business processes, other open incidents.
+4. The blast radius: affected applications apart from those reached only through dependencies,
+   business processes, owning teams, other open incidents.
 5. With a `code` source: the commit, file and line behind the top candidate, if `code` found one.
 6. The source records a person should open.
 7. What the person must confirm before a verdict.

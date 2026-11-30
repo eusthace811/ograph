@@ -30,6 +30,10 @@ ns!(ops, "https://ograph.dev/ops#", {
     CALLEE = "callee",
     VALID_FROM = "validFrom",
     ADDED_IN = "addedIn",
+    OWNERSHIP = "Ownership",
+    OWNERSHIP_OF = "ownershipOf",
+    OWNER_TEAM = "ownerTeam",
+    OWNED_SINCE = "ownedSince",
 });
 
 ns!(evt, "https://ograph.dev/evt#", {
@@ -43,11 +47,15 @@ ns!(evt, "https://ograph.dev/evt#", {
     DEPLOYMENT = "Deployment",
     CONFIG_CHANGE = "ConfigChange",
     ALERT = "Alert",
+    KUBERNETES_WARNING = "KubernetesWarning",
     LOG_ERROR = "LogError",
     METRIC_ANOMALY = "MetricAnomaly",
     TRACE_FAILED = "TraceFailed",
     TRACE_SLOW = "TraceSlow",
     VERSION = "version",
+    RUNBOOK = "runbook",
+    CONFIG_VALUE = "configValue",
+    PREVIOUS_VALUE = "previousValue",
     TEMPLATE = "template",
     METRIC = "metric",
     VALUE = "value",

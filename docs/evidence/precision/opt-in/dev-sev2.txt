@@ -1,0 +1,8 @@
+== re2ob
+n 30  base 28/30 = 0.933  new 28/30 = 0.933  newly right 0  newly wrong 0  sign p 1.0000
+== re2ss
+n 30  base 25/30 = 0.833  new 25/30 = 0.833  newly right 0  newly wrong 0  sign p 1.0000
+== re2tt
+n 30  base 16/30 = 0.533  new 16/30 = 0.533  newly right 0  newly wrong 0  sign p 1.0000
+== dist-dev
+n 35  base 31/35 = 0.886  new 31/35 = 0.886  newly right 0  newly wrong 0  sign p 1.0000
