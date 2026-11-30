@@ -313,7 +313,6 @@ fn a_config_naming_a_removed_setting_is_refused_with_its_name() {
     let config = std::fs::read_to_string(root.join(".ograph/config.toml")).unwrap();
     for (section, line, name) in [
         ("detect", "log_new_severity = \"SEV2\"", "log_new_severity"),
-        ("detect", "call_gap = true", "call_gap"),
         ("detect", "drain_equal_words = true", "drain_equal_words"),
         ("output", "coverage = true", "output"),
         ("correlation", "abstain = true", "abstain"),

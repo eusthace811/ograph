@@ -105,3 +105,63 @@ RE1-TT has no traces, so MG acts there as M; it is scored and reported under rul
 How it is scored: fresh harvest with [detect] call_gap = true written into each case's
 config.toml (opt_in_dev.py), then chains with --set tie_break=magnitude; flips.py against the
 baseline build's fresh run.
+
+RESULT (2026-11-30). PASS on rules 1 and 2. MG, scoped to incidents on a gateway, is the
+default: `[correlation] gateway = true` and `[detect] call_gap = true`.
+
+Rule 1, held-out pool for MG (config build at 835a11b: call_gap in config.toml, --set
+tie_break=magnitude; scripts/eval/gateway_held.sh; gateway/held-flips.txt):
+  | suite           | n  | baseline | MG        | right | wrong |
+  | RE2-TT reps 2-3 | 60 | 39 0.650 | 46 0.767  | 8     | 1     |
+  | RE3-TT          | 30 | 20 0.667 | 20 0.667  | 0     | 0     |
+  | pooled          | 90 | 59       | 66        | 8     | 1     | sign p 0.039 < 0.05: PASS
+  The one newly wrong, c-7b460f6c8d (delay on ts-travel-service, ts-ticketinfo-service wins),
+  is the case the tt-ranking lane also lost. RE3-TT: 1 rank 1 moved, from one wrong answer to
+  another. Every newly right case had a caller or sibling of the faulty service winning the tie
+  (ts-admin-travel-service 4, ts-seat-service, ts-order-service, ts-preserve-service,
+  ts-train-mongo).
+
+Shape shipped. The gate's candidates were a tie_break value and a detector switch; as a default
+they became one correlation setting, `gateway` (bool, default true, left out of Settings::hash
+while true), plus `[detect] call_gap` (default true). With `gateway` on, an incident whose
+application depends directly on at least 20 others (correlate::GATEWAY_DEPENDENCIES) ranks ties
+on score and breadth by magnitude share before tie_break's onset, and `candidates` (so chains,
+before and the lab) keeps call-gap episodes; elsewhere both are dropped. The ordering is the
+same key the held-out build used, and the default build reproduces it: RE2-TT reps 2-3 8 / 1,
+RE1-TT 4 / 2, RE3-TT 0 / 0 in the fresh run below.
+
+Rule 2 and regression, default build of this branch (target/gw/def-ograph), fresh harvest of
+every suite (precision_run.sh and gateway_extra.sh, JOBS=4), against the baseline build's fresh
+run (target/prec/base for the 11 suites; target/gw/base-extra for the others, which reproduces
+openrca.txt, itbench-score.txt and sregym.txt to the digit). gateway/regress-flips.txt:
+  | suite        | n   | baseline AC@1 | new AC@1 | right | wrong | rank 1 / top 5 differ |
+  | RE2-TT (all) | 90  | 0.611         | 0.744    | 13    | 1     | 18 / 22   (sign p 0.0018) |
+  | RE1-TT       | 125 | 0.616         | 0.632    | 4     | 2     | 7 / 21                     |
+  | RE3-TT       | 30  | 0.667         | 0.667    | 0     | 0     | 1 / 2                      |
+  | OpenRCA tel. | 51  | 0.039         | 0.137    | 5     | 0     | 36 / 51                    |
+  | RE2-OB, RE2-SS, RE3-OB, RE1-OB, RE1-SS, RE3-SS, dist-dev, dist-held, OpenRCA bank,
+    cloudbed-1, cloudbed-2, ITBench, SREGym: 0 right, 0 wrong, rank 1 and top 5 identical on
+    every case (999 cases), as the scope census predicted.
+  Every suite: newly wrong <= newly right. PASS.
+  RE1-TT is reported, not pooled (no traces: MG acts as M there). Telecom's `client` is a
+  synthetic entry point; the gain there was not foreseen and is not tuned for.
+Harvest cost of call_gap: medians RE2-TT 1.75 s -> 1.51 s, RE2-OB 0.33 -> 0.25 s, i.e. within
+the noise of a shared machine (other lanes ran at the same time).
+Demo (gateway/demo-check.txt, scripts/eval/gateway_demo.sh, base binary 56d20fc vs this build):
+before --json identical for all 4 incidents; chains --json identical but for fresh_confidence
+and rollback_to (fields precision-ideas added before this lane); corr:settings of all 7 stored
+chains identical, so chain ids and the settings hash are unchanged; INC-5377 ranks ledger-db
+first. The demo has no traces and no gateway, so nothing of this lane acts there.
+cargo test --workspace --release: all pass (180 lib, 28 code, 14, 1, 1). cargo clippy
+--workspace --all-targets --release: no warnings.
+Tests that fail on the old code: correlate::on_a_gateway_magnitude_breaks_a_tie_toward_the_larger_anomaly,
+correlate::call_gap_episodes_count_only_for_an_incident_on_a_gateway,
+signals::a_callers_wait_around_a_callee_is_a_call_gap_episode_when_the_setting_is_on; the
+hash test now also checks that `gateway = false` changes the hash and the default does not.
+tests/code.rs no longer lists call_gap among refused settings.
+
+Train Ticket chain AC@1 / AC@3 / Avg@5, final: RE2-TT 0.74 / 0.89 / 0.87 (was 0.61 / 0.84 /
+0.82), RE1-TT 0.63 / 0.89 / 0.82 (was 0.62 / 0.88 / 0.81), RE3-TT 0.67 / 0.87 / 0.84
+(unchanged). RE2-TT's AC@1 is still below published TORAI (0.77) and above BARO (0.67).
+Docs: REFERENCE.md ([detect] call_gap, [correlation] gateway, the chains row, the traces row,
+the removed-settings note), README.md's RE2-TT and RE1-TT rows.

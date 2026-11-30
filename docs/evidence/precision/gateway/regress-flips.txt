@@ -1,0 +1,76 @@
+== re2ob
+n 90  base 84/90 = 0.933  new 84/90 = 0.933  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 90
+== re2ss
+n 90  base 76/90 = 0.844  new 76/90 = 0.844  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 90
+== re2tt
+  newly right: c-0b728fd172 ts-train-service delay rep 2 (base rank 1 ['ts-train-mongo'], new ['ts-train-service'])
+  newly right: c-0ba2dc57f9 ts-train-service cpu rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-2b828164cf ts-train-service delay rep 1 (base rank 1 ['ts-travel2-service'], new ['ts-train-service'])
+  newly right: c-5fc7eecbf1 ts-order-service socket rep 3 (base rank 1 ['ts-preserve-service'], new ['ts-order-service'])
+  newly right: c-602eb7dcc9 ts-train-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-80d015d089 ts-route-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-b66e057676 ts-train-service loss rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-b89a399959 ts-train-service cpu rep 2 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-dcfca094a2 ts-order-service socket rep 1 (base rank 1 ['ts-security-service'], new ['ts-order-service'])
+  newly right: c-e6636091f1 ts-train-service delay rep 3 (base rank 1 ['ts-order-service'], new ['ts-train-service'])
+  newly wrong: c-7b460f6c8d ts-travel-service delay rep 2 (base rank 1 ['ts-travel-service'], new ['ts-ticketinfo-service'])
+n 90  base 55/90 = 0.611  new 67/90 = 0.744  newly right 13  newly wrong 1  sign p 0.0018
+  rank 1 differ 18, top 5 differ 22 of 90
+== re3ob
+n 30  base 23/30 = 0.767  new 23/30 = 0.767  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 30
+== re1ob
+n 125  base 104/125 = 0.832  new 104/125 = 0.832  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 125
+== re1ss
+n 125  base 115/125 = 0.920  new 115/125 = 0.920  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 125
+== re1tt
+  newly right: c-6f1eeab27a ts-train-service loss rep 3 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly right: c-c9c88d3838 ts-train-service loss rep 1 (base rank 1 ['ts-travel-service'], new ['ts-train-service'])
+  newly right: c-e31af9695e ts-order-service delay rep 4 (base rank 1 ['ts-inside-payment-service'], new ['ts-order-service'])
+  newly right: c-e3f12524a7 ts-train-service delay rep 3 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly wrong: c-01c4e13b70 ts-auth-service mem rep 2 (base rank 1 ['ts-auth-service'], new ['ts-food-service'])
+  newly wrong: c-a605434adb ts-route-service mem rep 5 (base rank 1 ['ts-route-service'], new ['ts-food-service'])
+n 125  base 77/125 = 0.616  new 79/125 = 0.632  newly right 4  newly wrong 2  sign p 0.6875
+  rank 1 differ 7, top 5 differ 21 of 125
+== re3ss
+n 30  base 24/30 = 0.800  new 24/30 = 0.800  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 30
+== re3tt
+n 30  base 20/30 = 0.667  new 20/30 = 0.667  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 1, top 5 differ 2 of 30
+== dist-dev
+n 35  base 31/35 = 0.886  new 31/35 = 0.886  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 35
+== dist-held
+n 150  base 143/150 = 0.953  new 143/150 = 0.953  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 150
+== or-bank
+n 136  base 27/136 = 0.199  new 27/136 = 0.199  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 136
+== or-telecom
+  newly right: c-4ca074da3a docker-006 CPU fault rep 1 (base rank 1 ['redis-006'], new ['docker-006'])
+  newly right: c-554befb60c db-003 db connection limit rep 1 (base rank 1 ['os-008'], new ['db-003'])
+  newly right: c-6306235cd6 os-017 network loss rep 1 (base rank 1 ['os-019'], new ['os-017'])
+  newly right: c-9a248d687d os-021 network loss rep 1 (base rank 1 ['os-010'], new ['os-021'])
+  newly right: c-e6af1a06b0 docker-003 CPU fault rep 1 (base rank 1 ['db-009'], new ['docker-003'])
+n 51  base 2/51 = 0.039  new 7/51 = 0.137  newly right 5  newly wrong 0  sign p 0.0625
+  rank 1 differ 36, top 5 differ 51 of 51
+== or-cb1
+n 70  base 2/70 = 0.029  new 2/70 = 0.029  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 70
+== or-cb2
+n 78  base 8/78 = 0.103  new 8/78 = 0.103  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 78
+== itbench
+n 33  base 2/33 = 0.061  new 2/33 = 0.061  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 33
+== sregym
+n 7  base 3/7 = 0.429  new 3/7 = 0.429  newly right 0  newly wrong 0  sign p 1.0000
+  rank 1 differ 0, top 5 differ 0 of 7

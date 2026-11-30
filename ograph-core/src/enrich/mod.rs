@@ -147,7 +147,8 @@ pub struct Detect {
     /// Metric names (substrings) where a drop is as anomalous as a rise, such as throughput.
     pub two_sided: Vec<String>,
     /// Per callee, the median of parent span duration minus the callee's span duration per 10 s,
-    /// through the metric detector, as `METRIC_ANOMALY` with metric `call_gap`.
+    /// through the metric detector, as `METRIC_ANOMALY` with metric `call_gap`. Correlation
+    /// reads these only for an incident on a gateway (`[correlation] gateway`).
     pub call_gap: bool,
 }
 
@@ -164,7 +165,7 @@ impl Default for Detect {
             trace_error_rate: 0.05,
             trace_slow_factor: 2.0,
             two_sided: vec!["workload".into(), "throughput".into(), "requests".into()],
-            call_gap: false,
+            call_gap: true,
         }
     }
 }

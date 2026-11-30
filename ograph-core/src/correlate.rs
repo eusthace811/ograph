@@ -68,6 +68,14 @@ pub struct Settings {
     /// Left out of the settings hash while off, so chain ids and `corr:settings` do not change.
     #[serde(skip_serializing_if = "is_false")]
     pub against: bool,
+    /// On an incident whose application is a [gateway](GATEWAY_DEPENDENCIES), chain ranking
+    /// orders roots tied on score and breadth by their share of the uncapped detector values per
+    /// signal kind ([`magnitude`], TORAI) before `tie_break`, and counts call-gap episodes
+    /// (`[detect] call_gap`); elsewhere it does neither. On by default: on held-out Train Ticket
+    /// it turned 8 cases right and 1 wrong, and changed no rank 1 on the systems it does not
+    /// apply to (docs/evidence/precision/gateway.txt). Left out of the settings hash while on.
+    #[serde(skip_serializing_if = "is_true")]
+    pub gateway: bool,
 }
 
 /// How chain ranking orders roots tied on score and on the applications their chains reach.
@@ -80,10 +88,6 @@ pub enum TieBreak {
     Earliest,
     /// The root that began last: background anomalies are under way before a fault starts.
     Latest,
-    /// On an incident whose application is a [gateway](GATEWAY_DEPENDENCIES), the application
-    /// with the larger share of the uncapped detector values per signal kind ([`magnitude`],
-    /// TORAI), then the earlier; elsewhere the earlier.
-    Magnitude,
 }
 
 /// An application with at least this many direct dependencies is a gateway: an incident on it
@@ -92,10 +96,10 @@ pub enum TieBreak {
 /// any held-out case was scored (docs/evidence/precision/gateway.txt).
 pub const GATEWAY_DEPENDENCIES: usize = 20;
 
-/// Whether the incident's application depends directly on at least [`GATEWAY_DEPENDENCIES`]
-/// applications at `t`.
-pub fn is_gateway(s: &Snapshot, ids: &Ids, app: Id, t: i64) -> anyhow::Result<bool> {
-    Ok(ids.callees(s, app, Some(t))?.into_iter().filter(|&y| y != app).count() >= GATEWAY_DEPENDENCIES)
+/// Whether the [`Settings::gateway`] rules apply to an incident on `app` at `t`: the setting is
+/// on and `app` depends directly on at least [`GATEWAY_DEPENDENCIES`] other applications then.
+pub fn is_gateway(s: &Snapshot, ids: &Ids, st: &Settings, app: Id, t: i64) -> anyhow::Result<bool> {
+    Ok(st.gateway && ids.callees(s, app, Some(t))?.into_iter().filter(|&y| y != app).count() >= GATEWAY_DEPENDENCIES)
 }
 
 impl TieBreak {
@@ -106,6 +110,10 @@ impl TieBreak {
 
 fn is_false(b: &bool) -> bool {
     !b
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Settings {
@@ -165,6 +173,7 @@ impl Default for Settings {
             own_degradation: true,
             tie_break: TieBreak::Earliest,
             against: false,
+            gateway: true,
         }
     }
 }
@@ -578,13 +587,16 @@ pub fn candidates(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings) -> anyho
         }
     let opens = t - st.window_s * 1000;
     let (from, to) = (term::time_id(opens - EPISODE_LOOKBACK_MS), term::time_id(t + st.after_s * 1000));
+    // Call-gap episodes count only for an incident on a gateway.
+    let call_gaps = is_gateway(s, ids, st, app, t)?;
+    let call_gap = |e: Id| ids.metric.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v)).is_some_and(|m| m == crate::enrich::signals::CALL_GAP);
     let mut out = Vec::new();
     let mut names = FxHashMap::default();
     for (&x, &d) in &scope {
         for (tid, e) in s.events_on(x, from, to)? {
             let at_ms = term::millis(tid).unwrap_or(0);
             let until_ms = ids.until.and_then(|p| s.object(e, p).ok().flatten()).and_then(term::millis).unwrap_or(at_ms).max(at_ms);
-            if until_ms < opens || e == incident || ids.incident.is_some_and(|c| s.contains([e, ids.ty, c]).unwrap_or(false)) {
+            if until_ms < opens || e == incident || ids.incident.is_some_and(|c| s.contains([e, ids.ty, c]).unwrap_or(false)) || (!call_gaps && call_gap(e)) {
                 continue;
             }
             let kind = kind_of(s, ids, e);
@@ -738,11 +750,6 @@ pub const ACTION_SIGNAL: &str = "OPERATOR_ACTION";
 pub fn causes(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings) -> anyhow::Result<(Id, i64, Vec<Signal>)> {
     let (app, t, mut cands) = candidates(s, ids, incident, st)?;
     cands.retain(|c| c.kind != ACTION_SIGNAL);
-    // Call-gap episodes count only for an incident on a gateway.
-    if !is_gateway(s, ids, app, t)? {
-        let call_gap = |c: &Signal| ids.metric.and_then(|p| s.object(c.id, p).ok().flatten()).and_then(|v| literal(s, v)).is_some_and(|m| m == crate::enrich::signals::CALL_GAP);
-        cands.retain(|c| !call_gap(c));
-    }
     Ok((app, t, cands))
 }
 
@@ -879,10 +886,10 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         // reaches more applications explains more of the cascade, then `tie_break` decides.
         RankMode::Chain => {
             let onset = |at: i64| match st.tie_break {
-                TieBreak::Earliest | TieBreak::Magnitude => at,
+                TieBreak::Earliest => at,
                 TieBreak::Latest => -at,
             };
-            let share = if st.tie_break == TieBreak::Magnitude && is_gateway(s, ids, app, t)? { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
+            let share = if is_gateway(s, ids, st, app, t)? { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
             apps.sort_by_key(|r| {
                 let c = r.chain.as_ref();
                 let shared = c.and_then(|c| share.get(&c.root.app)).map_or(0, |&x| quantize(x));
@@ -1262,21 +1269,50 @@ mod tests {
         let snap = ws.store.snapshot().unwrap();
         let ids = super::Ids::new(&snap).unwrap();
         let (app, t) = super::incident_anchor(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap()).unwrap();
-        super::is_gateway(&snap, &ids, app, t).unwrap()
+        super::is_gateway(&snap, &ids, &ws.config.correlation, app, t).unwrap()
     }
 
     #[test]
-    fn magnitude_breaks_a_tie_toward_the_larger_anomaly_only_on_a_gateway() {
-        // checkout depends on payments-api alone: not a gateway, so magnitude ranks as earliest.
-        let narrow = tied("mag-narrow", Some("magnitude"));
-        assert!(!gateway(&narrow));
-        assert_eq!(order(&narrow), ["payments-api", "ledger-db"]);
-        make_gateway(&narrow);
-        assert!(gateway(&narrow));
-        assert_eq!(order(&narrow), ["ledger-db", "payments-api"]);
-        let wide = tied("mag-wide-earliest", None);
-        make_gateway(&wide);
-        assert_eq!(order(&wide), ["payments-api", "ledger-db"]);
+    fn on_a_gateway_magnitude_breaks_a_tie_toward_the_larger_anomaly() {
+        // checkout depends on payments-api alone: not a gateway, so the earlier root wins.
+        let root = tied("gateway", None);
+        assert!(!gateway(&root));
+        assert_eq!(order(&root), ["payments-api", "ledger-db"]);
+        make_gateway(&root);
+        assert!(gateway(&root));
+        assert_eq!(order(&root), ["ledger-db", "payments-api"]);
+        let off = tied("gateway-off", None);
+        let config = off.join(".ograph/config.toml");
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\ngateway = false\n").unwrap();
+        make_gateway(&off);
+        assert!(!gateway(&off));
+        assert_eq!(order(&off), ["payments-api", "ledger-db"]);
+    }
+
+    #[test]
+    fn call_gap_episodes_count_only_for_an_incident_on_a_gateway() {
+        let mut spans = Vec::new();
+        for k in 0..80i64 {
+            let gap = if (60..66).contains(&k) { 50_000 } else { 1_000 + (k % 3) * 10 };
+            for n in 0..3 {
+                let (trace, start) = (format!("t{k}-{n}"), (T - 800 + k * 10) * 1000 + n * 100);
+                spans.push(format!(r#"{{"trace_id":"{trace}","span_id":"p","service":"checkout","start_ms":{start},"duration_us":{}}}"#, 5_000 + gap));
+                spans.push(format!(r#"{{"trace_id":"{trace}","span_id":"c","parent_span_id":"p","service":"payments-api","start_ms":{start},"duration_us":5000}}"#));
+            }
+        }
+        let root = fixture("call-gap-scope", &[("traces", "traces.jsonl", spans.join("\n").as_str())]);
+        harvest(&root, None);
+        let call_gaps = |root: &Path| {
+            let ws = Workspace::open(root).unwrap();
+            let snap = ws.store.snapshot().unwrap();
+            let ids = super::Ids::new(&snap).unwrap();
+            let (_, _, cands) = super::causes(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation).unwrap();
+            cands.iter().filter(|c| c.iri.contains("call_gap")).map(|c| c.app_name.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(crate::workspace::tests::sparql(&root, "SELECT ?e WHERE { ?e evt:metric \"call_gap\" }").len(), 1);
+        assert!(call_gaps(&root).is_empty());
+        make_gateway(&root);
+        assert_eq!(call_gaps(&root), ["payments-api"]);
     }
 
     #[test]
@@ -1293,5 +1329,8 @@ mod tests {
         assert_eq!(earliest.hash(), default.hash());
         let latest: super::Settings = toml::from_str("tie_break = \"latest\"").unwrap();
         assert_ne!(latest.hash(), default.hash());
+        assert!(!serde_json::to_string(&default).unwrap().contains("gateway"));
+        let off: super::Settings = toml::from_str("gateway = false").unwrap();
+        assert_ne!(off.hash(), default.hash());
     }
 }
