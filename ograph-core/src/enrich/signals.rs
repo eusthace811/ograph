@@ -239,7 +239,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
         };
         timed += 1;
         let errorish = level.is_some_and(|l| ["error", "err", "fatal", "critical", "warn", "warning"].iter().any(|k| l.eq_ignore_ascii_case(k))) || error_like().is_match(&msg);
-        let entry = per.entry(svc.into_owned()).or_default();
+        let entry = per.entry(svc.into_owned()).or_insert_with(|| (Drain::new(d.drain_equal_words), Vec::new(), Vec::new()));
         let Some(idx) = entry.0.add(&msg) else { continue };
         entry.1.push((t, idx, errorish));
         if locate {
@@ -308,7 +308,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
                 continue;
             }
             let count: usize = minutes.range(minute..=minute + 5).map(|(_, x)| x.0).sum();
-            emit(new_message, "SEV4", None, count, first);
+            emit(new_message, d.log_new_severity.as_str(), None, count, first);
         }
     }
     Ok((b, fired))
@@ -640,6 +640,29 @@ mod tests {
         std::fs::write(dir.join("frames.log"), "2026-11-20T10:00:00Z ERROR pool exhausted\n    at Pool.get(pool.rs:10)\n").unwrap();
         assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.left_out.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_logs_enricher_parses_with_equal_words_when_the_detect_settings_ask() {
+        let dir = std::env::temp_dir().join(format!("ograph-equal-words-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut lines: Vec<String> = (0..20).map(|i| format!(r#"{{"ts": {}, "service": "pay", "message": "charge ok"}}"#, 1795386000 + i * 10)).collect();
+        lines.extend((0..4).map(|i| format!(r#"{{"ts": {}, "service": "pay", "level": "error", "message": "took {i}2ms for {i} rows"}}"#, 1795386300 + i)));
+        lines.extend((0..4).map(|i| format!(r#"{{"ts": {}, "service": "pay", "level": "error", "message": "took {i}3ms for {i} cols"}}"#, 1795386300 + i)));
+        std::fs::write(dir.join("l.jsonl"), lines.join("\n")).unwrap();
+        let (ontology, merge) = (crate::ontology::Ontology::load_default().unwrap(), super::super::records::Merge::default());
+        let templates = |drain_equal_words: bool| {
+            let detect = Detect { drain_equal_words, ..Detect::default() };
+            let ctx = Ctx { root: &dir, detect: &detect, llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[] };
+            let b = logs(&dir.join("l.jsonl"), "l.jsonl", &ctx).unwrap().0;
+            let mut t: Vec<String> = b.facts.iter().filter(|f| f.predicate.as_str() == evt::TEMPLATE).map(|f| format!("{:?}", f.object)).collect();
+            t.sort();
+            t.dedup();
+            t.len()
+        };
+        let (masked_agree, equal_words) = (templates(false), templates(true));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((masked_agree, equal_words), (1, 2));
     }
 
     #[test]

@@ -146,11 +146,59 @@ pub struct Detect {
     pub trace_slow_factor: f64,
     /// Metric names (substrings) where a drop is as anomalous as a rise, such as throughput.
     pub two_sided: Vec<String>,
+    /// The severity of a first-seen log message (`LOG_NEW`). SEV4 by default: SEV2 moved no
+    /// rank 1 on 540 held-out cases (docs/evidence/precision.txt, arm B).
+    pub log_new_severity: Severity,
+    /// Per callee, the median of parent span duration minus the callee's span duration per 10 s,
+    /// through the metric detector, as `METRIC_ANOMALY` with metric `call_gap`. Off by default:
+    /// it fired no episode on the cases it was built for (docs/evidence/precision.txt, arm D).
+    pub call_gap: bool,
+    /// Drain similarity counts equal words only ([`drain::Drain::new`]). Off by default: it
+    /// failed its Loghub-2.0 gate (docs/evidence/precision/loghub.txt, D1).
+    pub drain_equal_words: bool,
+}
+
+/// A severity class as the enrichers write it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub enum Severity {
+    #[serde(rename = "SEV1")]
+    Sev1,
+    #[serde(rename = "SEV2")]
+    Sev2,
+    #[serde(rename = "SEV3")]
+    Sev3,
+    #[serde(rename = "SEV4")]
+    Sev4,
+}
+
+impl Severity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Severity::Sev1 => "SEV1",
+            Severity::Sev2 => "SEV2",
+            Severity::Sev3 => "SEV3",
+            Severity::Sev4 => "SEV4",
+        }
+    }
 }
 
 impl Default for Detect {
     fn default() -> Self {
-        Self { metric_z: 5.0, metric_baseline_s: 300, metric_min_run: 3, metric_min_history_s: 150, log_burst_factor: 3.0, log_min_count: 3, log_new_after_s: 600, trace_error_rate: 0.05, trace_slow_factor: 2.0, two_sided: vec!["workload".into(), "throughput".into(), "requests".into()] }
+        Self {
+            metric_z: 5.0,
+            metric_baseline_s: 300,
+            metric_min_run: 3,
+            metric_min_history_s: 150,
+            log_burst_factor: 3.0,
+            log_min_count: 3,
+            log_new_after_s: 600,
+            trace_error_rate: 0.05,
+            trace_slow_factor: 2.0,
+            two_sided: vec!["workload".into(), "throughput".into(), "requests".into()],
+            log_new_severity: Severity::Sev4,
+            call_gap: false,
+            drain_equal_words: false,
+        }
     }
 }
 

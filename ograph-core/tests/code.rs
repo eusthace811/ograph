@@ -300,6 +300,20 @@ fn a_burst_of_a_new_message_is_one_event_and_the_detector_can_be_turned_off() {
     assert_eq!(signals(&short), ["LOG_ERROR"]);
 }
 
+#[test]
+fn a_new_message_takes_the_severity_the_detect_settings_give() {
+    let severity = |root: &Path| values(root, "SELECT ?s WHERE { ?e evt:signal \"LOG_NEW\" ; evt:severity ?s }");
+    let default = workspace("log-new-sev4", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &first_lines(2))]);
+    harvest(&default);
+    assert_eq!(severity(&default), ["SEV4"]);
+    let raised = workspace("log-new-sev2", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &first_lines(2))]);
+    let config = std::fs::read_to_string(raised.join(".ograph/config.toml")).unwrap();
+    std::fs::write(raised.join(".ograph/config.toml"), format!("{config}[detect]\nlog_new_severity = \"SEV2\"\n")).unwrap();
+    harvest(&raised);
+    assert_eq!(severity(&raised), ["SEV2"]);
+    assert_eq!(violations(&raised), 0);
+}
+
 const DEPLOYS: &str = "[[source]]\nkind = \"deployments\"\npath = \"deployments.jsonl\"\n";
 
 fn deployments() -> String {
