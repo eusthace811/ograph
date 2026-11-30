@@ -319,6 +319,6 @@ rollback_to, checked beyond the alerts lane's 2 chains (2026-11-30). Every chain
 whose root is a deployment, on both distractor suites and the demo, final build: rollback_to
 against the source's deployments.jsonl (the latest earlier deployment of the same application
 with another version). 11 known versions right, 0 wrong; 20 none_known right (no earlier
-version in the file), 0 wrong. All 31 are planted deploys of healthy applications ranked 2 to 5,
-so the field is correct but never on a right rank 1 here; it states a fact, not that rolling
-back is the fix.
+version in the file), 0 wrong. On the distractor suites none of these chains is rank 1 (the
+alerts lane: no rank-1 chain there has a deployment root), so the field is checked as a fact
+lookup, not as advice: it states a version, not that rolling back is the fix.
