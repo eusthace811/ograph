@@ -1,0 +1,79 @@
+Against lane: the forbidden-blame metric, and evidence against each ranked chain.
+Written and committed before the candidate was built or measured (2026-11-30).
+
+Why. A survey of kwatch, ongrid and HolmesGPT recorded two ideas as "already mostly built"
+(precision.txt, "Counter-evidence on each chain"). Neither was built: no eval reports how often
+an answer blames an application it must not blame, and `chains` carries no fact that weakens a
+ranked application, only marks on its own chain (`chronic`, `explains`, `rollback_to`).
+
+PART 1. Forbidden-blame metric (eval tooling only, no product code).
+
+kwatch's mustNotBlame, HolmesGPT's "Must NOT" expectations, and ongrid's inconclusive cases.
+Per labelled case, two lists derived from the labels, never invented:
+  forbidden   applications an answer must not name as the root.
+              Distractor suites: [distractor_app] from labels.json (the planted lure).
+              RCAEval, SREGym fault cases, OpenRCA, ITBench: [] (the labels name no lure).
+  inconclusive  cases where no application in the telemetry is the right answer to blame:
+              the blind suite (scripts/eval/blind_cases.py: the root sends no telemetry) and
+              SREGym no-fault cases (data/sregym-cases/noop.json).
+scripts/eval/blame_metrics.py reads rcaeval_score.py --out files (chain rank 1) and
+agent_rca_eval.py runs.jsonl files (the reply's ROOT line, scored runs only: status pass or
+fail) and reports, next to AC@1:
+  wrong-blame rate     over cases with a forbidden list: rank 1 (or ROOT) is in it.
+  inconclusive-handled over inconclusive cases: the answer declines to blame. For chains, an
+                       empty ranking; for an agent, a ROOT line of none, unknown,
+                       inconclusive, n/a or no root cause. Reported beside it for the blind
+                       suite: how often the answer names the true (silent) root anyway.
+Scored on the baseline chains (target/prec/base/dist-dev.json, dist-held.json, the blind
+suites target/blind/{ob,ss}-chain.json, SREGym with sregym_score.py) and every agent run on
+record in docs/evidence (agent-rca*, distractor-haiku, precision/coverage). No gate: these are
+numbers to report, written in RESULT below.
+
+PART 2. `against` on each ranked application of `chains` (product code).
+
+Data shape. Ranked.against: a list of typed facts the store holds, each weakening that
+application's hypothesis. Output only: nothing is written to the store, the ranking and chain
+ids do not change, no ontology term. Definitions, with t the incident's time, the window
+[t - window_s, t + after_s], R the ranked application and r its best chain's root event:
+  degraded event  a cause event of the incident (as `chains` reads them: in the window or
+                  under way when it opens, operator actions left out) that is not a change
+                  (DEPLOYMENT, CONFIG_CHANGE), is not chronic (the `chronic` rule over the
+                  window before t), and has severity >= 0.5 (EXPLAINING_SEVERITY).
+  callee_earlier        {app, signal, at, event}: a direct dependency C of R (holding at t)
+                        has a degraded event that began before r. One item per C, its
+                        earliest such event. R may itself be a symptom of C.
+  siblings_degraded     {callee, apps}: for a direct dependency C of R, other direct callers
+                        of C that do not depend on R (transitively, within depth) have a
+                        degraded event. kwatch's counterfactual: if R were the cause, they
+                        should be healthy; a shared dependency may be the cause.
+  change_without_anomaly  {}: r is a DEPLOYMENT or CONFIG_CHANGE and R has no degraded event
+                        at or after r.
+Left out: "a precedent whose accepted cause differs". No suite holds a verdict, so it could
+not be checked on labelled data, and `similar` already lists rejected and accepted causes.
+Setting: correlation.against (bool). Serialized into Settings::hash only when it differs
+from its default, so chain ids and corr:settings of default runs do not change.
+
+Gate, all measured with `--set against=true` on fresh harvests of every suite
+(precision_run.sh stores), fixed now:
+  (a) Correctness. scripts/eval/against_gate.py check: for every case of every suite (re2ob
+      re2ss re2tt re3ob re1ob re1ss re1tt re3ss re3tt dist-dev dist-held) and the demo, the
+      `against` lists of the top 5 equal, item for item, a recomputation in Python from the
+      store's facts read by SPARQL (events, times, severities or values, metrics, templates,
+      dependencies). 0 mismatches. Rank lists with and without the setting identical.
+  (b) Worth. Per case, "has against" = rank 1 carries at least one item; "wrong" = rank 1 is
+      not the labelled root. Over the two groups, distractors (dev + held, 185 cases) and
+      RCAEval (all nine suites, 735 cases), each: the rate of has-against
+      among wrong rank 1 is higher than among right rank 1. Pooled over both groups: one-sided
+      Fisher exact test p < 0.05. Reported with counts: precision and recall of has-against
+      as a predictor of "rank 1 is wrong", per group, per suite and per item type.
+  (c) Agent check, run only if (a) and (b) pass: Haiku (claude-haiku-5-5) via
+      agent_rca_eval.py, mcp arm, 1 run per case, base binary (default build without the
+      field) vs candidate (field on), on the distractor held suite (seed 31415, --sample 60)
+      and RCAEval RE2 reps 2-3 (--sample 60). Budget under $3 by total_cost_usd. Pass: on
+      each sample the candidate passes no fewer runs than base.
+Ship rule: (a) must pass or the code is reverted. If (b) or (c) fails, the field ships opt-in,
+off by default, documented in docs/REFERENCE.md with a pointer here. If all pass, it ships on.
+Regression, as every lane (brief): default build gives rank 1 and top 5 identical to the
+baseline on every suite (flips.py, newly right = newly wrong = 0); cargo test and clippy clean;
+the demo's chains and before JSON equal the baseline's but for the new field; INC-5377 ranks
+ledger-db first; chain ids unchanged.
