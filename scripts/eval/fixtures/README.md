@@ -63,3 +63,15 @@ There are 21 components and 36 edges, written by hand for ITBench-Lite (`scripts
 Unlike the fixtures above, these come from telemetry: OpenRCA's systems have no public source. `scripts/eval/openrca_export.py catalog` writes each one, and its header comment states the days read and the rules. A component depends on another when at least 10 of its spans have a child span of the other. The days read hold no labelled failure (Bank 2021_03_05, Telecom 2020_04_20). Market has no such day, so its two days are read without the spans within 5 minutes before to 30 minutes after any failure. Telecom adds the node each Redis and Docker component runs on, from `AppTelecomDeploymentList.xlsx` in OpenRCA's Google Drive folder. Market groups pods by service (`adservice-2` and `adservice2-0` are `adservice`). A service depends on its pods, and a pod depends on the node that `metric_container.csv` names for it (`node-5.adservice-2`). The 14 Market service edges equal those of `online-boutique` above. The one edge they lack is `cartservice -> redis`, because no span is written for Redis.
 
 `client` is not an OpenRCA component and has no telemetry. It stands for the system's users. The incident opens on it, and it depends on every component that nothing else calls, so every component is in scope.
+
+## hotel-reservation
+
+There are 18 components and 25 edges, written by hand for SREGym (`scripts/eval/sregym_export.py`), which deploys DeathStarBench's Hotel Reservation from its `SREGym-applications` submodule (https://github.com/SREGym/SREGym-applications, commit 647cd5584632460c260019f85ab008b64a799ad3, directory `hotelReservation`). A component is one Deployment in `hotelReservation/kubernetes`; `jaeger` is left out, because SREGym replaces it with its own collector. These are the sources for each edge:
+
+- `frontend` depends on `search`, `profile`, `recommendation`, `user` and `reservation`. Source: the `init*Client("srv-...")` calls in `services/frontend/server.go`.
+- `search` depends on `geo` and `rate`. Source: `initGeoClient("srv-geo")` and `initRateClient("srv-rate")` in `services/search/server.go`.
+- `geo`, `profile`, `rate`, `recommendation`, `reservation` and `user` each depend on their MongoDB (`mongodb-geo`, `mongodb-profile`, `mongodb-rate`, `mongodb-recommendation`, `mongodb-reservation`, `mongodb-user`). Source: the `*MongoAddress` keys of `config.json`, read in each `cmd/<service>/main.go`.
+- `profile`, `rate` and `reservation` depend on `memcached-profile`, `memcached-rate` and `memcached-reserve`. Source: the `*MemcAddress` keys of `config.json`, read in `cmd/profile`, `cmd/rate` and `cmd/reservation`.
+- The eight services depend on `consul`, the service registry their gRPC clients resolve `srv-*` names through. Source: `consulAddress` in `config.json` and `registry.NewClient` in each `cmd/<service>/main.go`.
+
+`consul`, the three memcached and the six MongoDB components have no edges.
