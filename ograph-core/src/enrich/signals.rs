@@ -6,7 +6,7 @@
 //! label or a known incident time.
 
 use super::drain::Drain;
-use super::{Also, Ctx, Detect, Event, app, code_location, dt, event, json_fields, json_record_texts, ogrep, parse_time_str, raw_f64, raw_str, raw_time};
+use super::{Ctx, Detect, Event, app, code_location, dt, event, json_fields, json_record_texts, ogrep, parse_time_str, raw_f64, raw_str, raw_time};
 use crate::model::{Batch, EntityRef, EvidenceRef, Extraction, known, lit, slug};
 use crate::vocab::{evt, ops};
 use oxrdf::{Literal, NamedNode};
@@ -42,44 +42,6 @@ struct Episode {
 }
 
 const MIN_BASELINE_POINTS: i64 = 12;
-
-/// First and last record time of each service in one telemetry file, and the row of its first.
-type Spans = BTreeMap<String, (i64, i64, usize)>;
-
-fn seen(spans: &mut Spans, svc: &str, t: i64, row: usize) {
-    match spans.get_mut(svc) {
-        Some(e) => {
-            if t < e.0 {
-                (e.0, e.2) = (t, row);
-            }
-            e.1 = e.1.max(t);
-        }
-        None => {
-            spans.insert(svc.to_owned(), (t, t, row));
-        }
-    }
-}
-
-/// `[output] coverage`: one `ops:Coverage` per service, the span the file holds data for it,
-/// anomalous or not.
-fn coverage(b: &mut Batch, key: &str, telemetry: &str, spans: Spans) {
-    let m = Extraction::Rule { extractor: "coverage".into() };
-    for (svc, (from, until, row)) in spans {
-        let ev = b.record(format!("{key}:{row}"));
-        let s = known("coverage", &format!("{telemetry}/{}/{}", slug(key), slug(&svc)));
-        b.add(s.clone(), crate::vocab::RDF_TYPE, crate::model::obj(NamedNode::new_unchecked(ops::COVERAGE)), &ev, &m);
-        b.add(s.clone(), ops::COVERAGE_OF, app(&svc), &ev, &m);
-        b.add(s.clone(), ops::TELEMETRY, lit(telemetry), &ev, &m);
-        b.add(s.clone(), ops::COVERED_FROM, dt(from), &ev, &m);
-        b.add(s, ops::COVERED_UNTIL, dt(until), &ev, &m);
-    }
-}
-
-/// Whether a fact is one [`coverage`] writes, for a workspace whose ontology predates them.
-pub fn is_coverage(predicate: &str, object: &crate::model::Object) -> bool {
-    [ops::COVERAGE_OF, ops::TELEMETRY, ops::COVERED_FROM, ops::COVERED_UNTIL].contains(&predicate)
-        || (predicate == crate::vocab::RDF_TYPE && matches!(object, crate::model::Object::Entity(EntityRef::Known(n)) if n.as_str() == ops::COVERAGE))
-}
 
 fn median(v: &mut [f64]) -> f64 {
     let n = v.len();
@@ -156,7 +118,7 @@ fn episodes(series: &[(i64, f64, usize)], d: &Detect, two_sided: bool) -> Vec<Ep
 }
 
 /// CSV with a `time` column and one `<service>_<metric>` column per series.
-pub fn metrics(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<Batch> {
+pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let mut b = Batch::new("metrics", key, "robust-z-v1");
     let text = super::read_text(path)?;
     let mut lines = text.lines();
@@ -184,16 +146,6 @@ pub fn metrics(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result
         }
     }
     b.skipped(skipped, rows, "rows", &format!("no time ograph can read in column {}", header[tcol].trim()));
-    if also.coverage {
-        let mut spans = Spans::new();
-        for (c, series) in cols.iter().enumerate() {
-            if let (false, Some((svc, _)), Some(first), Some(last)) = (c == tcol, header[c].trim().split_once('_'), series.iter().min_by_key(|x| x.0), series.iter().map(|x| x.0).max()) {
-                seen(&mut spans, svc, first.0, first.2);
-                seen(&mut spans, svc, last, first.2);
-            }
-        }
-        coverage(&mut b, key, "metrics", spans);
-    }
     let m = Extraction::Rule { extractor: "robust-z".into() };
     for (c, series) in cols.iter_mut().enumerate() {
         if c == tcol || series.len() < 40 {
@@ -271,7 +223,6 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     type Lines = Vec<(i64, usize, bool)>;
     let mut per: BTreeMap<String, (Drain, Lines, Vec<String>)> = BTreeMap::new();
     let (mut read, mut timed) = (0, 0);
-    let mut spans = Spans::new();
     for line in text.lines() {
         if line.trim().is_empty() {
             continue;
@@ -287,11 +238,8 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             (Cow::Borrowed(&stem), t * 1000, Cow::Borrowed(rest), None)
         };
         timed += 1;
-        if ctx.also.coverage {
-            seen(&mut spans, &svc, t, read);
-        }
         let errorish = level.is_some_and(|l| ["error", "err", "fatal", "critical", "warn", "warning"].iter().any(|k| l.eq_ignore_ascii_case(k))) || error_like().is_match(&msg);
-        let entry = per.entry(svc.into_owned()).or_insert_with(|| (Drain::new(d.drain_equal_words), Vec::new(), Vec::new()));
+        let entry = per.entry(svc.into_owned()).or_insert_with(|| (Drain::default(), Vec::new(), Vec::new()));
         let Some(idx) = entry.0.add(&msg) else { continue };
         entry.1.push((t, idx, errorish));
         if locate {
@@ -307,9 +255,6 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
     // at all is in a format ograph does not read.
     if timed == 0 {
         b.skipped(read, read, "lines", "none starts with a time ograph can read, or is JSON with ts, timestamp or time");
-    }
-    if ctx.also.coverage {
-        coverage(&mut b, key, "logs", spans);
     }
     let (m, new_m) = (Extraction::Rule { extractor: "drain-burst".into() }, Extraction::Rule { extractor: "drain-new-message".into() });
     let (log_burst, new_message) = (("log", "LOG_ERROR", &m), ("log-new", "LOG_NEW", &new_m));
@@ -363,7 +308,7 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
                 continue;
             }
             let count: usize = minutes.range(minute..=minute + 5).map(|(_, x)| x.0).sum();
-            emit(new_message, d.log_new_severity.as_str(), None, count, first);
+            emit(new_message, "SEV4", None, count, first);
         }
     }
     Ok((b, fired))
@@ -469,7 +414,7 @@ struct Span {
 /// JSON lines of spans: `trace_id`/`traceID`, `span_id`/`spanID`, `parent_span_id`/`parentSpanID`,
 /// `service`/`serviceName`, `start_ms`/`startTimeMillis`, `duration_us`/`duration`, `status`/`statusCode`.
 /// A parent is looked up in the span's own trace; spans without a trace id form one trace.
-pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<Batch> {
+pub fn traces(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
     let mut b = Batch::new("traces", key, "span-stats-v1");
     let text = super::read_text(path)?;
     let otlp = super::otlp::spans(&text)?;
@@ -481,7 +426,6 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
     let mut services: Vec<Cow<str>> = Vec::new();
     let mut service_ids: FxHashMap<Cow<str>, u32> = FxHashMap::default();
     let mut spans = Vec::with_capacity(records.len());
-    let mut trace_of: Vec<Option<Cow<str>>> = Vec::new();
     let mut by_id: FxHashMap<(Option<Cow<str>>, Cow<str>), usize> = FxHashMap::with_capacity_and_hasher(records.len(), Default::default());
     let mut parents = Vec::with_capacity(records.len());
     let keys = ["service", "serviceName", "start_ms", "startTimeMillis", "duration_us", "duration", "status", "statusCode", "span_id", "spanID", "parent_span_id", "parentSpanID", "trace_id", "traceID"];
@@ -499,9 +443,6 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
         if let Some(id) = first_str(&f[8..10]) {
             by_id.insert((trace.clone(), id), spans.len());
         }
-        if also.trace_profile {
-            trace_of.push(trace.clone());
-        }
         parents.push(first_str(&f[10..12]).map(|p| (trace, p)));
         let service = *service_ids.entry(svc).or_insert_with_key(|s| {
             services.push(s.clone());
@@ -510,13 +451,6 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
         spans.push(Span { service, start, dur_us: dur, error, row: i + 1 });
     }
     b.skipped(skipped, read, "spans", "no service (service or serviceName) or no start time ograph can read (start_ms or startTimeMillis)");
-    if also.coverage {
-        let mut seen_spans = Spans::new();
-        for sp in &spans {
-            seen(&mut seen_spans, &services[sp.service as usize], sp.start, sp.row);
-        }
-        coverage(&mut b, key, "traces", seen_spans);
-    }
     let rule = Extraction::Rule { extractor: "span-stats".into() };
     let mut edges: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for (i, p) in parents.iter().enumerate() {
@@ -535,12 +469,6 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
             evidence: vec![ev],
             method: inferred.clone(),
         });
-    }
-    if also.trace_profile {
-        trace_profiles(&mut b, key, &spans, &trace_of, &services);
-    }
-    if d.call_gap {
-        call_gaps(&mut b, key, d, &spans, &parents, &by_id, &services);
     }
     let mut per: BTreeMap<&str, BTreeMap<i64, Vec<usize>>> = BTreeMap::new();
     for (i, s) in spans.iter().enumerate() {
@@ -589,93 +517,6 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
     }
     Ok(b)
 }
-
-/// `[correlation] tie_break = "spectrum"`: one `ops:TraceProfile` for the file and one per
-/// service, the traces that started in each 10 s by duration, failed or not
-/// ([`crate::spectrum`]). A trace is the spans of one trace id; it failed when one of them did.
-fn trace_profiles(b: &mut Batch, key: &str, spans: &[Span], trace_of: &[Option<Cow<str>>], services: &[Cow<str>]) {
-    struct Trace {
-        start: i64,
-        end: f64,
-        failed: bool,
-        services: Vec<u32>,
-        row: usize,
-    }
-    let mut traces: FxHashMap<&Option<Cow<str>>, Trace> = FxHashMap::default();
-    for (s, trace) in spans.iter().zip(trace_of) {
-        let end = s.start as f64 + s.dur_us / 1000.0;
-        let e = traces.entry(trace).or_insert(Trace { start: s.start, end, failed: false, services: Vec::new(), row: s.row });
-        (e.start, e.end, e.failed, e.row) = (e.start.min(s.start), e.end.max(end), e.failed || s.error, e.row.min(s.row));
-        if !e.services.contains(&s.service) {
-            e.services.push(s.service);
-        }
-    }
-    let mut all = crate::spectrum::Profile::default();
-    let mut per: BTreeMap<u32, crate::spectrum::Profile> = BTreeMap::new();
-    let mut first_row = usize::MAX;
-    for tr in traces.into_values() {
-        let ms = tr.end - tr.start as f64;
-        all.add(tr.start, ms, tr.failed);
-        for s in tr.services {
-            per.entry(s).or_default().add(tr.start, ms, tr.failed);
-        }
-        first_row = first_row.min(tr.row);
-    }
-    let m = Extraction::Rule { extractor: "trace-profile".into() };
-    let ev = b.record(format!("{key}#{first_row}"));
-    let profile = |b: &mut Batch, s: &EntityRef, p: &crate::spectrum::Profile| {
-        b.add(s.clone(), crate::vocab::RDF_TYPE, crate::model::obj(NamedNode::new_unchecked(ops::TRACE_PROFILE)), &ev, &m);
-        b.add(s.clone(), ops::TRACE_COUNTS, lit(p.encode()), &ev, &m);
-    };
-    profile(b, &known("profile", &format!("traces/{}", slug(key))), &all);
-    for (svc, p) in per {
-        let s = known("profile", &format!("traces/{}/{}", slug(key), slug(&services[svc as usize])));
-        profile(b, &s, &p);
-        b.add(s, ops::PROFILE_OF, app(&services[svc as usize]), &ev, &m);
-    }
-}
-
-/// Whether a fact is one [`trace_profiles`] writes, for a workspace whose ontology predates them.
-pub fn is_trace_profile(predicate: &str, object: &crate::model::Object) -> bool {
-    [ops::TRACE_COUNTS, ops::PROFILE_OF].contains(&predicate)
-        || (predicate == crate::vocab::RDF_TYPE && matches!(object, crate::model::Object::Entity(EntityRef::Known(n)) if n.as_str() == ops::TRACE_PROFILE))
-}
-
-type SpanKey<'a> = (Option<Cow<'a, str>>, Cow<'a, str>);
-
-/// `[detect] call_gap`: per callee, the time its callers spend around its spans, the parent
-/// span's duration minus the callee's, as a series of 10 s medians through the metric detector.
-/// A lossy link shows there before either side's own duration moves (coroot's call gap).
-fn call_gaps(b: &mut Batch, key: &str, d: &Detect, spans: &[Span], parents: &[Option<SpanKey<'_>>], by_id: &FxHashMap<SpanKey<'_>, usize>, services: &[Cow<str>]) {
-    let mut per: BTreeMap<u32, BTreeMap<i64, (Vec<f64>, usize)>> = BTreeMap::new();
-    for (i, p) in parents.iter().enumerate() {
-        let Some(&j) = p.as_ref().and_then(|p| by_id.get(p)) else { continue };
-        let (callee, caller) = (&spans[i], &spans[j]);
-        if callee.service == caller.service {
-            continue;
-        }
-        let bucket = per.entry(callee.service).or_default().entry(callee.start.div_euclid(10_000)).or_insert((Vec::new(), callee.row));
-        bucket.0.push(caller.dur_us - callee.dur_us);
-        bucket.1 = bucket.1.min(callee.row);
-    }
-    let m = Extraction::Rule { extractor: "call-gap".into() };
-    for (svc, buckets) in per {
-        let series: Vec<(i64, f64, usize)> = buckets.into_iter().map(|(k, (mut gaps, row))| (k * 10_000, median(&mut gaps), row)).collect();
-        if series.len() < 40 {
-            continue;
-        }
-        let svc = &services[svc as usize];
-        for e in episodes(&series, d, false) {
-            let ev = b.record(format!("{key}#{}", e.first_row));
-            let s = known("ev", &format!("metric/{}/call_gap/{}", slug(svc), e.start_ms));
-            let details = [(evt::UNTIL, dt(e.end_ms)), (evt::METRIC, lit(CALL_GAP))];
-            event(b, &s, Event { class: evt::METRIC_ANOMALY, on: svc, at: e.start_ms, signal: "METRIC_ANOMALY", severity: severity(strength(e.peak)), value: Some(e.peak) }, details, &ev, &m);
-        }
-    }
-}
-
-/// The metric name of a call-gap episode.
-pub const CALL_GAP: &str = "call_gap";
 
 /// A span status that says it failed: OpenTelemetry's ERROR (`2`, `error`, `STATUS_CODE_ERROR`)
 /// or an HTTP status of 500 and above, written as a number or as a string. A 4xx is the
@@ -726,7 +567,7 @@ mod tests {
             }
             let path = std::env::temp_dir().join(format!("ograph-counter-test-{}-{reset_at:?}.csv", std::process::id()));
             std::fs::write(&path, rows.join("\n")).unwrap();
-            let b = metrics(&path, "m.csv", &Detect::default(), Also::default()).unwrap();
+            let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
             let mut found: Vec<String> = b
                 .facts
                 .iter()
@@ -751,7 +592,7 @@ mod tests {
         }
         let path = std::env::temp_dir().join(format!("ograph-gauge-test-{}.csv", std::process::id()));
         std::fs::write(&path, rows.join("\n")).unwrap();
-        let b = metrics(&path, "m.csv", &Detect::default(), Also::default()).unwrap();
+        let b = metrics(&path, "m.csv", &Detect::default()).unwrap();
         let mut found: Vec<&str> = b.facts.iter().filter_map(|f| match &f.subject {
             EntityRef::Known(n) => n.as_str().rsplit_once('/').map(|(_, id)| id),
             _ => None,
@@ -771,7 +612,7 @@ mod tests {
         ];
         let path = std::env::temp_dir().join(format!("ograph-trace-test-{}.json", std::process::id()));
         std::fs::write(&path, spans.join("\n")).unwrap();
-        let b = traces(&path, "t.json", &Detect::default(), Also::default()).unwrap();
+        let b = traces(&path, "t.json", &Detect::default()).unwrap();
         let name = |e: &EntityRef| match e {
             EntityRef::Provisional { name, .. } => name.clone(),
             EntityRef::Known(n) => n.to_string(),
@@ -790,62 +631,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ograph-unread-times-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("m.csv"), "time,pay_cpu\n2026-11-20T10:00:00Z,1\n20/11/2026 10:01,2\n\n").unwrap();
-        assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default(), Also::default()).unwrap().left_out, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
+        assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default()).unwrap().left_out, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
         let ontology = crate::ontology::Ontology::load_default().unwrap();
         let merge = super::super::records::Merge::default();
-        let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[], also: Also::default() };
+        let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[] };
         std::fs::write(dir.join("unread.log"), "20/11/2026 10:00 ERROR pool exhausted\n20/11/2026 10:01 ERROR pool exhausted\n").unwrap();
         assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx).unwrap().0.left_out, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
         std::fs::write(dir.join("frames.log"), "2026-11-20T10:00:00Z ERROR pool exhausted\n    at Pool.get(pool.rs:10)\n").unwrap();
         assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.left_out.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_callers_wait_around_a_callee_is_a_call_gap_episode_when_the_setting_is_on() {
-        let mut spans = Vec::new();
-        for k in 0..80i64 {
-            let gap = if (60..66).contains(&k) { 50_000 } else { 1_000 + (k % 3) * 10 };
-            for n in 0..3 {
-                let (trace, start) = (format!("t{k}-{n}"), 1795386000000 + k * 10_000 + n * 100);
-                spans.push(format!(r#"{{"trace_id": "{trace}", "span_id": "p", "service": "api", "start_ms": {start}, "duration_us": {}}}"#, 5_000 + gap));
-                spans.push(format!(r#"{{"trace_id": "{trace}", "span_id": "c", "parent_span_id": "p", "service": "db", "start_ms": {start}, "duration_us": 5000}}"#));
-            }
-        }
-        let path = std::env::temp_dir().join(format!("ograph-call-gap-{}.json", std::process::id()));
-        std::fs::write(&path, spans.join("\n")).unwrap();
-        let gaps = |call_gap: bool| {
-            let b = traces(&path, "t.json", &Detect { call_gap, ..Detect::default() }, Also::default()).unwrap();
-            b.facts.iter().filter(|f| f.predicate.as_str() == evt::METRIC && matches!(&f.object, crate::model::Object::Literal(l) if l.value() == CALL_GAP)).map(|f| format!("{:?}", f.subject)).collect::<Vec<_>>()
-        };
-        let (off, on) = (gaps(false), gaps(true));
-        let _ = std::fs::remove_file(&path);
-        assert!(off.is_empty());
-        assert_eq!(on.len(), 1);
-        assert!(on[0].contains("ev/metric-db-call_gap-1795386600000"), "{on:?}");
-    }
-
-    #[test]
-    fn the_logs_enricher_parses_with_equal_words_when_the_detect_settings_ask() {
-        let dir = std::env::temp_dir().join(format!("ograph-equal-words-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let mut lines: Vec<String> = (0..20).map(|i| format!(r#"{{"ts": {}, "service": "pay", "message": "charge ok"}}"#, 1795386000 + i * 10)).collect();
-        lines.extend((0..4).map(|i| format!(r#"{{"ts": {}, "service": "pay", "level": "error", "message": "took {i}2ms for {i} rows"}}"#, 1795386300 + i)));
-        lines.extend((0..4).map(|i| format!(r#"{{"ts": {}, "service": "pay", "level": "error", "message": "took {i}3ms for {i} cols"}}"#, 1795386300 + i)));
-        std::fs::write(dir.join("l.jsonl"), lines.join("\n")).unwrap();
-        let (ontology, merge) = (crate::ontology::Ontology::load_default().unwrap(), super::super::records::Merge::default());
-        let templates = |drain_equal_words: bool| {
-            let detect = Detect { drain_equal_words, ..Detect::default() };
-            let ctx = Ctx { root: &dir, detect: &detect, llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[], also: Also::default() };
-            let b = logs(&dir.join("l.jsonl"), "l.jsonl", &ctx).unwrap().0;
-            let mut t: Vec<String> = b.facts.iter().filter(|f| f.predicate.as_str() == evt::TEMPLATE).map(|f| format!("{:?}", f.object)).collect();
-            t.sort();
-            t.dedup();
-            t.len()
-        };
-        let (masked_agree, equal_words) = (templates(false), templates(true));
-        let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!((masked_agree, equal_words), (1, 2));
     }
 
     #[test]
@@ -857,7 +651,7 @@ mod tests {
         spans.extend((0..5).map(|_| span(5, 10_000, "ok")));
         let path = std::env::temp_dir().join(format!("ograph-trace-evidence-{}.json", std::process::id()));
         std::fs::write(&path, spans.join("\n")).unwrap();
-        let b = traces(&path, "t.json", &Detect::default(), Also::default()).unwrap();
+        let b = traces(&path, "t.json", &Detect::default()).unwrap();
         let cited = |kind: &str| -> Vec<String> {
             let mut ids: Vec<String> = b.facts.iter().filter(|f| matches!(&f.subject, EntityRef::Known(n) if n.as_str().contains(kind))).flat_map(|f| f.evidence.iter().map(|e| e.0.clone())).collect();
             ids.dedup();

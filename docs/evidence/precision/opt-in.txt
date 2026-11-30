@@ -154,3 +154,5 @@ Reproduce: scripts/eval/opt_in_dev.sh BIN WORK "section.key=value" [--reuse --se
 (opt_in_dev.py mirrors rep 1 with the settings written into config.toml), rank_diff.py for
 per-case comparison, CHOICES=out.json precision_spectrum.py for the prototype's picks,
 loghub_eval.py --equal-words, and k8s-events.txt's commands with --part dev.
+
+REMOVED (2026-11-30, lane-prune): tie_break "magnitude" and "spectrum", [detect] log_new_severity, call_gap and drain_equal_words, and [output] coverage were removed from the product; this evidence stays as the record.

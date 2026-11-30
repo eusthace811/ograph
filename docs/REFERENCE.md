@@ -91,9 +91,6 @@ log_new_after_s = 600       # a message absent from this much of a service's log
 trace_error_rate = 0.05
 trace_slow_factor = 2.0     # p95 vs. the trailing median p95
 two_sided = ["workload", "throughput", "requests"]  # metrics where a drop also counts
-log_new_severity = "SEV4"   # opt-in settings (see below): the severity of LOG_NEW events
-call_gap = false            # per-callee call-gap episodes from traces
-drain_equal_words = false   # Drain similarity on equal words only
 
 [correlation]
 window_s = 1800             # 30 minutes (Netflix uses 10; see docs/EVIDENCE.md)
@@ -106,15 +103,11 @@ rank = "chain"              # or "propagation"
 prop_weights = [0.4, 0.5, 0.1, 0.0]  # propagation: strength, chain, spread, onset
 signature_window_s = 900    # the window `similar` compares
 own_degradation = true      # a known pair holds within one application; a root ranks above the applications its chain explains; false restores the old ranking (docs/evidence/deploy-ranking.txt, deploy-ranking-power.txt)
-tie_break = "earliest"      # chain ranking, among roots tied on score and breadth: "earliest" (the default) or "latest" onset, or "entry" (nearest the first event of the incident's application); also the opt-in "magnitude" and "spectrum" (see below). Off by default: "latest" fixed 11 and broke 2 held-out OpenRCA/ITBench/SREGym cases but broke 12 and fixed none on the held distractor suite, where the root starts first and its callers tie with it (docs/evidence/precision/ties.txt)
+tie_break = "earliest"      # chain ranking, among roots tied on score and breadth: "earliest" (the default) or "latest" onset. "latest" is off by default: "latest" fixed 11 and broke 2 held-out OpenRCA/ITBench/SREGym cases but broke 12 and fixed none on the held distractor suite, where the root starts first and its callers tie with it (docs/evidence/precision/ties.txt)
 against = false             # true lists on each ranked application the facts that weaken it; output only; off because agents shown it lost runs (docs/evidence/precision/against.txt)
-abstain = false             # true adds `inconclusive` to chains (fresh_confidence below 0.9472); output only; off because on held-out data it also flagged 10% of right rank-1 answers, above the 5% its gate allowed (docs/evidence/precision/config-abstain.txt)
 precedent_weight = 0.0      # added to a root's score, times similarity, when a similar past incident's accepted cause has its application and signal; 0.01 only breaks near-ties (docs/EVIDENCE.md)
 depth = 4                   # dependency hops in scope
 max_chains = 10             # ranked applications whose chains a harvest stores
-
-[output]
-coverage = false            # opt-in (see below): ops:Coverage, and unobserved and silent in before and chains
 
 [verdict]                   # what evidence a verdict must cite; the defaults take any verdict
 require_evidence = false    # refuse a verdict with no --evidence (one without is stored as "(none given)")
@@ -132,16 +125,10 @@ parallel = 4
 timeout_s = 90
 ```
 
-**Opt-in settings.** Each of these is a design that failed its gate. Each is off by default, and with the default the build ranks and writes what it did before the setting existed. A correlation setting at its default stays out of `corr:settings`, so default chains keep their ids and settings hash. docs/evidence/precision/opt-in.txt records each setting's earlier result and a dev-split rerun.
+**Opt-in settings.** Each of these is a design that failed its gate. Each is off by default, and with the default the build ranks and writes what it did before the setting existed. A correlation setting at its default stays out of `corr:settings`, so default chains keep their ids and settings hash. docs/evidence/precision/opt-in.txt records each setting's earlier result and a dev-split rerun. Settings that were good at nothing were removed on 2026-11-30, and a config that still names one is refused with its name: `tie_break` values `entry`, `magnitude` and `spectrum`, `abstain`, `[detect] log_new_severity`, `call_gap` and `drain_equal_words`, and `[output] coverage`. Their evidence files stay as the record.
 
 | Setting | What it does when set | Why it is off |
 |---|---|---|
-| `[correlation] tie_break = "magnitude"` | Among applications tied on score and breadth, the one with the larger share of the uncapped detector values (`evt:value`) ranks first. The share sums, per signal kind, the application's largest value over the sum of every application's largest. Chronic events count for nothing. Then the earlier onset decides, as by default (`"earliest"`) | On the dev distractors it ranked a caller of the root first on 3 of 35 cases and fixed none (docs/evidence/precision.txt, arm A) |
-| `[correlation] tie_break = "spectrum"` | Among the applications tied with rank 1 on score that no ranked application explains, the one with the highest MicroRank trace spectrum (DStar2, `ef² / (ep + nf)`) ranks first. A trace fails when a span failed or it lasted longer than the 95th percentile of traces in the 30 to 10 minutes before the incident. Counts come from traces that started in the last 10 minutes. A harvest with this setting has the traces source write one `ops:TraceProfile` per traces file and per service in it: traces per 10 s by duration (eight steps per doubling), failed or not. Without those profiles nothing moves | One look at held-out data moved no case (docs/evidence/precision.txt, arm C) |
-| `[detect] log_new_severity = "SEV2"` | The severity of `LOG_NEW` events: `SEV1`, `SEV2`, `SEV3` or `SEV4` (the default) | At SEV2 no rank 1 moved on 540 held-out cases: first-seen messages are rare (docs/evidence/precision.txt, arm B) |
-| `[detect] call_gap = true` | The traces source also writes, per callee, `METRIC_ANOMALY` episodes with metric `call_gap`: the median per 10 s of the parent span's duration minus the callee's, through the metric detector (series of 40 points or more) | It fired no episode on the Train Ticket loss cases it was built for (docs/evidence/precision.txt, arm D) |
-| `[detect] drain_equal_words = true` | Drain similarity counts equal words only: a masked value agrees with nothing, except that a line equal to a template at every position still joins it. `drain_parse --equal-words` measures it | On Loghub-2.0 FGA falls (0.759 to 0.646 with the first-token rule that ships) and Linux, HPC, Thunderbird and HDFS split into many more templates (docs/evidence/precision/loghub.txt, D1) |
-| `[output] coverage = true` | Each metrics, logs and traces file writes one `ops:Coverage` per service: `ops:coverageOf`, `ops:telemetry` (metrics, logs or traces), `ops:coveredFrom` and `ops:coveredUntil`, its first and last record. `before` and `chains` then list `unobserved`, per kind the store holds, the applications in scope with no coverage of that kind overlapping the window, and `silent`, those no kind covers. An ontology copy without `ops:Coverage` gets no coverage facts | Agents given `unobserved` passed no more blind cases and fewer Train Ticket cases (docs/evidence/precision.txt, coverage lane) |
 | source `kind = "k8s_events"` | See Input formats. A workspace that configures no such source is unchanged | It turned 1 of 14 held-out ITBench cases right and the gate needed 3 (docs/evidence/precision/k8s-events.txt) |
 
 ## Input formats

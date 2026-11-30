@@ -4,20 +4,16 @@
 //! `Drain::add` refuses, prints `-1` and an empty template. Used by scripts/eval/loghub_eval.py
 //! (docs/evidence/precision/loghub.txt).
 //!
-//! `--equal-words` parses as `[detect] drain_equal_words = true` does.
-//!
-//! Usage: drain_parse [--equal-words] < messages.txt > parsed.tsv
+//! Usage: drain_parse < messages.txt > parsed.tsv
 
 use ograph_core::enrich::drain::Drain;
 use std::io::{BufRead, BufWriter, Write};
 
 fn main() -> anyhow::Result<()> {
-    let equal_words = match std::env::args().nth(1).as_deref() {
-        None => false,
-        Some("--equal-words") => true,
-        Some(other) => anyhow::bail!("unknown argument {other:?}; usage: drain_parse [--equal-words]"),
-    };
-    let mut drain = Drain::new(equal_words);
+    if let Some(other) = std::env::args().nth(1) {
+        anyhow::bail!("unknown argument {other:?}; usage: drain_parse < messages.txt");
+    }
+    let mut drain = Drain::default();
     let mut ids: Vec<Option<usize>> = Vec::new();
     let mut buf = Vec::new();
     let mut input = std::io::stdin().lock();
