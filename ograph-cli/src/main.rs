@@ -278,6 +278,15 @@ fn print_suspects(suspects: &[query::Suspect]) {
 }
 
 /// `st` with each `--set key=value` applied; a value that is not JSON is a string.
+fn print_unobserved(u: &query::Unobserved) {
+    for (kind, apps) in &u.unobserved {
+        println!("  no {kind} in the window from: {} (not observed, not healthy)", apps.join(", "));
+    }
+    if !u.silent.is_empty() {
+        println!("  no telemetry of any kind in the window from: {} (silent)", u.silent.join(", "));
+    }
+}
+
 fn with_sets(st: &correlate::Settings, set: &[String]) -> anyhow::Result<correlate::Settings> {
     let mut v = serde_json::to_value(st)?;
     for kv in set {
@@ -367,6 +376,7 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 if let Some(w) = &b.beyond_window {
                     println!("  {} more {} in the {} correlation looks back over; --window {} lists them", w.events, if w.events == 1 { "event" } else { "events" }, w.lookback, w.lookback);
                 }
+                print_unobserved(&b.observed);
             });
             Ok(found)
         }
@@ -429,6 +439,8 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 None => None,
             };
             let found = !a.apps.is_empty() || !suspects.is_empty();
+            let (app, t) = correlate::incident_anchor(&snap, &ids, i)?;
+            let observed = query::unobserved(&snap, &ids, app, t, st.window_s, st.depth)?;
             let human = |a: &correlate::Analysis| {
                 println!("{} on {} at {}: {} candidate events", ograph_core::vocab::compact(&a.incident), a.app, ograph_core::term::format_millis(a.at_ms), a.candidates);
                 for (k, r) in a.apps.iter().enumerate() {
@@ -467,8 +479,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 print_withheld(&a.withheld);
             };
             warn(&degraded);
-            print(json, &query::Chains { analysis: a, suspects, shift }, |c| {
+            print(json, &query::Chains { analysis: a, suspects, shift, observed }, |c| {
                 human(&c.analysis);
+                print_unobserved(&c.observed);
                 if !c.suspects.is_empty() {
                     println!("no application ranked from telemetry; these come from the dependency graph and recent commits, not from telemetry:");
                     print_suspects(&c.suspects);

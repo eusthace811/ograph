@@ -25,6 +25,7 @@ pub struct Config {
     pub correlation: Settings,
     pub verdict: VerdictPolicy,
     pub incidents: IncidentsSection,
+    pub output: Output,
     pub llm: Option<LlmSection>,
     /// How many days of removed facts `ograph compact` keeps for `--known-at` and `changes`.
     pub history_days: Option<u32>,
@@ -64,6 +65,17 @@ impl VerdictPolicy {
         }
         Ok(if given.is_empty() { vec!["(none given)".to_owned()] } else { given })
     }
+}
+
+/// What harvest writes and the questions show beyond the default.
+#[derive(Debug, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct Output {
+    /// Each metrics, logs and traces file writes one `ops:Coverage` per service, and `before` and
+    /// `chains` list the applications in scope each kind has no data for (`unobserved`) and those
+    /// no kind has (`silent`). Off by default: it failed its agent gate
+    /// (docs/evidence/precision.txt, coverage lane).
+    pub coverage: bool,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -206,6 +218,11 @@ impl Workspace {
         Ok(Self { root: root.to_owned(), dir, config, ontology, store })
     }
 
+    /// What the opt-in settings ask the telemetry enrichers to write.
+    pub fn also(&self) -> enrich::Also {
+        enrich::Also { coverage: self.config.output.coverage }
+    }
+
     pub fn history_days(&self) -> u32 {
         self.config.history_days.unwrap_or(HISTORY_DAYS)
     }
@@ -331,7 +348,7 @@ impl Workspace {
             if !naming {
                 apps = gateway::applications(&self.store.snapshot()?)?;
             }
-            let ctx = Ctx { root: &self.root, detect: &self.config.detect, llm: llm.as_ref(), ontology: &self.ontology, code: &code, merge: &self.config.incidents.merge, apps: &apps };
+            let ctx = Ctx { root: &self.root, detect: &self.config.detect, llm: llm.as_ref(), ontology: &self.ontology, code: &code, merge: &self.config.incidents.merge, apps: &apps, also: self.also() };
             let layer: Vec<&Source> = ran.iter().copied().filter(|s| gateway::NAMING_SOURCES.contains(&s.name()) == naming).collect();
             let batches = self.enrich(&layer, &graphs, &ctx)?;
             kept.extend(batches.iter().flat_map(|b| [b.graph(), b.quarantine_graph()]));
@@ -2164,5 +2181,48 @@ pub(crate) mod tests {
         std::fs::write(root.join("deployments.jsonl"), deploy("1.2", T - 600)).unwrap();
         harvest(&root, None);
         assert_eq!(rollback_of_ledger(&root, None), Some(Rollback::NoneKnown));
+    }
+
+    /// Metrics for checkout and payments-api and logs for checkout, around the incident.
+    fn coverage_fixture(name: &str, coverage: bool) -> PathBuf {
+        let rows: Vec<String> = std::iter::once("time,checkout_cpu,payments-api_cpu".to_owned()).chain((0..10).map(|k| format!("{},1,2", T - 500 + k * 30))).collect();
+        let logs = format!("{{\"ts\":{},\"service\":\"checkout\",\"message\":\"ok\"}}\n", T - 120);
+        let root = fixture(name, &[("metrics", "metrics.csv", &rows.join("\n")), ("logs", "logs.jsonl", &logs)]);
+        if coverage {
+            let config = root.join(".ograph/config.toml");
+            std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[output]\ncoverage = true\n").unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn with_coverage_on_before_names_what_no_telemetry_covers() {
+        let observed = |root: &Path| {
+            let ws = Workspace::open(root).unwrap();
+            let snap = ws.store.snapshot().unwrap();
+            crate::query::before(&snap, "INC-1", 600, 4, 1800).unwrap().observed
+        };
+        let off = coverage_fixture("coverage-off", false);
+        harvest(&off, None);
+        assert_eq!(observed(&off), crate::query::Unobserved::default());
+        assert!(sparql(&off, "SELECT ?c WHERE { ?c a ops:Coverage }").is_empty());
+        let on = coverage_fixture("coverage-on", true);
+        let out = harvest(&on, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        let got = observed(&on);
+        assert_eq!(got.unobserved.into_iter().collect::<Vec<_>>(), [("logs".to_owned(), vec!["ledger-db".to_owned(), "payments-api".to_owned()]), ("metrics".to_owned(), vec!["ledger-db".to_owned()])]);
+        assert_eq!(got.silent, ["ledger-db"]);
+        assert_eq!(violations(&on), 0);
+    }
+
+    #[test]
+    fn an_ontology_copy_without_coverage_gets_no_coverage_facts_and_no_quarantine() {
+        let root = coverage_fixture("coverage-old-ontology", true);
+        let ttl = root.join(".ograph/ontology.ttl");
+        let old: String = std::fs::read_to_string(&ttl).unwrap().lines().filter(|l| !l.starts_with("ops:Coverage ") && !l.starts_with("ops:coverageOf ")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(&ttl, old).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        assert!(sparql(&root, "SELECT ?c WHERE { ?c ops:telemetry ?k }").is_empty());
     }
 }

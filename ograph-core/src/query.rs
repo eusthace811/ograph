@@ -89,6 +89,61 @@ pub struct Before {
     /// rank a root that `before` does not list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beyond_window: Option<BeyondWindow>,
+    #[serde(flatten)]
+    pub observed: Unobserved,
+}
+
+/// What the telemetry in the store does not cover, from the `ops:Coverage` that
+/// `[output] coverage` writes. Empty without it.
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct Unobserved {
+    /// Per kind of telemetry the store holds, the applications of the scope it has no data for
+    /// in the window: no event from them there means not observed, not healthy.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub unobserved: std::collections::BTreeMap<String, Vec<String>>,
+    /// The applications of the scope no kind has data for in the window.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub silent: Vec<String>,
+}
+
+/// [`Unobserved`] for the applications `app` reaches within `depth` at `t` (Unix ms), over the
+/// `window_s` before it.
+pub fn unobserved(s: &Snapshot, ids: &Ids, app: Id, t: i64, window_s: i64, depth: usize) -> anyhow::Result<Unobserved> {
+    let mut out = Unobserved::default();
+    let (Some(class), Some(of), Some(kind), Some(start), Some(end)) = (s.iri(vocab::ops::COVERAGE)?, s.iri(vocab::ops::COVERAGE_OF)?, s.iri(vocab::ops::TELEMETRY)?, s.iri(vocab::ops::COVERED_FROM)?, s.iri(vocab::ops::COVERED_UNTIL)?) else { return Ok(out) };
+    let (from, to) = (t - window_s * 1000, t);
+    let mut covered: FxHashMap<Id, FxHashSet<String>> = FxHashMap::default();
+    let mut kinds: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for c in s.subjects(ids.ty, class)? {
+        let Some(k) = s.object(c, kind)?.and_then(|k| literal(s, k)) else { continue };
+        kinds.insert(k.clone());
+        let time = |p| s.object(c, p).ok().flatten().and_then(term::millis);
+        if let (Some(a), Some(f), Some(u)) = (s.object(c, of)?, time(start), time(end))
+            && f <= to
+            && u >= from
+        {
+            covered.entry(a).or_default().insert(k);
+        }
+    }
+    if kinds.is_empty() {
+        return Ok(out);
+    }
+    for a in correlate::downstream(s, ids, app, depth, Some(t))?.into_keys() {
+        let mine = covered.get(&a);
+        for k in &kinds {
+            if !mine.is_some_and(|c| c.contains(k)) {
+                out.unobserved.entry(k.clone()).or_default().push(app_name(s, ids, a));
+            }
+        }
+        if mine.is_none_or(|c| c.is_empty()) {
+            out.silent.push(app_name(s, ids, a));
+        }
+    }
+    for v in out.unobserved.values_mut() {
+        v.sort();
+    }
+    out.silent.sort();
+    Ok(out)
 }
 
 #[derive(Serialize)]
@@ -151,6 +206,7 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
         scope,
         withheld: correlate::withheld(s, &ids, app, depth, t)?,
         beyond_window,
+        observed: unobserved(s, &ids, app, t, window_s, depth)?,
         events: cands
             .iter()
             .rev()
@@ -2095,6 +2151,8 @@ pub struct Chains {
     pub suspects: Vec<Suspect>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shift: Option<RankShift>,
+    #[serde(flatten)]
+    pub observed: Unobserved,
 }
 
 /// At most this many mentions per `resolve` call, so an agent names what it needs, not a list.

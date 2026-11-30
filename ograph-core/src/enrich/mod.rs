@@ -212,6 +212,15 @@ pub struct Ctx<'a> {
     pub merge: &'a records::Merge,
     /// The catalog's applications as the naming sources of this harvest left them.
     pub apps: &'a [crate::gateway::KnownApp],
+    pub also: Also,
+}
+
+/// Facts beyond events that opt-in settings ask the telemetry enrichers to write. None is
+/// written by default.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Also {
+    /// `[output] coverage`: one `ops:Coverage` per service and file.
+    pub coverage: bool,
 }
 
 /// The files a source's enricher reads: for a catalog, the operations files ogrep reads; for
@@ -323,8 +332,8 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
                 bursts.push((out.len(), fired));
                 b
             }),
-            Source::Metrics { .. } => signals::metrics(&file, &key, ctx.detect),
-            Source::Traces { .. } => signals::traces(&file, &key, ctx.detect),
+            Source::Metrics { .. } => signals::metrics(&file, &key, ctx.detect, ctx.also),
+            Source::Traces { .. } => signals::traces(&file, &key, ctx.detect, ctx.also),
             Source::Discussions { actions, known_apps, .. } => discussions::harvest(&file, &key, ctx, *actions, *known_apps),
         };
         out.push(result.unwrap_or_else(|e| {
@@ -334,6 +343,11 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
         }));
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
+    if ctx.also.coverage && !ctx.ontology.is_class(crate::vocab::ops::COVERAGE) {
+        for b in &mut out {
+            b.facts.retain(|f| !signals::is_coverage(f.predicate.as_str(), &f.object));
+        }
+    }
     // A workspace whose ontology copy predates evt:runbook would quarantine every runbook link.
     if ctx.ontology.property(crate::vocab::evt::RUNBOOK).is_none() {
         for b in &mut out {
