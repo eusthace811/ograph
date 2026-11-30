@@ -314,3 +314,11 @@ documented setting, off by default, with its evidence (the precedent is `known_a
                  distractor 1 of 185; the mcp agent arm 42 of 105); `against` on chains (correct
                  and separates wrong rank 1, but Haiku agents lost runs, 54 against 56 of 60:
                  opt-in)
+
+rollback_to, checked beyond the alerts lane's 2 chains (2026-11-30). Every chain in the top 5
+whose root is a deployment, on both distractor suites and the demo, final build: rollback_to
+against the source's deployments.jsonl (the latest earlier deployment of the same application
+with another version). 11 known versions right, 0 wrong; 20 none_known right (no earlier
+version in the file), 0 wrong. All 31 are planted deploys of healthy applications ranked 2 to 5,
+so the field is correct but never on a right rank 1 here; it states a fact, not that rolling
+back is the fix.
