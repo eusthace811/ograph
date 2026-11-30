@@ -176,7 +176,10 @@ pub fn call(ws: &Workspace, method: &str, p: &Value) -> anyhow::Result<Value> {
             let mut a = query::chains(&snap, &ids, query::lookup(&snap, arg(p, "incident")?)?, &st, &mut Default::default())?;
             let (suspects, _) = ws.fallback_suspects(&snap, &a, arg(p, "incident")?, &st);
             a.keep(5);
-            if suspects.is_empty() { serde_json::to_value(a)? } else { serde_json::to_value(query::Chains { analysis: a, suspects, shift: None })? }
+            let i = query::lookup(&snap, arg(p, "incident")?)?;
+            let (app, t) = correlate::incident_anchor(&snap, &ids, i)?;
+            let observed = query::unobserved(&snap, &ids, app, t, st.window_s, st.depth)?;
+            serde_json::to_value(query::Chains { analysis: a, suspects, shift: None, observed })?
         }
         "suspects" => serde_json::to_value(ws.suspects(&snap, arg(p, "target")?, p.get("since").and_then(Value::as_str), &ws.config.correlation)?.0)?,
         "blast" => serde_json::to_value(query::blast(&snap, arg(p, "app")?, 8, p.get("at").and_then(|v| v.as_str()), &ws.config.correlation)?)?,

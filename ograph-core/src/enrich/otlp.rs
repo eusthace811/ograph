@@ -359,7 +359,7 @@ mod tests {
         ]});
         let path = std::env::temp_dir().join(format!("ograph-otlp-traces-{}.json", std::process::id()));
         std::fs::write(&path, req.to_string()).unwrap();
-        let b = super::super::signals::traces(&path, "t.json", &super::super::Detect::default()).unwrap();
+        let b = super::super::signals::traces(&path, "t.json", &super::super::Detect::default(), super::super::Also::default()).unwrap();
         let _ = std::fs::remove_file(&path);
         let signals: Vec<(String, String)> = b
             .facts

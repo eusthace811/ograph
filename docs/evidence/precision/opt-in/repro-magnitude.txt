@@ -1,0 +1,19 @@
+# magnitude: per case against the earlier after-breadth run (target/prec/dev/*-mag2.json); default dev stores against the baseline
+== re2ob default vs base
+30 cases in both (60 in one only): rank 1 differs 0, top 5 differs 0
+== re2ob magnitude vs earlier after-breadth run (mag2)
+30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+== re2ss default vs base
+30 cases in both (60 in one only): rank 1 differs 0, top 5 differs 0
+== re2ss magnitude vs earlier after-breadth run (mag2)
+30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+== re2tt default vs base
+30 cases in both (60 in one only): rank 1 differs 0, top 5 differs 0
+== re2tt magnitude vs earlier after-breadth run (mag2)
+  c-78faf393b2: ['ts-travel-service', 'ts-train-mongo', 'ts-train-service', 'ts-admin-travel-service', 'ts-seat-service'] vs ['ts-travel-service', 'ts-admin-travel-service', 'ts-train-mongo', 'ts-train-service', 'ts-seat-service']
+  c-7bf780462a: ['ts-order-service', 'ts-seat-service', 'ts-train-service', 'ts-route-service', 'ts-ticketinfo-service'] vs ['ts-order-service', 'ts-seat-service', 'ts-train-service', 'ts-ticketinfo-service', 'ts-route-service']
+30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 2
+== dist-dev default vs base
+35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+== dist-dev magnitude vs earlier after-breadth run (mag2)
+35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0

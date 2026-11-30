@@ -1,0 +1,17 @@
+== re2ob
+  newly right: c-d7fc5dfaee currencyservice loss rep 1 (base rank 1 ['cartservice'], new ['currencyservice'])
+n 30  base 28/30 = 0.933  new 29/30 = 0.967  newly right 1  newly wrong 0  sign p 1.0000
+== re2ss
+  newly right: c-eb5e486acd user cpu rep 1 (base rank 1 ['catalogue'], new ['user'])
+  newly wrong: c-ea3b93d48f catalogue cpu rep 1 (base rank 1 ['catalogue'], new ['user'])
+n 30  base 25/30 = 0.833  new 25/30 = 0.833  newly right 1  newly wrong 1  sign p 1.0000
+== re2tt
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+n 30  base 16/30 = 0.533  new 19/30 = 0.633  newly right 3  newly wrong 0  sign p 0.2500
+== dist-dev
+  newly wrong: x-83380af210 match-kv latency rep 1 (base rank 1 ['match-kv'], new ['chat-relay'])
+  newly wrong: x-8aa1cee0a3 media-meta-db pool rep 1 (base rank 1 ['media-meta-db'], new ['watch-web'])
+  newly wrong: x-daeb5e1dd1 emr-db disk rep 1 (base rank 1 ['emr-db'], new ['appointment-api'])
+n 35  base 31/35 = 0.886  new 28/35 = 0.800  newly right 0  newly wrong 3  sign p 0.2500

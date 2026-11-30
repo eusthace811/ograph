@@ -9,7 +9,8 @@ parsers' EventTemplate column. GA_id and FGA_id group by Drain template index in
 what ograph keys a log event on. See docs/evidence/precision/loghub.txt.
 
 Usage: python3 -I scripts/eval/loghub_eval.py --bin target/release/drain_parse \
-           --data data/loghub2/full [--datasets Apache,HDFS] [--examples DIR]
+           --data data/loghub2/full [--datasets Apache,HDFS] [--examples DIR] [--equal-words]
+--equal-words parses as `[detect] drain_equal_words = true` does (D1 of loghub.txt).
 """
 
 import argparse
@@ -81,7 +82,7 @@ def run_dataset(name, data, binary, examples):
         tmp.write("\n".join(contents))
         tmp.write("\n")
     try:
-        out = subprocess.run([binary], stdin=open(tmp.name, "rb"), capture_output=True, check=True).stdout
+        out = subprocess.run(binary, stdin=open(tmp.name, "rb"), capture_output=True, check=True).stdout
     finally:
         os.unlink(tmp.name)
     ids, texts = [], []
@@ -258,14 +259,16 @@ def main():
     ap.add_argument("--datasets", default=",".join(DATASETS))
     ap.add_argument("--examples")
     ap.add_argument("--json")
+    ap.add_argument("--equal-words", action="store_true")
     args = ap.parse_args()
+    cmd = [args.bin] + (["--equal-words"] if args.equal_words else [])
     if args.examples:
         os.makedirs(args.examples, exist_ok=True)
     rows = []
     cols = ["GA", "FGA", "PA", "FTA", "PA_tok", "GA_id", "FGA_id", "merged_lines", "split_lines"]
     print("dataset\tlines\tgt_tpl\tparsed_tpl\t" + "\t".join(cols), flush=True)
     for name in args.datasets.split(","):
-        r = run_dataset(name, args.data, args.bin, args.examples)
+        r = run_dataset(name, args.data, cmd, args.examples)
         rows.append(r)
         print(f"{name}\t{r['lines']}\t{r['gt_templates']}\t{r['parsed_templates']}\t"
               + "\t".join(f"{r[c]:.3f}" for c in cols), flush=True)

@@ -1,0 +1,3 @@
+# spectrum: rank 1 of tie_break = "spectrum" (fresh harvest) against precision_spectrum.py's choice on the default stores, rep 1
+re2tt 30 cases; rank 1 equal 30 ; differ []
+re2ob 30 cases; rank 1 equal 29 ; differ [('c-54eaff8bb0', 'recommendationservice', 'frontend')]

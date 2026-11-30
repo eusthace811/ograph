@@ -1,0 +1,28 @@
+== re2ob
+default:   30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+magnitude: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+spectrum: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+sev2: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+callgap: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+coverage: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+== re2ss
+default:   30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+magnitude: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+spectrum: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+sev2: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+callgap: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+coverage: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+== re2tt
+default:   30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+magnitude: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+spectrum: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+sev2: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+callgap: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+coverage: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+== dist-dev
+default:   35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+magnitude: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+spectrum: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+sev2: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+callgap: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+coverage: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0

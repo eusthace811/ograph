@@ -300,6 +300,20 @@ fn a_burst_of_a_new_message_is_one_event_and_the_detector_can_be_turned_off() {
     assert_eq!(signals(&short), ["LOG_ERROR"]);
 }
 
+#[test]
+fn a_new_message_takes_the_severity_the_detect_settings_give() {
+    let severity = |root: &Path| values(root, "SELECT ?s WHERE { ?e evt:signal \"LOG_NEW\" ; evt:severity ?s }");
+    let default = workspace("log-new-sev4", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &first_lines(2))]);
+    harvest(&default);
+    assert_eq!(severity(&default), ["SEV4"]);
+    let raised = workspace("log-new-sev2", &format!("{CATALOG}{LOGS}"), &[("logs.jsonl", &first_lines(2))]);
+    let config = std::fs::read_to_string(raised.join(".ograph/config.toml")).unwrap();
+    std::fs::write(raised.join(".ograph/config.toml"), format!("{config}[detect]\nlog_new_severity = \"SEV2\"\n")).unwrap();
+    harvest(&raised);
+    assert_eq!(severity(&raised), ["SEV2"]);
+    assert_eq!(violations(&raised), 0);
+}
+
 const DEPLOYS: &str = "[[source]]\nkind = \"deployments\"\npath = \"deployments.jsonl\"\n";
 
 fn deployments() -> String {
@@ -505,7 +519,7 @@ fn chains_falls_back_to_suspects_only_when_nothing_ranks_and_code_is_configured(
         let ids = ograph_core::correlate::Ids::new(&snap).unwrap();
         let analysis = ograph_core::query::chains(&snap, &ids, ograph_core::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation, &mut Default::default()).unwrap();
         let (found, _) = ws.fallback_suspects(&snap, &analysis, "INC-1", &ws.config.correlation);
-        (analysis.apps.len(), serde_json::to_value(ograph_core::query::Chains { analysis, suspects: found, shift: None }).unwrap())
+        (analysis.apps.len(), serde_json::to_value(ograph_core::query::Chains { analysis, suspects: found, shift: None, observed: Default::default() }).unwrap())
     };
     // A commit twelve minutes before is a candidate, but alone it is too weak to rank.
     let quiet = workspace("fallback", &format!("{CATALOG}{CODE}"), &[]);
