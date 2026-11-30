@@ -1,0 +1,20 @@
+== def
+n 30  base 16/30 = 0.533  new 16/30 = 0.533  newly right 0  newly wrong 0  sign p 1.0000
+== m
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+n 30  base 16/30 = 0.533  new 19/30 = 0.633  newly right 3  newly wrong 0  sign p 0.2500
+== g
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-2b828164cf ts-train-service delay rep 1 (base rank 1 ['ts-travel2-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-dcfca094a2 ts-order-service socket rep 1 (base rank 1 ['ts-security-service'], new ['ts-order-service'])
+n 30  base 16/30 = 0.533  new 20/30 = 0.667  newly right 4  newly wrong 0  sign p 0.1250
+== mg
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-2b828164cf ts-train-service delay rep 1 (base rank 1 ['ts-travel2-service'], new ['ts-train-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-dcfca094a2 ts-order-service socket rep 1 (base rank 1 ['ts-security-service'], new ['ts-order-service'])
+n 30  base 16/30 = 0.533  new 21/30 = 0.700  newly right 5  newly wrong 0  sign p 0.0625

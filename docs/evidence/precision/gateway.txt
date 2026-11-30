@@ -89,3 +89,19 @@ the result is opt-in, the default build must equal the baseline in rank 1 and to
 suite and the setting enters Settings::hash only when set.
 
 Results are appended below this line, unedited above.
+
+CHOICE ON DEV (2026-11-30), before any held-out case was scored with a candidate.
+Build: this branch with M and G restored and scoped (target/gw/cand-ograph). RE2-TT rep 1, 30
+cases, against target/prec/base/re2tt.json (scripts/eval/gateway_dev.sh; gateway/dev-flips.txt):
+  default (no setting)  16 -> 16, 0 right 0 wrong (the restored code changes nothing unset)
+  M                     16 -> 19, 3 right 0 wrong (net +3)
+  G                     16 -> 20, 4 right 0 wrong (net +4)
+  MG                    16 -> 21, 5 right 0 wrong (net +5)
+Chosen: MG, the most net flips under the rule above. Its newly right cases are the union of M's
+and G's (c-1d7171dd93, c-2b828164cf, c-b22c4e1832, c-be71b41b30, c-dcfca094a2); every one was a
+caller or a sibling of the faulty service winning the tie.
+Held-out pool for MG, fixed by the gate: RE2-TT reps 2-3 (60) and RE3-TT (30), 90 cases.
+RE1-TT has no traces, so MG acts there as M; it is scored and reported under rule 2, not pooled.
+How it is scored: fresh harvest with [detect] call_gap = true written into each case's
+config.toml (opt_in_dev.py), then chains with --set tie_break=magnitude; flips.py against the
+baseline build's fresh run.
