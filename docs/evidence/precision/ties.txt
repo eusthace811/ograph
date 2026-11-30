@@ -1,0 +1,78 @@
+Ties lane: the chain-rank tie-break (part A) and a "nothing broke" signal (part B).
+Branch lane-ties from precision-ideas 9757f7f. 2026-11-30.
+This section was written and committed before any candidate was built or measured.
+
+Why. OpenRCA (precision/openrca.txt) ties chain rank 1 on exact score in 44% to 96% of cases,
+and among tied roots of equal breadth the earliest onset wins (correlate.rs). SREGym's 2
+no-fault runs rank a cause at 0.88 to 0.90 and placebo.txt finds confident chains at most
+moments when nothing broke.
+
+Data shape.
+  Part A. Settings gains `tie_break`, an enum serialized snake_case. Its default, `earliest`,
+  is today's order and is left out of the serialized settings, so Settings::hash, chain ids and
+  corr:settings of a default run do not change. The other lane that adds
+  `magnitude` and `spectrum` uses the same name and enum; this lane adds `latest` and `entry`.
+  The key replaced is the third key of the chain-mode sort, after score and breadth:
+    earliest  root onset ascending (today)
+    latest    root onset descending
+    entry     |root onset - e0| ascending, e0 the earliest candidate event on the incident's
+              own application in the window, or the incident's time when it has none; then
+              root onset ascending
+  The `explains` reordering runs after it as it does now. Propagation mode is untouched.
+  "Onset nearest the incident's detection" is not a separate candidate: with after_s = 0 (the
+  default, and every suite here) no root starts after the incident, so nearest is latest.
+  Part B. Analysis gains `fresh_confidence`: the highest confidence among the ranked
+  applications' chains whose root is not marked `chronic` (after mark_chronic, before --top
+  cuts the list), 0 when there is none. It is a field; it changes no ranking. Its reading: a
+  rank-1 confidence well above fresh_confidence says the strongest chain starts on background.
+
+Part A gate.
+  Split, fixed now by dates, before any result is looked at.
+    OpenRCA: per system, the distinct failure dates (UTC+8) in ascending order; the 1st, 3rd,
+    5th ... are dev, the 2nd, 4th ... held.
+      bank       dev 03-04 03-07 03-10 03-23 03-25 (81 cases)  held 03-06 03-09 03-12 03-24 (55)
+      telecom    dev 04-11 05-23 05-25 05-27 05-29 05-31 (30)  held 05-22 05-24 05-26 05-28 05-30 (21)
+      cloudbed-1 dev 03-20 (33)                                held 03-21 (37)
+      cloudbed-2 dev 03-20 (32)                                held 03-21 (46)
+    ITBench (first-alert export): even scenario numbers, the k8s lane's held half, 14 cases,
+    scored once with the chosen candidate. The odd half is not used.
+    SREGym: the 7 fault cases, held.
+  Dev: OpenRCA dev days (176), RCAEval rep 1 of all 9 suites (270), distractors seed 2026 (35).
+  Reference: this branch's default build on the same stores (only the ranking differs:
+  `rcaeval_score.py --reuse --set tie_break=X`). Right means chain rank 1 equals the label root.
+  Choice on dev: the candidate with the larger pooled (newly right - newly wrong); a tie goes to
+  `latest`. Only that one is scored on held.
+  Pass (both):
+    1. Pooled held (OpenRCA held 159 + ITBench even 14 + SREGym 7 = 180): newly right >
+       newly wrong and the exact two-sided sign test p < 0.05.
+    2. Every RCAEval suite (9) and both distractor suites, fresh harvest (precision_run.sh)
+       with the setting on, flips.py against target/prec/base: newly wrong <= newly right on
+       each.
+  If it passes, it becomes the default (docs, REFERENCE and README numbers). If it fails, it
+  ships as an opt-in value, off by default.
+
+Part B gate.
+  No-fault moments: placebo.py's 4 placebo moments per case on RCAEval RE2-OB (90 cases) and
+  distractors seed 2026 (35), both already read by the placebo lane; the same on distractors
+  seed 31415 (150 cases, 600 moments, never run as placebo); SREGym's 2 no-fault cases.
+  Fault moments: every labelled fault case at its own incident: 9 RCAEval suites, both
+  distractor suites, OpenRCA (335), ITBench first-alert (33), SREGym (7).
+  Scores per moment from `chains INC --json --top 5`: conf = rank 1's chain confidence (0 if
+  nothing ranks), S = fresh_confidence. AUROC of each for fault against no-fault (ties count
+  one half).
+  Pass (all):
+    1. Pooled: AUROC(S) > AUROC(conf), and a paired bootstrap of the difference (2000
+       resamples within each class, seed 1) has its 2.5th percentile above 0.
+    2. Fresh part (no-fault: distractor seed 31415 placebo and SREGym; fault: distractor seed
+       31415, OpenRCA, ITBench, SREGym): AUROC(S) > AUROC(conf).
+    3. No ranking changes: precision_run.sh flips 0 and top 5 identical on every suite.
+  Pass: ships as a field. Fail: the field is not shipped by default (opt-in or reverted, said
+  in RESULT).
+
+Regression checks (both parts): the common ones (precision_run.sh with JOBS=4 and flips.py on
+every suite with default settings: rank 1 and top 5 identical to target/prec/base; cargo test
+and clippy clean; the demo's chains and before JSON identical but for fresh_confidence, chain
+ids unchanged, INC-5377 ranks ledger-db first).
+
+Scripts: scripts/eval/ties_mirror.py (mirror a suite, fix its catalog path, keep one split),
+scripts/eval/ties_auroc.py (part B). Results are appended below; nothing above is edited.
