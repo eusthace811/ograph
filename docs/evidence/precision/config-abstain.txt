@@ -113,3 +113,65 @@ Part 2, threshold chosen on dev (2026-11-30), before any held moment was scored.
   (neighbours 0.9467: 0.8629, 0.9476: 0.8618). On dev it flags 789/908 no-fault moments, 32/227
   fault moments, and 24/182 fault moments whose rank 1 is right (13%, above the 5% the held
   rule allows; recorded here, the rule is not changed).
+
+RESULT (2026-11-30). Part 1 PASSES: config values and valid time ship. Part 2 FAILS: the flag
+ships opt-in, `[correlation] abstain = true`, off by default. Binary: this branch at cab12c9,
+release.
+
+Part 1.
+  1a. config_gate.py, suites generated with --config-history (without the flag, seed 2026
+      matches SHA256SUMS on every file and seed 31415 is identical to the suite generated
+      before the flag existed):
+        seed 2026, 35 incidents: 293 CONFIG_CHANGE rows (258 with a value); previous stated
+          117, from an earlier change 89; 116 in-effect entries (86 after an earlier change of
+          the key); 0 differences.
+        seed 31415, 150 incidents: 1,277 rows (1,127 with a value); previous stated 471, from
+          an earlier change 438; 505 in-effect entries (371 superseding one); 0 differences.
+      Pooled: stated 588, earlier_change 527, both above 100 (seed 2026 alone has 89 of the
+      second kind; the gate did not say per suite, so this is reported, not counted as a miss).
+  1b. Demo as committed: 4 incidents, 2 rows (no values), 2 in-effect entries (INC-5377:
+      auth-service fast_auth and ledger-db max_connections, no value), 0 differences.
+  1c. workspace tests each_config_change_holds_until_the_next_change_of_its_key (does not
+      compile on the baseline: no `config`, no `Previous`) and
+      a_workspace_whose_ontology_predates_config_values_harvests_changes_without_them (0
+      quarantined, 7 changes, no configValue).
+
+Part 2, held, scored once (abstain_gate.py held, threshold 0.9472; the binary's flag equals
+fresh < threshold on all 3,047 moments; placebo checks hold: 0 answers cite an event at or
+after the injection, real AC@1 RCAEval reps 2-3 300/384, distractors 143/150):
+  | part                 | no-fault flagged | fault flagged | right rank 1 flagged |
+  | distractors 31415    | 561/600          | 0/150         | 0/143                |
+  | RCAEval reps 2-3 (9) | 1300/1536        | 67/384        | 44/300               |
+  | OpenRCA (4 systems)  | -                | 7/335         | 3/39                 |
+  | ITBench first-alert  | -                | 30/33         | 2/2                  |
+  | SREGym faults        | -                | 0/7           | 0/3                  |
+  | SREGym no-fault      | 2/2              | -             | -                    |
+  Rule 1: 1,863/2,138 = 0.871 no-fault moments flagged. PASS.
+  Rule 2: 49/487 = 0.101 right rank 1 flagged, above 0.05. FAIL.
+  Per RCAEval suite, right rank 1 flagged: re1ob 13/42, re1ss 3/46, re1tt 7/29, re2ob 2/56,
+  re2ss 4/51, re2tt 6/39, re3ob 6/15, re3ss 3/14, re3tt 0/8. Dev predicted it (24/182 = 13%).
+  Reading (an inference): many right answers on RCAEval score just under 0.95, the same band
+  as placebo chains on detector warm-up, so no single cut on fresh_confidence separates them
+  at 5%; on the demo INC-5377's right answer (0.944) would be flagged.
+
+Regression checks: PASS.
+  - precision_run.sh JOBS=4 (target/prec/cand), flips.py against target/prec/base: newly right
+    0, newly wrong 0, top 5 identical on all 11 suites (920 cases).
+  - cargo test --workspace --release: 229 passed; clippy --all-targets --release: no warnings.
+  - Demo: chains and before --json of all 4 incidents equal to target/base/ograph but for
+    fresh_confidence and rollback_to (already on precision-ideas); chain ids equal; Settings
+    hash of the default acc6db9e3b963105 (test); INC-5377 ranks ledger-db first (0.944).
+
+Judgement calls.
+  - The key stays in evt:summary; no evt:configKey, so no existing fact changes.
+  - A stated old value wins over the store's earlier change: it is the change's own record of
+    that transition, and the store can miss a change in between.
+  - A later change without a value supersedes an earlier value (why lists the key without
+    `value`) rather than letting a stale value stand.
+  - why INC, not blast --at INC: blast lists callers; the config that can explain an incident
+    sits on what its application depends on. why gains --known-at.
+  - Dev and held placebo rows came from placebo.py with --reps (added); held RCAEval excludes
+    reps 4 and up as the gate said.
+  - REFERENCE.md's chains row on precision-ideas had the fresh_confidence and against
+    sentences interleaved character by character (a merge artefact); this branch restores both
+    from 082cb13 and 118b993 while adding the abstain sentence.
