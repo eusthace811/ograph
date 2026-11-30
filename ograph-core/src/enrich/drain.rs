@@ -156,10 +156,6 @@ pub struct Drain {
     /// compares integers instead of strings.
     ids: Vec<Vec<u32>>,
     vocab: FxHashMap<String, u32>,
-    /// Similarity counts equal words only, as Drain and Drain3 do, and a masked position agrees
-    /// with nothing, except that a line equal to a template at every position still joins it.
-    /// Off by default: it failed its Loghub-2.0 gate (docs/evidence/precision/loghub.txt, D1).
-    equal_words: bool,
 }
 
 const MASKED: u32 = u32::MAX;
@@ -191,10 +187,6 @@ impl LineToken<'_> {
 }
 
 impl Drain {
-    pub fn new(equal_words: bool) -> Self {
-        Self { equal_words, ..Self::default() }
-    }
-
     /// Adds a line and returns the index of the template it joined or created, or `None` for
     /// a blank line.
     pub fn add(&mut self, line: &str) -> Option<usize> {
@@ -235,9 +227,8 @@ impl Drain {
             .iter()
             .filter_map(|&i| {
                 let t = &self.ids[i];
-                let same = t.iter().zip(&line).filter(|(a, b)| a == b && !(self.equal_words && **a == MASKED)).count();
-                let joins = same as f64 / tokens.len() as f64 >= SIMILARITY || (self.equal_words && *t == line);
-                joins.then(|| {
+                let same = t.iter().zip(&line).filter(|(a, b)| a == b).count();
+                (same as f64 / tokens.len() as f64 >= SIMILARITY).then(|| {
                     let wild = t.iter().filter(|a| **a == GENERALISED).count();
                     (same, wild, i)
                 })
@@ -288,20 +279,6 @@ mod tests {
         assert_eq!(a, b);
         assert_ne!(a, c);
         assert_eq!(d.templates[a.unwrap()].text(), "<*> open through proxy proxy.cse.cuhk.edu.hk:5070 HTTPS");
-    }
-
-    #[test]
-    fn with_equal_words_a_masked_position_agrees_with_nothing() {
-        let lines = ["took 12ms for 4 rows", "took 13ms for 9 cols", "id 1234 5678 9012", "id 1234 5678 9012"];
-        let groups = |equal_words: bool| {
-            let mut d = Drain::new(equal_words);
-            lines.iter().map(|l| d.add(l).unwrap()).collect::<Vec<_>>()
-        };
-        // Masked values count as agreeing: two of five positions differ, so the lines join.
-        assert_eq!(groups(false), [0, 0, 1, 1]);
-        // Equal words only: `took` and `for` are two of five. A line equal at every position
-        // still joins, though it holds one word.
-        assert_eq!(groups(true), [0, 1, 2, 2]);
     }
 
     #[test]

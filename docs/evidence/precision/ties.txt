@@ -152,3 +152,5 @@ mirrors only; precision_run.sh gained SET=key=value for rule 2.
 Reproduce: target/ties/{dev,held,partb,rule2}.sh in the lane worktree (not committed: they
 name local stores); the commands are scripts/eval/ties_mirror.py, rcaeval_score.py --reuse
 --set tie_break=X, flips.py, placebo.py --out, ties_auroc.py.
+
+REMOVED (2026-11-30, lane-prune): tie_break = "entry" was removed from the product ("latest" stays opt-in); this evidence stays as the record.

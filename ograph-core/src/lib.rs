@@ -9,7 +9,6 @@ pub mod ontology;
 pub mod enrich;
 pub mod llm;
 pub mod correlate;
-pub mod spectrum;
 pub mod coverage;
 pub mod query;
 pub mod workspace;

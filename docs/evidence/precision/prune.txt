@@ -30,3 +30,30 @@ Checks (pass rule: all hold).
   4. cargo test --workspace --release and cargo clippy --workspace --all-targets --release clean.
   5. Kept settings behave: --set tie_break=latest reproduces ties.txt's dev numbers on one suite;
      k8s_events tests pass; --set against=true still lists against items.
+
+RESULT (2026-11-30). PASS. Binary: this branch, release (target/cand/ograph).
+  1. Config refusal: Workspace::open on a config.toml naming any removed setting fails with the
+     name in backticks (tests/code.rs a_config_naming_a_removed_setting_is_refused_with_its_name:
+     log_new_severity, call_gap, drain_equal_words, abstain, tie_break spectrum/magnitude/entry,
+     and [output], since the section held only coverage). The CLI prints e.g.
+       config.toml: TOML parse error at line 53 ... [output] ... unknown field `output`,
+       expected one of `source`, `detect`, ...
+     and --set abstain=true gives "--set: no setting abstain"; --set tie_break=spectrum gives
+     "unknown variant `spectrum`, expected `earliest` or `latest`".
+  2. precision_run.sh JOBS=5, fresh harvest, target/prec/cand, against target/prec/base:
+     rank 1 differ 0 and top 5 differ 0 on all 11 suites (920 cases); flips.py newly right 0,
+     newly wrong 0 on each.
+  3. Demo: chains and before --json identical to precision-ideas 6edb714's build for all 4
+     incidents (8 comparisons, 0 differences), so chain ids are unchanged; INC-5377 ranks
+     ledger-db first.
+  4. cargo test --workspace --release: all pass (177 lib, 28 code, 14, 1, 1). One run hit
+     workspace::tests::known_at_accepts_the_second_the_history_starts_in, which passed on three
+     reruns and the next full run: a timing flake in code this lane does not touch.
+     cargo clippy --workspace --all-targets --release: no warnings.
+  5. Kept settings: --reuse --set tie_break=latest on dist-dev gives newly right 0, newly wrong 3,
+     ties.txt's dev distractor row (0 / 3). kube tests pass (5). chains INC-5377 --set
+     against=true on the demo lists 3 against items (payments-api 1, checkout 2).
+Net change, product code, ontology and examples: 67 insertions, 781 deletions (-714).
+With REFERENCE.md and the evidence notes: 77 insertions, 796 deletions (-719).
+Not edited (coordinator or skill files): docs/evidence/precision.txt still describes arms A-D
+and the coverage lane as opt-in settings.

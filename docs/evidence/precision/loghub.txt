@@ -189,3 +189,5 @@ Findings.
 No ograph code was changed. Findings 1 to 3 are each a change to drain.rs with its own risk to
 correlation; judging one would need the RCAEval and distractor gates in
 docs/evidence/log-templates.txt as well as this benchmark.
+
+REMOVED (2026-11-30, lane-prune): [detect] drain_equal_words (D1) and drain_parse --equal-words were removed from the product; this evidence stays as the record.

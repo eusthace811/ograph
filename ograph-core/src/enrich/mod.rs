@@ -146,40 +146,6 @@ pub struct Detect {
     pub trace_slow_factor: f64,
     /// Metric names (substrings) where a drop is as anomalous as a rise, such as throughput.
     pub two_sided: Vec<String>,
-    /// The severity of a first-seen log message (`LOG_NEW`). SEV4 by default: SEV2 moved no
-    /// rank 1 on 540 held-out cases (docs/evidence/precision.txt, arm B).
-    pub log_new_severity: Severity,
-    /// Per callee, the median of parent span duration minus the callee's span duration per 10 s,
-    /// through the metric detector, as `METRIC_ANOMALY` with metric `call_gap`. Off by default:
-    /// it fired no episode on the cases it was built for (docs/evidence/precision.txt, arm D).
-    pub call_gap: bool,
-    /// Drain similarity counts equal words only ([`drain::Drain::new`]). Off by default: it
-    /// failed its Loghub-2.0 gate (docs/evidence/precision/loghub.txt, D1).
-    pub drain_equal_words: bool,
-}
-
-/// A severity class as the enrichers write it.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-pub enum Severity {
-    #[serde(rename = "SEV1")]
-    Sev1,
-    #[serde(rename = "SEV2")]
-    Sev2,
-    #[serde(rename = "SEV3")]
-    Sev3,
-    #[serde(rename = "SEV4")]
-    Sev4,
-}
-
-impl Severity {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Severity::Sev1 => "SEV1",
-            Severity::Sev2 => "SEV2",
-            Severity::Sev3 => "SEV3",
-            Severity::Sev4 => "SEV4",
-        }
-    }
 }
 
 impl Default for Detect {
@@ -195,9 +161,6 @@ impl Default for Detect {
             trace_error_rate: 0.05,
             trace_slow_factor: 2.0,
             two_sided: vec!["workload".into(), "throughput".into(), "requests".into()],
-            log_new_severity: Severity::Sev4,
-            call_gap: false,
-            drain_equal_words: false,
         }
     }
 }
@@ -212,18 +175,6 @@ pub struct Ctx<'a> {
     pub merge: &'a records::Merge,
     /// The catalog's applications as the naming sources of this harvest left them.
     pub apps: &'a [crate::gateway::KnownApp],
-    pub also: Also,
-}
-
-/// Facts beyond events that opt-in settings ask the telemetry enrichers to write. None is
-/// written by default.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Also {
-    /// `[output] coverage`: one `ops:Coverage` per service and file.
-    pub coverage: bool,
-    /// `[correlation] tie_break = "spectrum"`: one `ops:TraceProfile` per traces file and per
-    /// service in it.
-    pub trace_profile: bool,
 }
 
 /// The files a source's enricher reads: for a catalog, the operations files ogrep reads; for
@@ -335,8 +286,8 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
                 bursts.push((out.len(), fired));
                 b
             }),
-            Source::Metrics { .. } => signals::metrics(&file, &key, ctx.detect, ctx.also),
-            Source::Traces { .. } => signals::traces(&file, &key, ctx.detect, ctx.also),
+            Source::Metrics { .. } => signals::metrics(&file, &key, ctx.detect),
+            Source::Traces { .. } => signals::traces(&file, &key, ctx.detect),
             Source::Discussions { actions, known_apps, .. } => discussions::harvest(&file, &key, ctx, *actions, *known_apps),
         };
         out.push(result.unwrap_or_else(|e| {
@@ -346,16 +297,6 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
         }));
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
-    if ctx.also.coverage && !ctx.ontology.is_class(crate::vocab::ops::COVERAGE) {
-        for b in &mut out {
-            b.facts.retain(|f| !signals::is_coverage(f.predicate.as_str(), &f.object));
-        }
-    }
-    if ctx.also.trace_profile && !ctx.ontology.is_class(crate::vocab::ops::TRACE_PROFILE) {
-        for b in &mut out {
-            b.facts.retain(|f| !signals::is_trace_profile(f.predicate.as_str(), &f.object));
-        }
-    }
     // A workspace whose ontology copy predates one of these terms would quarantine every fact
     // that uses it.
     let unknown: Vec<&str> = [crate::vocab::evt::RUNBOOK, crate::vocab::evt::CONFIG_VALUE, crate::vocab::evt::PREVIOUS_VALUE].into_iter().filter(|p| ctx.ontology.property(p).is_none()).collect();
