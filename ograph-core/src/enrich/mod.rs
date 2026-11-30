@@ -310,6 +310,19 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
             b.facts.retain(|f| !unknown.contains(&f.predicate.as_str()));
         }
     }
+    if !ctx.ontology.is_class(crate::vocab::ops::OWNERSHIP) {
+        for b in &mut out {
+            let before = b.facts.len();
+            b.facts.retain(|f| {
+                let p = f.predicate.as_str();
+                let typed = p == crate::vocab::RDF_TYPE && matches!(&f.object, crate::model::Object::Entity(crate::model::EntityRef::Known(c)) if c.as_str() == crate::vocab::ops::OWNERSHIP);
+                !typed && ![crate::vocab::ops::OWNERSHIP_OF, crate::vocab::ops::OWNER_TEAM, crate::vocab::ops::OWNED_SINCE].contains(&p)
+            });
+            if b.facts.len() < before {
+                b.left_out.push("ownership rows with a since: the workspace ontology has no ops:Ownership; copy the current ontology.ttl and shapes.ttl into .ograph/ to read them".into());
+            }
+        }
+    }
     out
 }
 

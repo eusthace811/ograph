@@ -515,7 +515,7 @@ pub fn ownership(path: &Path, key: &str) -> anyhow::Result<Batch> {
         let Some(a) = str_field(r, &["app", "service"]) else { continue };
         let subject = EntityRef::Provisional { class: ops::APPLICATION, name: a.to_owned() };
         if let Some(team) = str_field(r, &["team", "owner"]) {
-            let since = r.get("since").map(|v| parse_time(v).ok_or(()));
+            let since = r.get("since").filter(|v| !v.is_null()).map(|v| parse_time(v).ok_or(()));
             if let Some(Err(())) = since {
                 undated += 1;
             } else {

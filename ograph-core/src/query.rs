@@ -318,7 +318,7 @@ pub fn owner_at(s: &Snapshot, ids: &Ids, app: Id, at: Option<i64>) -> anyhow::Re
         let mut best: Option<(i64, Id)> = None;
         for o in s.subjects(of, app)? {
             let (Some(t), Some(tm)) = (s.object(o, since)?.and_then(term::millis), s.object(o, team)?) else { continue };
-            if at.is_none_or(|at| t <= at) && best.is_none_or(|(b, bt)| (t, tm) > (b, bt)) {
+            if t <= at.unwrap_or_else(crate::store::now_ms) && best.is_none_or(|(b, bt)| (t, tm) > (b, bt)) {
                 best = Some((t, tm));
             }
         }
@@ -728,12 +728,8 @@ pub fn similar(s: &Snapshot, incident: &str, st: &Settings, limit: usize, sigs: 
         let mut roots: Vec<Id> = causes.iter().map(|&e| cause_app(s, &ids, e)).collect::<anyhow::Result<Vec<_>>>()?.into_iter().flatten().collect();
         roots.sort_unstable();
         roots.dedup();
-        let changed_since = if roots.is_empty() {
-            None
-        } else {
-            let ended = resolved_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(term::millis).unwrap_or(at + st.window_s * 1000);
-            Some(changes_on(s, &ids, &roots, ended, opened)?)
-        };
+        let ended = resolved_p.and_then(|p| s.object(other, p).ok().flatten()).and_then(term::millis).unwrap_or(at + st.window_s * 1000);
+        let changed_since = if roots.is_empty() || ended >= opened { None } else { Some(changes_on(s, &ids, &roots, ended, opened)?) };
         let mut ruled_out: Vec<RuledOut> = judged_roots(s, other)?.into_iter().filter(|v| !v.accepted).map(|v| RuledOut { app: v.app.map(|a| app_name(s, &ids, a)).unwrap_or_default(), signal: v.signal, evidence: v.evidence }).collect();
         ruled_out.sort_by(|a, b| (&a.app, &a.signal).cmp(&(&b.app, &b.signal)));
         out.push(Similar {

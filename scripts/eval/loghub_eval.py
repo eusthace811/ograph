@@ -9,8 +9,8 @@ parsers' EventTemplate column. GA_id and FGA_id group by Drain template index in
 what ograph keys a log event on. See docs/evidence/precision/loghub.txt.
 
 Usage: python3 -I scripts/eval/loghub_eval.py --bin target/release/drain_parse \
-           --data data/loghub2/full [--datasets Apache,HDFS] [--examples DIR] [--equal-words]
---equal-words parses as `[detect] drain_equal_words = true` does (D1 of loghub.txt).
+           --data data/loghub2/full [--datasets Apache,HDFS] [--examples DIR]
+D1 of loghub.txt (equal-word parsing) was measured with the build that had it; it is removed.
 """
 
 import argparse
@@ -259,9 +259,8 @@ def main():
     ap.add_argument("--datasets", default=",".join(DATASETS))
     ap.add_argument("--examples")
     ap.add_argument("--json")
-    ap.add_argument("--equal-words", action="store_true")
     args = ap.parse_args()
-    cmd = [args.bin] + (["--equal-words"] if args.equal_words else [])
+    cmd = [args.bin]
     if args.examples:
         os.makedirs(args.examples, exist_ok=True)
     rows = []

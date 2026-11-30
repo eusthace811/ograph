@@ -1269,6 +1269,30 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_null_since_is_undated_and_a_future_owner_does_not_own_yet() {
+        let later = crate::store::now_ms() / 1000 + 30 * 86_400;
+        let rows = format!("{{\"app\":\"ledger-db\",\"team\":\"storage\",\"since\":null}}\n{{\"app\":\"ledger-db\",\"team\":\"platform\",\"since\":{later}}}\n");
+        let root = fixture("owners-null", &[("ownership", "ownership.jsonl", &rows)]);
+        let out = harvest(&root, None);
+        assert!(out.iter().all(|o| o.quarantined.is_empty() && o.degraded.is_empty()), "{out:?}");
+        let ws = Workspace::open(&root).unwrap();
+        let b = crate::query::blast(&ws.store.snapshot().unwrap(), "ledger-db", 8, None, &ws.config.correlation).unwrap();
+        assert_eq!(b.owner, Some("storage".to_owned()));
+    }
+
+    #[test]
+    fn dated_owners_on_an_older_ontology_copy_get_a_note_not_a_quarantine() {
+        let root = fixture("owners-old-ontology", &[("ownership", "ownership.jsonl", &format!("{{\"app\":\"checkout\",\"team\":\"web\",\"since\":{T}}}\n{{\"app\":\"ledger-db\",\"team\":\"storage\"}}\n"))]);
+        let ttl = crate::ontology::DEFAULT_TTL.lines().filter(|l| !["Ownership", "ownershipOf", "ownerTeam", "ownedSince"].iter().any(|t| l.contains(t))).collect::<Vec<_>>().join("\n");
+        std::fs::write(root.join(".ograph/ontology.ttl"), ttl).unwrap();
+        let out = harvest(&root, None);
+        let own = out.iter().find(|o| o.graph.contains("/ownership/")).unwrap();
+        assert!(own.quarantined.is_empty(), "{:?}", own.quarantined);
+        assert!(own.degraded.iter().any(|d| d.contains("has no ops:Ownership")), "{:?}", own.degraded);
+        assert_eq!(sparql(&root, "SELECT ?t WHERE { id:app\\/ledger-db ops:ownedBy ?x . ?x ops:name ?t }"), [["storage"]]);
+    }
+
+    #[test]
     fn similar_lists_what_changed_on_the_cause_since_the_precedent_ended() {
         let deploy = |app: &str, v: &str, at: i64| format!("{{\"service\":\"{app}\",\"version\":\"{v}\",\"at\":{at}}}\n");
         let deploys = [deploy("ledger-db", "1", T + 3000), deploy("ledger-db", "2", T + 5000), deploy("payments-api", "7", T + 6000), deploy("ledger-db", "3", T + 86_500)].concat();

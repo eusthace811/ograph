@@ -201,7 +201,7 @@ pub fn harvest(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<Batch> {
         };
         let uid = o.get("metadata").and_then(|m| str_field(m, &["uid"])).map_or_else(|| format!("{}/{}/{}/{}", e.kind, e.name, e.reason, e.first), str::to_owned);
         match by_uid.get_mut(&uid) {
-            Some(seen) if (e.count, e.last) < (seen.count, seen.last) => {}
+            Some(seen) if (e.count, e.last) < (seen.count, seen.last) => seen.first = seen.first.min(e.first),
             Some(seen) => *seen = K8sEvent { first: seen.first.min(e.first), ..e },
             None => {
                 by_uid.insert(uid, e);

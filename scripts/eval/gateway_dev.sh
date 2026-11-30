@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # The gateway lane's dev split, RE2-TT rep 1, for M, G and MG (docs/evidence/precision/gateway.txt).
+# It needs the lane build, 835a11b: later builds refuse tie_break=magnitude, which became the
+# default on a wide entry (`[correlation] wide_entry`).
 # Usage: gateway_dev.sh BIN WORK BASE_JSON
 set -euo pipefail
 cd "$(dirname "$0")/../.."
