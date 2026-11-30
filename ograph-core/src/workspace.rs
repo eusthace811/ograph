@@ -697,7 +697,8 @@ pub(crate) mod tests {
                 format!(r#"{{"data":{{"edges":[{edges}],"entity":{{"id":"{id}","kind":"service","locations":[{{"file":"c.yaml","line":1}}]}}}}}}"#)
             };
             let body = [line("checkout", "payments-api"), line("payments-api", "ledger-db"), line("ledger-db", "")].join("\n");
-            std::fs::write(&p, format!("#!/bin/sh\ncat <<'X'\n{body}\nX\n")).unwrap();
+            // A test adds entities by writing `entities.extra` next to its catalog.
+            std::fs::write(&p, format!("#!/bin/sh\ncat <<'X'\n{body}\nX\n[ -f entities.extra ] && cat entities.extra\nexit 0\n")).unwrap();
             std::process::Command::new("chmod").args(["+x", p.to_str().unwrap()]).status().unwrap();
             // SAFETY: every test sets the same value once, before any harvest reads it.
             unsafe { std::env::set_var("OGRAPH_OGREP", &p) };

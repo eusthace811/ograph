@@ -1,0 +1,167 @@
+Gateway lane: Train Ticket's chain AC@1, scoped to incidents on a gateway.
+Branch lane-gateway from precision-ideas f5ce7c3. 2026-11-30.
+This section was written and committed before any held-out case was scored with a candidate,
+and before the dev split was scored with one.
+
+Why. Train Ticket's chain AC@1 is RE2-TT 0.61, RE1-TT 0.62, RE3-TT 0.67, against 0.77 to 0.95
+on the other RCAEval systems (precision.txt, baseline table). The incident opens on
+ts-ui-dashboard, a gateway with 38 direct dependencies: dozens of saturated anomalies one hop
+away tie at 1.000, and the earliest onset wins, often a caller of the faulty service
+(tt-ranking.txt). Two designs that act inside that tie failed their gates for reasons outside
+Train Ticket: magnitude (arm A) lost on the distractors, call gap (arm D) lost on RE2-OB in the
+opt-in rerun (opt-in.txt, S1 and S4). Neither was tried with a scope.
+
+Candidates (code restored from lane-opt-in, f0aed1b and c99438d, removed by lane-prune):
+  M   [correlation] tie_break = "magnitude": among applications tied on score and breadth, the
+      larger share of the uncapped detector values per signal kind, then the earlier onset.
+  G   [detect] call_gap = true: per callee, the median of parent minus callee span duration per
+      10 s, through the metric detector's robust z, as METRIC_ANOMALY metric `call_gap`.
+  MG  both.
+The trace spectrum is not a candidate: its held-out look is spent (precision.txt, arm C).
+
+Scope rule, fixed now from the topology alone. A candidate is active for an incident only when
+the incident's application depends directly (ops:dependsOn, holding at the incident's time,
+itself excluded) on at least 20 applications. Outside the scope M ranks as the default does,
+and chain ranking drops call-gap events (`causes`), so G changes no rank there. 20 sits between
+Online Boutique's frontend (7) and Train Ticket's ts-ui-dashboard (38); no other value was
+tried. In code: correlate::GATEWAY_DEPENDENCIES and correlate::is_gateway.
+
+Where the rule activates, read from harvested stores only (scripts/eval/gateway_scope.py on
+the baseline build's stores; no case was scored for this; per-suite counts of the incident's
+application and its direct dependencies in precision/gateway/scope.txt):
+  | suite        | cases | incident application (direct dependencies) | active on |
+  | RE2-TT       | 90    | ts-ui-dashboard (38)                       | 90        |
+  | RE1-TT       | 125   | ts-ui-dashboard (38)                       | 125       |
+  | RE3-TT       | 30    | ts-ui-dashboard (38)                       | 30        |
+  | OpenRCA tel. | 51    | client (38)                                | 51        |
+  | RE2-OB       | 90    | frontend (7)                               | 0         |
+  | RE3-OB       | 30    | frontend (7)                               | 0         |
+  | RE1-OB       | 125   | frontend (7)                               | 0         |
+  | RE2-SS       | 90    | front-end (5)                              | 0         |
+  | RE1-SS       | 125   | front-end (5)                              | 0         |
+  | RE3-SS       | 30    | front-end (5)                              | 0         |
+  | dist-dev     | 35    | one per case, 0 to 3                       | 0         |
+  | dist-held    | 150   | one per case, 0 to 3                       | 0         |
+  | OpenRCA bank | 136   | client (8)                                 | 0         |
+  | OpenRCA cb-1 | 70    | client (6)                                 | 0         |
+  | OpenRCA cb-2 | 78    | client (6)                                 | 0         |
+  | ITBench      | 33    | frontend-proxy (5)                         | 0         |
+  | SREGym       | 7     | frontend (6)                               | 0         |
+  OpenRCA Telecom's synthetic `client` has 38 direct dependencies too, so the rule activates
+  there; it is a rule 2 suite with real exposure, not a 0 / 0 formality. (OpenRCA cases with a
+  store: those rcaeval_score.py harvests, i.e. those labels.json lists.)
+
+Splits.
+  dev (already seen; the only data a candidate is scored on before the choice):
+        RE2-TT rep 1 (30 cases).
+  held-out for the chosen candidate:
+        RE2-TT reps 2-3 (60), RE1-TT (125, metrics only), RE3-TT (30). G needs traces, so if G
+        or MG is chosen its held-out pool is RE2-TT reps 2-3 and RE3-TT only (90); RE1-TT is
+        still run for rule 2's sake and reported, but not pooled.
+  rule 2 suites: RE2-OB, RE2-SS, RE3-OB, RE1-OB, RE1-SS, RE3-SS, dist-dev, dist-held, ITBench
+        (data/itbench-cases), OpenRCA (bank, telecom, market cloudbed-1 and cloudbed-2) and
+        SREGym (fault cases), with the scope rule in force.
+
+Choice on dev. M, G and MG each scored on RE2-TT rep 1 against the baseline
+(target/prec/base/re2tt.json): M by --reuse of fresh stores of this branch's default build, G
+and MG by a fresh harvest with call_gap on. The candidate with the most net flips (newly right
+minus newly wrong) is chosen; a tie goes to the one with fewer pieces (M or G before MG), then
+to M (no harvest change). If no candidate has net flips above 0, none is chosen and the lane
+stops there. The choice and why are appended below before any held-out case is scored.
+
+Pass rules.
+  1. Held-out pool of the chosen candidate: newly right > newly wrong, exact two-sided sign test
+     p < 0.05.
+  2. Every rule 2 suite: newly wrong <= newly right, with the scope rule in force. Suites where
+     the rule activates on no case must show 0 / 0 and identical top 5.
+Outcome, fixed now:
+  - 1 and 2 pass: the scoped behaviour becomes the default; REFERENCE documents it with this
+    evidence, and the README's Train Ticket rows get the new numbers (coordinator merges README;
+    this lane states them).
+  - 1 fails: the candidate code is removed again, the result recorded here.
+  - 1 passes, 2 fails: kept as an opt-in setting off by default, scoped as above.
+
+Regression checks (common rules): precision_run.sh JOBS=4 fresh harvest of the 11 suites and
+gateway_extra.sh for OpenRCA, ITBench and SREGym, flips.py against the baseline build's fresh
+run (target/base/ograph, main 56d20fc); cargo test and clippy clean; the demo's chains and
+before --json for every incident, explained by the change only, INC-5377 ledger-db first. If
+the result is opt-in, the default build must equal the baseline in rank 1 and top 5 on every
+suite and the setting enters Settings::hash only when set.
+
+Results are appended below this line, unedited above.
+
+CHOICE ON DEV (2026-11-30), before any held-out case was scored with a candidate.
+Build: this branch with M and G restored and scoped (target/gw/cand-ograph). RE2-TT rep 1, 30
+cases, against target/prec/base/re2tt.json (scripts/eval/gateway_dev.sh; gateway/dev-flips.txt):
+  default (no setting)  16 -> 16, 0 right 0 wrong (the restored code changes nothing unset)
+  M                     16 -> 19, 3 right 0 wrong (net +3)
+  G                     16 -> 20, 4 right 0 wrong (net +4)
+  MG                    16 -> 21, 5 right 0 wrong (net +5)
+Chosen: MG, the most net flips under the rule above. Its newly right cases are the union of M's
+and G's (c-1d7171dd93, c-2b828164cf, c-b22c4e1832, c-be71b41b30, c-dcfca094a2); every one was a
+caller or a sibling of the faulty service winning the tie.
+Held-out pool for MG, fixed by the gate: RE2-TT reps 2-3 (60) and RE3-TT (30), 90 cases.
+RE1-TT has no traces, so MG acts there as M; it is scored and reported under rule 2, not pooled.
+How it is scored: fresh harvest with [detect] call_gap = true written into each case's
+config.toml (opt_in_dev.py), then chains with --set tie_break=magnitude; flips.py against the
+baseline build's fresh run.
+
+RESULT (2026-11-30). PASS on rules 1 and 2. MG, scoped to incidents on a gateway, is the
+default: `[correlation] gateway = true` and `[detect] call_gap = true`.
+
+Rule 1, held-out pool for MG (config build at 835a11b: call_gap in config.toml, --set
+tie_break=magnitude; scripts/eval/gateway_held.sh; gateway/held-flips.txt):
+  | suite           | n  | baseline | MG        | right | wrong |
+  | RE2-TT reps 2-3 | 60 | 39 0.650 | 46 0.767  | 8     | 1     |
+  | RE3-TT          | 30 | 20 0.667 | 20 0.667  | 0     | 0     |
+  | pooled          | 90 | 59       | 66        | 8     | 1     | sign p 0.039 < 0.05: PASS
+  The one newly wrong, c-7b460f6c8d (delay on ts-travel-service, ts-ticketinfo-service wins),
+  is the case the tt-ranking lane also lost. RE3-TT: 1 rank 1 moved, from one wrong answer to
+  another. Every newly right case had a caller or sibling of the faulty service winning the tie
+  (ts-admin-travel-service 4, ts-seat-service, ts-order-service, ts-preserve-service,
+  ts-train-mongo).
+
+Shape shipped. The gate's candidates were a tie_break value and a detector switch; as a default
+they became one correlation setting, `gateway` (bool, default true, left out of Settings::hash
+while true), plus `[detect] call_gap` (default true). With `gateway` on, an incident whose
+application depends directly on at least 20 others (correlate::GATEWAY_DEPENDENCIES) ranks ties
+on score and breadth by magnitude share before tie_break's onset, and `candidates` (so chains,
+before and the lab) keeps call-gap episodes; elsewhere both are dropped. The ordering is the
+same key the held-out build used, and the default build reproduces it: RE2-TT reps 2-3 8 / 1,
+RE1-TT 4 / 2, RE3-TT 0 / 0 in the fresh run below.
+
+Rule 2 and regression, default build of this branch (target/gw/def-ograph), fresh harvest of
+every suite (precision_run.sh and gateway_extra.sh, JOBS=4), against the baseline build's fresh
+run (target/prec/base for the 11 suites; target/gw/base-extra for the others, which reproduces
+openrca.txt, itbench-score.txt and sregym.txt to the digit). gateway/regress-flips.txt:
+  | suite        | n   | baseline AC@1 | new AC@1 | right | wrong | rank 1 / top 5 differ |
+  | RE2-TT (all) | 90  | 0.611         | 0.744    | 13    | 1     | 18 / 22   (sign p 0.0018) |
+  | RE1-TT       | 125 | 0.616         | 0.632    | 4     | 2     | 7 / 21                     |
+  | RE3-TT       | 30  | 0.667         | 0.667    | 0     | 0     | 1 / 2                      |
+  | OpenRCA tel. | 51  | 0.039         | 0.137    | 5     | 0     | 36 / 51                    |
+  | RE2-OB, RE2-SS, RE3-OB, RE1-OB, RE1-SS, RE3-SS, dist-dev, dist-held, OpenRCA bank,
+    cloudbed-1, cloudbed-2, ITBench, SREGym: 0 right, 0 wrong, rank 1 and top 5 identical on
+    every case (999 cases), as the scope census predicted.
+  Every suite: newly wrong <= newly right. PASS.
+  RE1-TT is reported, not pooled (no traces: MG acts as M there). Telecom's `client` is a
+  synthetic entry point; the gain there was not foreseen and is not tuned for.
+Harvest cost of call_gap: medians RE2-TT 1.75 s -> 1.51 s, RE2-OB 0.33 -> 0.25 s, i.e. within
+the noise of a shared machine (other lanes ran at the same time).
+Demo (gateway/demo-check.txt, scripts/eval/gateway_demo.sh, base binary 56d20fc vs this build):
+before --json identical for all 4 incidents; chains --json identical but for fresh_confidence
+and rollback_to (fields precision-ideas added before this lane); corr:settings of all 7 stored
+chains identical, so chain ids and the settings hash are unchanged; INC-5377 ranks ledger-db
+first. The demo has no traces and no gateway, so nothing of this lane acts there.
+cargo test --workspace --release: all pass (180 lib, 28 code, 14, 1, 1). cargo clippy
+--workspace --all-targets --release: no warnings.
+Tests that fail on the old code: correlate::on_a_gateway_magnitude_breaks_a_tie_toward_the_larger_anomaly,
+correlate::call_gap_episodes_count_only_for_an_incident_on_a_gateway,
+signals::a_callers_wait_around_a_callee_is_a_call_gap_episode_when_the_setting_is_on; the
+hash test now also checks that `gateway = false` changes the hash and the default does not.
+tests/code.rs no longer lists call_gap among refused settings.
+
+Train Ticket chain AC@1 / AC@3 / Avg@5, final: RE2-TT 0.74 / 0.89 / 0.87 (was 0.61 / 0.84 /
+0.82), RE1-TT 0.63 / 0.89 / 0.82 (was 0.62 / 0.88 / 0.81), RE3-TT 0.67 / 0.87 / 0.84
+(unchanged). RE2-TT's AC@1 is still below published TORAI (0.77) and above BARO (0.67).
+Docs: REFERENCE.md ([detect] call_gap, [correlation] gateway, the chains row, the traces row,
+the removed-settings note), README.md's RE2-TT and RE1-TT rows.

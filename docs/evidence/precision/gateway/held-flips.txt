@@ -1,0 +1,21 @@
+== re2tt
+  newly right: c-0b728fd172 ts-train-service delay rep 2 (base rank 1 ['ts-train-mongo'], new ['ts-train-service'])
+  newly right: c-0ba2dc57f9 ts-train-service cpu rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-5fc7eecbf1 ts-order-service socket rep 3 (base rank 1 ['ts-preserve-service'], new ['ts-order-service'])
+  newly right: c-602eb7dcc9 ts-train-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-80d015d089 ts-route-service loss rep 2 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-b66e057676 ts-train-service loss rep 3 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-b89a399959 ts-train-service cpu rep 2 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly right: c-e6636091f1 ts-train-service delay rep 3 (base rank 1 ['ts-order-service'], new ['ts-train-service'])
+  newly wrong: c-7b460f6c8d ts-travel-service delay rep 2 (base rank 1 ['ts-travel-service'], new ['ts-ticketinfo-service'])
+n 60  base 39/60 = 0.650  new 46/60 = 0.767  newly right 8  newly wrong 1  sign p 0.0391
+== re3tt
+n 30  base 20/30 = 0.667  new 20/30 = 0.667  newly right 0  newly wrong 0  sign p 1.0000
+== re1tt
+  newly right: c-6f1eeab27a ts-train-service loss rep 3 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly right: c-c9c88d3838 ts-train-service loss rep 1 (base rank 1 ['ts-travel-service'], new ['ts-train-service'])
+  newly right: c-e31af9695e ts-order-service delay rep 4 (base rank 1 ['ts-inside-payment-service'], new ['ts-order-service'])
+  newly right: c-e3f12524a7 ts-train-service delay rep 3 (base rank 1 ['ts-seat-service'], new ['ts-train-service'])
+  newly wrong: c-01c4e13b70 ts-auth-service mem rep 2 (base rank 1 ['ts-auth-service'], new ['ts-food-service'])
+  newly wrong: c-a605434adb ts-route-service mem rep 5 (base rank 1 ['ts-route-service'], new ['ts-food-service'])
+n 125  base 77/125 = 0.616  new 79/125 = 0.632  newly right 4  newly wrong 2  sign p 0.6875
