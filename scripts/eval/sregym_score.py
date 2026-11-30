@@ -6,7 +6,7 @@ propagation against the label's root, the label's position in the top 5, and ran
 confidence. No-fault cases (noop.json): whether rank 1 still claims a cause, and with what chain
 confidence (ograph's own min_confidence is 0.6). The uniform guess is 1 / catalog size.
 
-Usage: sregym_score.py --bin target/base/ograph --cases data/sregym-cases [--jobs 4] [--out FILE]
+Usage: sregym_score.py --bin target/base/ograph --cases data/sregym-cases [--jobs 4] [--window 10m] [--out FILE]
 """
 import argparse, concurrent.futures as cf, json, pathlib, re, subprocess
 
@@ -14,14 +14,14 @@ MIN_CONF = 0.6
 MODES = ("chain", "propagation")
 
 
-def one(binp, d, lab):
+def one(binp, d, lab, window):
     (d / ".ograph" / "store.redb").unlink(missing_ok=True)
     h = subprocess.run([binp, "harvest", "--json"], cwd=d, capture_output=True, text=True)
     if h.returncode != 0:
         return {"error": h.stderr.strip()[-300:]}
     res = {"harvest": h.stdout.strip()}
     for m in MODES:
-        p = subprocess.run([binp, "chains", lab["incident"], "--json", "--top", "5", "--rank", m], cwd=d, capture_output=True, text=True)
+        p = subprocess.run([binp, "chains", lab["incident"], "--json", "--top", "5", "--rank", m] + (["--window", window] if window else []), cwd=d, capture_output=True, text=True)
         apps = json.loads(p.stdout)["apps"] if p.returncode in (0, 1) and p.stdout.strip() else []
         top = apps[0] if apps else None
         chain = (top or {}).get("chain") or {}
@@ -36,13 +36,14 @@ def main():
     ap.add_argument("--cases", required=True)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--out")
+    ap.add_argument("--window", help="passed to `ograph chains --window`, e.g. 10m")
     a = ap.parse_args()
     binp, root = str(pathlib.Path(a.bin).resolve()), pathlib.Path(a.cases)
     labels = json.loads((root / "labels.json").read_text())
     noop = json.loads((root / "noop.json").read_text())
     every = {**labels, **noop}
     with cf.ThreadPoolExecutor(a.jobs) as ex:
-        results = dict(zip(sorted(every), ex.map(lambda c: one(binp, root / c, every[c]), sorted(every))))
+        results = dict(zip(sorted(every), ex.map(lambda c: one(binp, root / c, every[c], a.window), sorted(every))))
     errors = [c for c, r in results.items() if "error" in r]
     print(f"{len(every)} cases ({len(labels)} with a fault, {len(noop)} without); {len(errors)} errors {errors}")
     for c in sorted(every):

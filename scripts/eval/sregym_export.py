@@ -19,8 +19,12 @@ Two steps, because the first needs SREGym's Python environment and a cluster:
 
 A case directory holds metrics.csv, logs.jsonl, traces.jsonl, alerts.json, deployments.jsonl,
 incidents.json and .ograph/config.toml. Nothing in it names the problem, its fault or its root.
-  metrics.csv: a 30 s grid. Per service, from the collector's span metrics (as in ITBench):
-    requests and latency_p95_ms (server spans), errors (calls with STATUS_CODE_ERROR). Per
+  metrics.csv: a 15 s grid, Prometheus' own query step (ograph's metric detector skips a column
+    with fewer than 40 points, and a 30 s grid over the baseline and propagation holds about 28).
+    Per service, from the collector's span metrics (as in ITBench):
+    requests and latency_p95_ms (server spans), errors (calls with STATUS_CODE_ERROR, 0 where the
+    service has requests and no error series yet). Counters are differenced over the trailing
+    minute and scaled to one step, since the collector and cAdvisor update them about once a minute. Per
     deployment, from cAdvisor: cpu_cores, memory_bytes, cpu_throttled; from kube-state-metrics:
     restarts (container restarts per step) and available (available replicas); from the
     blackbox TCP probe Prometheus runs against each service: probe_ok.
@@ -45,7 +49,8 @@ from collections import defaultdict
 FIXTURE = "hotel-reservation"
 NAMESPACE = "hotel-reservation"
 ENTRY = "frontend"
-STEP = 30
+STEP = 15
+COUNTER_WINDOW = 60
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = REPO / "scripts" / "eval" / "fixtures" / FIXTURE / "catalog-info.yaml"
 SERVICES = sorted(re.findall(r"^  name: (\S+)$", CATALOG.read_text(), re.M))
@@ -211,8 +216,21 @@ def increments(series):
     return out
 
 
+def smoothed(series):
+    """Per series {t: cumulative value} -> {step: increase over the trailing minute, per step}.
+    The collector's span metrics and cAdvisor's counters move about once a minute, so a 30 s
+    difference alternates between zero and twice the rate."""
+    out = defaultdict(float)
+    for pts in series.values():
+        for t, v in pts.items():
+            prev = pts.get(t - COUNTER_WINDOW)
+            if prev is not None:
+                out[t] += (v - prev if v >= prev else v) * STEP / COUNTER_WINDOW
+    return out
+
+
 def grid(series_list, key):
-    """{key(labels): {t30: last value in the step}} from Prometheus matrix results."""
+    """{key(labels): {t: last value in the STEP}} from Prometheus matrix results."""
     out = defaultdict(dict)
     for s in series_list:
         k = key(s["metric"])
@@ -236,7 +254,7 @@ def metrics(raw):
     for (svc, k), pts in err.items():
         by[svc][k] = pts
     for svc, series in by.items():
-        cols[f"{svc}_errors"].update(increments(series))
+        cols[f"{svc}_errors"].update(smoothed(series))
     buckets = defaultdict(lambda: defaultdict(dict))
     for s in P("duration"):
         svc = svc_label(s["metric"])
@@ -246,7 +264,7 @@ def metrics(raw):
         for k, pts in grid([s], lambda m: tuple(sorted(m.items()))).items():
             buckets[svc][le][k] = pts
     for svc, per in buckets.items():
-        inc = {le: increments(series) for le, series in per.items()}
+        inc = {le: smoothed(series) for le, series in per.items()}
         les = sorted(inc)
         for t in sorted({t for d in inc.values() for t in d}):
             cum = [inc[le].get(t, 0.0) for le in les]
@@ -255,13 +273,18 @@ def metrics(raw):
             if total > 0:
                 i = next(i for i, c in enumerate(cum) if c >= 0.95 * total)
                 cols[f"{svc}_latency_p95_ms"][t] = les[i] if les[i] != float("inf") else (les[i - 1] if i else 0.0)
+    for c in [c for c in cols if c.endswith("_requests")]:
+        errs = cols[c.removesuffix("_requests") + "_errors"]
+        for t in cols[c]:
+            errs.setdefault(t, 0.0)
     pod_key = lambda m: (service_of(m.get("pod", "")), tuple(sorted(m.items()))) if service_of(m.get("pod", "")) else None
-    for name, src, scale in (("cpu_cores", "cpu", 1.0 / STEP), ("cpu_throttled", "throttled", 1.0), ("restarts", "restarts", 1.0)):
+    for name, src, scale, diff in (("cpu_cores", "cpu", 1.0 / STEP, smoothed), ("cpu_throttled", "throttled", 1.0, smoothed),
+                                   ("restarts", "restarts", 1.0, increments)):
         by = defaultdict(dict)
         for (svc, k), pts in grid(P(src), pod_key).items():
             by[svc][k] = pts
         for svc, series in by.items():
-            cols[f"{svc}_{name}"].update({t: v * scale for t, v in increments(series).items()})
+            cols[f"{svc}_{name}"].update({t: v * scale for t, v in diff(series).items()})
     for name, src, key in (("memory_bytes", "memory", pod_key),
                            ("available", "available", lambda m: (m.get("deployment"), 0) if m.get("deployment") in SERVICES else None),
                            ("probe_ok", "probe", lambda m: (service_of(m.get("instance", "").split(".")[0]), 0) if service_of(m.get("instance", "").split(".")[0]) else None)):
@@ -375,6 +398,7 @@ def export_one(raw, out, catalog):
     (d / "incidents.json").write_text(json.dumps([inc]))
     sources = [("catalog", str(catalog)), ("incidents", "incidents.json"), ("alerts", "alerts.json"),
                ("deployments", "deployments.jsonl"), ("logs", "logs.jsonl"), ("metrics", "metrics.csv"), ("traces", "traces.jsonl")]
+    sources = [(k, p) for k, p in sources if k != "deployments" or dep]
     cfg = "".join(f'[[source]]\nkind = "{k}"\npath = "{p}"\n\n' for k, p in sources)
     (d / ".ograph" / "config.toml").write_text(cfg + "[correlation]\nwindow_s = 1800\n")
     lab = {"suite": "SREGym", "rep": 1, "problem": meta["problem"], "noop": meta["noop"], "root": None if meta["noop"] else root_of(meta),
