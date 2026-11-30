@@ -102,3 +102,14 @@ fields; chain ids unchanged; INC-5377 ranks ledger-db first.
 
 Scripts: scripts/eval/config_gate.py (part 1), scripts/eval/abstain_gate.py (part 2),
 placebo.py gains --reps. Results are appended below; nothing above is edited.
+
+Part 2, threshold chosen on dev (2026-11-30), before any held moment was scored.
+  Binary: precision-ideas 451cc62, release (fresh_confidence as the ties lane ships it; this
+  lane's code does not change it). placebo.py --reps 1 on mirrors of the 9 RCAEval suites and
+  distractors seed 2026: 227 real (fault) moments, 908 placebo (no-fault) moments; rank 1 of the
+  227 real moments equals target/prec/base on every case; 0 placebo answers cite an event at or
+  after the injection.
+  abstain_gate.py choose: 552 candidates. Chosen threshold 0.9472, balanced accuracy 0.8640
+  (neighbours 0.9467: 0.8629, 0.9476: 0.8618). On dev it flags 789/908 no-fault moments, 32/227
+  fault moments, and 24/182 fault moments whose rank 1 is right (13%, above the 5% the held
+  rule allows; recorded here, the rule is not changed).
