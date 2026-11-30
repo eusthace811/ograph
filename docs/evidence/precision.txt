@@ -327,3 +327,15 @@ Fourth round (config-abstain.txt): config values over time (value, previous, con
 in `why INC`; 0 differences against the raw files on 185 cases and the demo): PASS, on.
 `inconclusive` on chains, threshold 0.9472 chosen on dev only: held-out flags 87% of no-fault
 moments but 10.1% of right fault answers (limit 5%): FAIL, opt-in off.
+
+Pruned (2026-11-30, the owner's call: remove what is better at nothing; precision/prune.txt).
+Removed from the product, evidence kept: tie_break entry, magnitude and spectrum (and the trace
+profile store), log_new_severity, call_gap, drain_equal_words, [output] coverage (ops:Coverage,
+unobserved, silent), and inconclusive. A config naming one is refused with its name. Kept as
+off-by-default settings, each better at something: tie_break = "latest" (fresh OpenRCA,
+ITBench and SREGym data: 11 right, 2 wrong, p 0.02; loses on RCAEval and the distractors),
+the k8s_events source (3 ITBench cases fixed, none broken anywhere), and `against` (lists items
+on every wrong rank 1 of the distractor suites; agents did worse with it). The sections above
+that call the removed arms opt-in settings describe the build before this prune.
+Pruned build: rank 1 and top 5 identical to main on 920 of 920 cases; demo JSON byte for byte
+the same as before the prune; 719 lines fewer.
