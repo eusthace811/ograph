@@ -339,3 +339,11 @@ on every wrong rank 1 of the distractor suites; agents did worse with it). The s
 that call the removed arms opt-in settings describe the build before this prune.
 Pruned build: rank 1 and top 5 identical to main on 920 of 920 cases; demo JSON byte for byte
 the same as before the prune; 719 lines fewer.
+
+Gateway lane (2026-11-30, precision/gateway.txt): PASS, on by default for incidents on an
+application with 20 or more direct dependencies (only Train Ticket and OpenRCA Telecom here).
+Magnitude tie-break plus call gap. Held-out pool 8 right, 1 wrong, sign p 0.039 (all from
+RE2-TT reps 2-3; RE3-TT moved nothing). RE2-TT AC@1 0.61 -> 0.74, RE1-TT 0.62 -> 0.63,
+OpenRCA Telecom 0.04 -> 0.14; every other suite identical. Caveats: p is near the 0.05 line,
+and RE2-TT reps 2-3 had been read by earlier lanes (tt-ranking, the spectrum look), though
+never with this change; RE1-TT (fresh) moved 4 right, 2 wrong, not significant.
