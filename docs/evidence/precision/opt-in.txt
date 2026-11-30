@@ -1,0 +1,55 @@
+Opt-in lane: every precision design that failed its gate, built as a setting that is off by
+default. 2026-11-30. This section was written and committed before any setting was built or
+measured.
+
+Why. The owner wants each failed design available to a team that wants to try it on its own
+data, without changing what the default build ranks or writes. A setting here is not a claim
+that the design helps: each failed its own gate, and the record of why stays where it is.
+
+What is built, one setting each (config.toml; all off by default):
+  S1 [correlation] tie_break = "magnitude"   arm A, after breadth (precision.txt, Arm A)
+  S2 [correlation] tie_break = "spectrum"    arm C, MicroRank DStar2 (precision.txt, Arm C)
+  S3 [detect] log_new_severity = "SEV2"      arm B, first-seen messages above SEV4 (Arm B)
+  S4 [detect] call_gap = true                arm D, per-callee call gap detector (Arm D)
+  S5 [detect] drain_equal_words = true       D1 of the log parsing lane (loghub.txt, D1)
+  S6 [output] coverage = true                ops:Coverage, `unobserved` and `silent`
+                                             (precision.txt, coverage lane and its `silent`)
+  S7 source kind k8s_events                  commit d5bcce9 restored (k8s-events.txt)
+tie_break also takes "breadth", today's order and the default.
+
+Checks, per setting, all required:
+  1. A behaviour test that fails with the setting off and passes with it on, asserting the
+     ranked order, event list or output field the setting changes.
+  2. Reproduction on the dev split, with the setting ON in the opt-in build, against what the
+     evidence records for that design:
+       S1  dev split (RE2-OB, RE2-SS, RE2-TT rep 1, distractors seed 2026), --reuse of fresh
+           opt-in-build stores: rank 1 per case equal to the earlier after-breadth run
+           (target/prec/dev/*-mag2.json); flips RE2-OB 1/0, RE2-SS 1/1, RE2-TT 3/0,
+           distractors 0/3.
+       S2  RE2-TT rep 1 and RE2-OB rep 1, fresh harvest with the setting on: the Rust rank 1
+           equals scripts/eval/precision_spectrum.py's choice on every case of RE2-TT rep 1
+           (run on the opt-in build's default stores); totals RE2-TT 16 -> 18, RE2-OB 28 -> 28.
+       S3  dev split, fresh harvest at SEV2: no rank-1 flip (precision.txt: none on dev).
+       S4  dev split, fresh harvest: no rank-1 flip (target/prec/gap-dev: none), and no
+           call-gap episode on the RE2-TT rep 1 loss cases.
+       S5  Loghub-2.0, all 14 datasets, drain_parse --equal-words: GA 0.812, FGA 0.595, PA
+           0.430, FTA 0.314 as loghub.txt records; per dataset as precision/drain/loghub-d1.txt.
+       S6  dev split, fresh harvest: rank 1 and top 5 identical to the baseline, and
+           scripts/eval/coverage_gate.py 0 differences. The agent runs are not repeated (they
+           cost money and the design is the one that ran); their numbers are cited.
+       S7  ITBench dev scenarios at snapshot end, --k8s-events export: 2 newly right
+           (Scenario-23, Scenario-105), 0 newly wrong, as k8s-events.txt records.
+     A difference from the record is explained, not tuned away.
+  3. Default off. The opt-in build with no setting given, fresh harvest of every suite
+     (precision_run.sh, JOBS=4) against target/prec/base/<suite>.json: rank 1 AND top 5
+     identical on every case of all 11 suites. Demo: chains INC --json and before INC --json
+     for every incident byte for byte equal between target/base/ograph and the opt-in build,
+     so chain ids and corr:settings are unchanged; INC-5377 ranks ledger-db first. Each new
+     correlation setting serializes into Settings::hash only when it is not its default.
+  4. cargo test --workspace --release and cargo clippy --workspace --all-targets --release: no
+     failures, no warnings. A workspace whose ontology copy lacks a new term gets no fact
+     quarantined for it.
+
+Ship rule: a setting that passes 1, 2 and 4 ships, off by default, documented in
+docs/REFERENCE.md with why it is off. If 3 fails, the setting that changes the default is fixed
+or removed until 3 holds.
