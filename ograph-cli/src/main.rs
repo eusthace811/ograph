@@ -282,7 +282,10 @@ fn with_sets(st: &correlate::Settings, set: &[String]) -> anyhow::Result<correla
     let mut v = serde_json::to_value(st)?;
     for kv in set {
         let (k, val) = kv.split_once('=').ok_or_else(|| anyhow::anyhow!("--set wants key=value"))?;
-        anyhow::ensure!(v.get(k).is_some(), "--set: no setting {k}");
+        // A setting at its default may be left out of the JSON, so serde decides which keys exist.
+        let mut one = serde_json::Map::new();
+        one.insert(k.to_owned(), serde_json::Value::Null);
+        anyhow::ensure!(v.get(k).is_some() || !serde_json::from_value::<correlate::Settings>(one.into()).is_err_and(|e| e.to_string().starts_with("unknown field")), "--set: no setting {k}");
         v[k] = serde_json::from_str(val).unwrap_or_else(|_| serde_json::Value::String(val.to_owned()));
     }
     let st: correlate::Settings = serde_json::from_value(v)?;
@@ -445,6 +448,13 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                         Some(correlate::Rollback::Known { version, deployed, .. }) => println!("     rollback to {version} (deployed {deployed})"),
                         Some(correlate::Rollback::NoneKnown) => println!("     rollback: no earlier version known"),
                         None => {}
+                    }
+                    for x in &r.against {
+                        match x {
+                            correlate::Against::CalleeEarlier { app, signal, at, .. } => println!("     against: {app}, a dependency, was degraded first ({signal} at {at})"),
+                            correlate::Against::SiblingsDegraded { callee, apps } => println!("     against: other callers of {callee} that do not depend on it are degraded too: {}", apps.join(", ")),
+                            correlate::Against::ChangeWithoutAnomaly => println!("     against: its root is a change and it shows no degraded event of its own after it"),
+                        }
                     }
                     if let Some(c) = &r.chain {
                         let path: Vec<String> = c.events().map(|s| format!("{}:{}", s.app_name, s.kind)).collect();
