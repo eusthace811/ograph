@@ -356,10 +356,12 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
             b.facts.retain(|f| !signals::is_trace_profile(f.predicate.as_str(), &f.object));
         }
     }
-    // A workspace whose ontology copy predates evt:runbook would quarantine every runbook link.
-    if ctx.ontology.property(crate::vocab::evt::RUNBOOK).is_none() {
+    // A workspace whose ontology copy predates one of these terms would quarantine every fact
+    // that uses it.
+    let unknown: Vec<&str> = [crate::vocab::evt::RUNBOOK, crate::vocab::evt::CONFIG_VALUE, crate::vocab::evt::PREVIOUS_VALUE].into_iter().filter(|p| ctx.ontology.property(p).is_none()).collect();
+    if !unknown.is_empty() {
         for b in &mut out {
-            b.facts.retain(|f| f.predicate.as_str() != crate::vocab::evt::RUNBOOK);
+            b.facts.retain(|f| !unknown.contains(&f.predicate.as_str()));
         }
     }
     out

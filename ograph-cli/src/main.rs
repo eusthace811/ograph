@@ -110,7 +110,13 @@ enum Cmd {
         since: Option<String>,
     },
     /// Provenance of every fact about a node; for a chain, also every verdict on it
-    Why { node: String },
+    Why {
+        node: String,
+        /// Answer from what the store held at this time: a dateTime with a zone, or how long
+        /// ago (90m, 2d)
+        #[arg(long)]
+        known_at: Option<String>,
+    },
     /// What depends on a source file, directory or record (`FILE#n`): its facts, the events
     /// and incidents only it states, the chains that would change without it, their verdicts,
     /// and its quarantined proposals
@@ -375,6 +381,14 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                     if let Some(r) = &e.runbook {
                         println!("                 runbook: {r}");
                     }
+                    if let Some(v) = &e.value {
+                        let was = match &e.previous {
+                            Some(query::Previous::Stated { value }) => format!(" (was {value}, as the change states)"),
+                            Some(query::Previous::EarlierChange { value, at, .. }) => format!(" (was {value}, set {at})"),
+                            None => String::new(),
+                        };
+                        println!("                 set to {v}{was}");
+                    }
                 }
                 print_withheld(&b.withheld);
                 if let Some(w) = &b.beyond_window {
@@ -487,6 +501,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 if let Some(n) = a.apps_ranked {
                     println!("  ... {} more of {n} applications ranked; --top {n} lists them", n - a.apps.len());
                 }
+                if a.inconclusive == Some(true) && !a.apps.is_empty() {
+                    println!("inconclusive: no chain off background scores {:.4} or more (best {:.2}); these chains do not show that anything broke", ograph_core::correlate::INCONCLUSIVE_BELOW, a.fresh_confidence.unwrap_or(0.0));
+                }
                 print_withheld(&a.withheld);
             };
             warn(&degraded);
@@ -596,9 +613,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             });
             Ok(found)
         }
-        Cmd::Why { node } => {
-            let snap = ws.store.snapshot()?;
-            let p = query::why(&snap, &node, Some(ws.config.correlation.window_s))?;
+        Cmd::Why { node, known_at } => {
+            let snap = view(&ws, known_at.as_deref())?;
+            let p = query::why(&snap, &node, Some(ws.config.correlation.window_s), ws.config.correlation.depth)?;
             print(json, &p, |p| {
                 println!("{}", p.node);
                 for f in &p.facts {
@@ -616,6 +633,12 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 }
                 if let Some(o) = &p.owner {
                     println!("  owner when it opened: {o}");
+                }
+                if !p.config.is_empty() {
+                    println!("  config in effect when it opened:");
+                }
+                for c in &p.config {
+                    println!("    {} {} = {} (since {}, {})", c.app, c.key, c.value.as_deref().unwrap_or("(value not stated)"), c.since, c.event);
                 }
                 if !p.verdicts.is_empty() {
                     println!("  verdicts, oldest first:");

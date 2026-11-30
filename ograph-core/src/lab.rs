@@ -357,7 +357,7 @@ fn chronic_note(e: &Signal) -> String {
 }
 
 fn why(s: &Snapshot, iri: &str) -> String {
-    let Ok(p) = query::why(s, iri, None) else { return String::new() };
+    let Ok(p) = query::why(s, iri, None, crate::correlate::Settings::default().depth) else { return String::new() };
     let mut h = String::from("<div class=\"why\"><p>");
     let mut graphs: Vec<&query::GraphInfo> = Vec::new();
     let mut models = Vec::new();

@@ -477,9 +477,26 @@ pub fn config_changes(path: &Path, key: &str) -> anyhow::Result<Batch> {
         let what = str_field(r, &["key", "setting", "summary"]).unwrap_or("config");
         let s = known("ev", &format!("config/{}/{}/{t}", slug(svc), slug(what)));
         event(&mut b, &s, Event { class: evt::CONFIG_CHANGE, on: svc, at: t, signal: "CONFIG_CHANGE", severity: "SEV4", value: None }, [(evt::SUMMARY, lit(what))], &ev, &m);
+        // A change that states no value writes what it wrote before values were read.
+        if let Some(value) = setting(r, &["value"]) {
+            b.add(s.clone(), evt::CONFIG_VALUE, lit(value), &ev, &m);
+            if let Some(old) = setting(r, &["from", "old"]) {
+                b.add(s.clone(), evt::PREVIOUS_VALUE, lit(old), &ev, &m);
+            }
+        }
     }
     b.skipped(skipped, records.len(), "config changes", "no service (service or app) or no time ograph can read (at or time)");
     Ok(b)
+}
+
+/// A setting's value as a config record states it: a string as is, a number or boolean as its
+/// JSON text.
+fn setting(r: &serde_json::Value, names: &[&str]) -> Option<String> {
+    names.iter().find_map(|n| match r.get(*n)? {
+        serde_json::Value::Null => None,
+        serde_json::Value::String(v) => Some(v.clone()),
+        v => Some(v.to_string()),
+    })
 }
 
 /// `{"app", "process"}` (business processes), `{"app", "vendor"}` (external vendors),

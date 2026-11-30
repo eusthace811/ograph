@@ -167,6 +167,94 @@ pub struct BeforeEvent {
     /// The runbook an alert links to, as the alert states it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runbook: Option<String>,
+    /// The value a config change set its key to, when its record states one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    /// For a config change with a value, the value its key had just before, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous: Option<Previous>,
+}
+
+/// The value a config key had just before a change, and what says so.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(tag = "from", rename_all = "snake_case")]
+pub enum Previous {
+    /// The change's own record states the old value.
+    Stated { value: String },
+    /// The latest earlier change of the same key on the same application set it.
+    EarlierChange { value: String, at: String, event: String },
+}
+
+/// One change of a config key in the view: it sets `key` to `value` (unknown when the record
+/// states none) from `at_ms` until the next change of the same key on the same application.
+struct ConfigSet {
+    event: Id,
+    at_ms: i64,
+    key: String,
+    value: Option<String>,
+    stated_previous: Option<String>,
+}
+
+/// Every config change in the view, per application, oldest first.
+fn config_history(s: &Snapshot, ids: &Ids) -> anyhow::Result<FxHashMap<Id, Vec<ConfigSet>>> {
+    let mut out: FxHashMap<Id, Vec<ConfigSet>> = FxHashMap::default();
+    let Some(class) = s.iri(evt::CONFIG_CHANGE)? else { return Ok(out) };
+    let (summary, value, previous) = (s.iri(evt::SUMMARY)?, s.iri(evt::CONFIG_VALUE)?, s.iri(evt::PREVIOUS_VALUE)?);
+    let text = |e: Id, p: Option<Id>| p.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v));
+    for e in s.subjects(ids.ty, class)? {
+        let (Some(app), Some(at_ms), Some(key)) = (s.object(e, ids.on)?, s.object(e, ids.at)?.and_then(term::millis), text(e, summary)) else { continue };
+        out.entry(app).or_default().push(ConfigSet { event: e, at_ms, key, value: text(e, value), stated_previous: text(e, previous) });
+    }
+    for v in out.values_mut() {
+        v.sort_by_key(|c| (c.at_ms, c.event));
+    }
+    Ok(out)
+}
+
+/// The value `change`'s key had just before it: the one its record states, else the one the
+/// latest earlier change of that key set, when that change states one.
+fn previous_value(s: &Snapshot, history: &[ConfigSet], change: &ConfigSet) -> Option<Previous> {
+    if let Some(value) = &change.stated_previous {
+        return Some(Previous::Stated { value: value.clone() });
+    }
+    let earlier = history.iter().rev().find(|c| c.key == change.key && c.at_ms < change.at_ms)?;
+    Some(Previous::EarlierChange { value: earlier.value.clone()?, at: term::format_millis(earlier.at_ms), event: vocab::compact(&literal(s, earlier.event).unwrap_or_default()) })
+}
+
+/// A config key's latest change on an application at a time.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct ConfigInEffect {
+    pub app: String,
+    pub key: String,
+    /// Absent when the change that set it states no value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    pub since: String,
+    pub event: String,
+}
+
+/// The config in effect at `t` (Unix ms) on `app` and the applications it depends on within
+/// `depth`: per application and key, the latest change at or before `t`.
+pub fn config_in_effect(s: &Snapshot, ids: &Ids, app: Id, t: i64, depth: usize) -> anyhow::Result<Vec<ConfigInEffect>> {
+    let history = config_history(s, ids)?;
+    let mut out = Vec::new();
+    for a in correlate::downstream(s, ids, app, depth, Some(t))?.into_keys() {
+        let Some(changes) = history.get(&a) else { continue };
+        let mut latest: FxHashMap<&str, &ConfigSet> = FxHashMap::default();
+        for c in changes.iter().filter(|c| c.at_ms <= t) {
+            latest.insert(&c.key, c);
+        }
+        let name = app_name(s, ids, a);
+        out.extend(latest.into_values().map(|c| ConfigInEffect {
+            app: name.clone(),
+            key: c.key.clone(),
+            value: c.value.clone(),
+            since: term::format_millis(c.at_ms),
+            event: vocab::compact(&literal(s, c.event).unwrap_or_default()),
+        }));
+    }
+    out.sort_by(|x, y| (&x.app, &x.key).cmp(&(&y.app, &y.key)));
+    Ok(out)
 }
 
 /// `seconds` in whole minutes when it is whole minutes, else in seconds.
@@ -197,6 +285,8 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
     };
     let (src, runbook) = (s.iri(evt::SOURCE_RECORD)?, s.iri(evt::RUNBOOK)?);
     let detail = |e: Id, p: Option<Id>| p.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v));
+    let history = config_history(s, &ids)?;
+    let valued = |c: &correlate::Signal| history.get(&c.app).and_then(|h| Some((h.as_slice(), h.iter().find(|x| x.event == c.id)?))).filter(|(_, x)| x.value.is_some());
     let mut scope: Vec<(String, usize)> = correlate::downstream(s, &ids, app, depth, Some(t))?.into_iter().map(|(a, d)| (app_name(s, &ids, a), d)).collect();
     scope.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
     Ok(Before {
@@ -221,6 +311,8 @@ pub fn before(s: &Snapshot, incident: &str, window_s: i64, depth: usize, lookbac
                 source_record: detail(c.id, src),
                 chronic: c.chronic.clone(),
                 runbook: detail(c.id, runbook),
+                value: valued(c).and_then(|(_, x)| x.value.clone()),
+                previous: valued(c).and_then(|(h, x)| previous_value(s, h, x)),
             })
             .collect(),
     })
@@ -774,7 +866,9 @@ pub fn chains_with(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, past: &[correl
     let sigs = a.apps.iter_mut().filter_map(|r| r.chain.as_mut()).flat_map(correlate::Chain::events_mut);
     correlate::mark_chronic(s, ids, t - st.window_s * 1000, t, &chronic_span(st.window_s), sigs)?;
     let fresh = a.apps.iter().filter_map(|r| r.chain.as_ref()).filter(|c| c.root.chronic.is_none()).map(|c| c.confidence);
-    a.fresh_confidence = Some(fresh.fold(0.0, f64::max));
+    let fresh = fresh.fold(0.0, f64::max);
+    a.fresh_confidence = Some(fresh);
+    a.inconclusive = st.abstain.then_some(fresh < correlate::INCONCLUSIVE_BELOW);
     Ok(a)
 }
 
@@ -815,6 +909,10 @@ pub struct Provenance {
     /// For an incident, the team that owned its application when it opened.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
+    /// For an incident, the config in effect when it opened on its application and the
+    /// applications it depends on: per key, the latest change by then.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub config: Vec<ConfigInEffect>,
 }
 
 #[derive(Serialize)]
@@ -1192,7 +1290,8 @@ pub fn rank_shift(s: &Snapshot, t_ms: i64, incident: &str, st: &Settings, top: u
 
 /// Provenance of every fact about a node: which harvest graphs assert it, their source,
 /// extractor and time, model provenance for model-proposed facts, and quarantined proposals.
-pub fn why(s: &Snapshot, node: &str, lookback_s: Option<i64>) -> anyhow::Result<Provenance> {
+/// For an incident, `depth` bounds the applications whose config in effect it lists.
+pub fn why(s: &Snapshot, node: &str, lookback_s: Option<i64>, depth: usize) -> anyhow::Result<Provenance> {
     let n = lookup_in(s, node, true)?;
     let me = literal(s, n).unwrap_or_default();
     let mut cache = FxHashMap::default();
@@ -1247,14 +1346,15 @@ pub fn why(s: &Snapshot, node: &str, lookback_s: Option<i64>) -> anyhow::Result<
         correlate::mark_chronic(s, &ids, at - lookback_s * 1000, at + lookback_s * 1000, &format!("within {} of it", span(lookback_s, " min", " s")), [&mut sig])?;
         chronic = sig.chronic;
     }
-    let mut owner = None;
+    let (mut owner, mut config) = (None, Vec::new());
     if let Ok(ids) = Ids::new(s)
         && ids.incident.is_some_and(|c| s.contains([n, ids.ty, c]).unwrap_or(false))
         && let Ok((app, at)) = correlate::incident_anchor(s, &ids, n)
     {
         owner = owner_at(s, &ids, app, Some(at))?;
+        config = config_in_effect(s, &ids, app, at, depth)?;
     }
-    Ok(Provenance { node: vocab::compact(&me), facts, quarantined, verdicts, chronic, owner })
+    Ok(Provenance { node: vocab::compact(&me), facts, quarantined, verdicts, chronic, owner, config })
 }
 
 /// `text` names `node` as a whole term, so `id:app/cart` is not found in `id:app/cartservice`.
