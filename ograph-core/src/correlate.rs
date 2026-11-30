@@ -80,6 +80,22 @@ pub enum TieBreak {
     Earliest,
     /// The root that began last: background anomalies are under way before a fault starts.
     Latest,
+    /// On an incident whose application is a [gateway](GATEWAY_DEPENDENCIES), the application
+    /// with the larger share of the uncapped detector values per signal kind ([`magnitude`],
+    /// TORAI), then the earlier; elsewhere the earlier.
+    Magnitude,
+}
+
+/// An application with at least this many direct dependencies is a gateway: an incident on it
+/// sees dozens of saturated anomalies one hop away that tie on score (Train Ticket's
+/// ts-ui-dashboard has 38; Online Boutique's frontend 7). Fixed from the topology alone before
+/// any held-out case was scored (docs/evidence/precision/gateway.txt).
+pub const GATEWAY_DEPENDENCIES: usize = 20;
+
+/// Whether the incident's application depends directly on at least [`GATEWAY_DEPENDENCIES`]
+/// applications at `t`.
+pub fn is_gateway(s: &Snapshot, ids: &Ids, app: Id, t: i64) -> anyhow::Result<bool> {
+    Ok(ids.callees(s, app, Some(t))?.into_iter().filter(|&y| y != app).count() >= GATEWAY_DEPENDENCIES)
 }
 
 impl TieBreak {
@@ -722,6 +738,11 @@ pub const ACTION_SIGNAL: &str = "OPERATOR_ACTION";
 pub fn causes(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings) -> anyhow::Result<(Id, i64, Vec<Signal>)> {
     let (app, t, mut cands) = candidates(s, ids, incident, st)?;
     cands.retain(|c| c.kind != ACTION_SIGNAL);
+    // Call-gap episodes count only for an incident on a gateway.
+    if !is_gateway(s, ids, app, t)? {
+        let call_gap = |c: &Signal| ids.metric.and_then(|p| s.object(c.id, p).ok().flatten()).and_then(|v| literal(s, v)).is_some_and(|m| m == crate::enrich::signals::CALL_GAP);
+        cands.retain(|c| !call_gap(c));
+    }
     Ok((app, t, cands))
 }
 
@@ -858,12 +879,14 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         // reaches more applications explains more of the cascade, then `tie_break` decides.
         RankMode::Chain => {
             let onset = |at: i64| match st.tie_break {
-                TieBreak::Earliest => at,
+                TieBreak::Earliest | TieBreak::Magnitude => at,
                 TieBreak::Latest => -at,
             };
+            let share = if st.tie_break == TieBreak::Magnitude && is_gateway(s, ids, app, t)? { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
             apps.sort_by_key(|r| {
                 let c = r.chain.as_ref();
-                (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or(i64::MAX, |c| onset(c.root.at_ms)), r.app.clone())
+                let shared = c.and_then(|c| share.get(&c.root.app)).map_or(0, |&x| quantize(x));
+                (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), std::cmp::Reverse(shared), c.map_or(i64::MAX, |c| onset(c.root.at_ms)), r.app.clone())
             })
         }
         RankMode::Propagation => apps.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.first_ms.cmp(&b.first_ms)).then(a.app.cmp(&b.app))),
@@ -998,6 +1021,31 @@ fn link_scores(s: &Snapshot, ids: &Ids, st: &Settings, cands: &[Signal], path: &
 }
 
 /// Confidence at the resolution ranking cares about, so float noise cannot break a tie.
+/// Per application, its share of the uncapped detector values (`evt:value`) of the
+/// candidates: per signal kind, its largest value over the sum of every application's largest,
+/// summed over kinds. Events whose series fired again and again in the window (chronic) and
+/// events without a value count for nothing.
+fn magnitude(s: &Snapshot, ids: &Ids, t: i64, st: &Settings, cands: &[Signal]) -> anyhow::Result<FxHashMap<Id, f64>> {
+    let mut sigs = cands.to_vec();
+    mark_chronic(s, ids, t - st.window_s * 1000, t, "", sigs.iter_mut())?;
+    let mut largest: FxHashMap<&str, FxHashMap<Id, f64>> = FxHashMap::default();
+    for c in sigs.iter().filter(|c| c.chronic.is_none()) {
+        let Some(v) = ids.value.and_then(|p| s.object(c.id, p).ok().flatten()).and_then(|v| literal(s, v)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()) else { continue };
+        let e = largest.entry(c.kind.as_str()).or_default().entry(c.app).or_insert(f64::MIN);
+        *e = e.max(v.abs());
+    }
+    let mut share: FxHashMap<Id, f64> = FxHashMap::default();
+    for per_app in largest.values() {
+        let sum: f64 = per_app.values().sum();
+        if sum > 0.0 {
+            for (&a, &v) in per_app {
+                *share.entry(a).or_default() += v / sum;
+            }
+        }
+    }
+    Ok(share)
+}
+
 fn quantize(x: f64) -> i64 {
     (x * 1e9).round() as i64
 }
@@ -1194,6 +1242,41 @@ mod tests {
 
     fn order(root: &Path) -> Vec<String> {
         links(root).into_iter().map(|(app, ..)| app.split(' ').next().unwrap().to_owned()).collect()
+    }
+
+    /// Makes checkout, the incident's application, depend on [`super::GATEWAY_DEPENDENCIES`]
+    /// more applications, and harvests again.
+    fn make_gateway(root: &Path) {
+        let entity = |id: &str, edges: &[String]| {
+            let edges: Vec<String> = edges.iter().map(|to| format!(r#"{{"evidence":{{"file":"c.yaml","line":1}},"from":"{id}","provenance":"declared","relation":"depends_on","to":"{to}"}}"#)).collect();
+            format!(r#"{{"data":{{"edges":[{}],"entity":{{"id":"{id}","kind":"service","locations":[{{"file":"c.yaml","line":1}}]}}}}}}"#, edges.join(","))
+        };
+        let more: Vec<String> = (0..super::GATEWAY_DEPENDENCIES).map(|k| format!("svc-{k}")).collect();
+        let lines: Vec<String> = more.iter().map(|m| entity(m, &[])).chain([entity("checkout", &more)]).collect();
+        std::fs::write(root.join("entities.extra"), lines.join("\n") + "\n").unwrap();
+        harvest(root, None);
+    }
+
+    fn gateway(root: &Path) -> bool {
+        let ws = Workspace::open(root).unwrap();
+        let snap = ws.store.snapshot().unwrap();
+        let ids = super::Ids::new(&snap).unwrap();
+        let (app, t) = super::incident_anchor(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap()).unwrap();
+        super::is_gateway(&snap, &ids, app, t).unwrap()
+    }
+
+    #[test]
+    fn magnitude_breaks_a_tie_toward_the_larger_anomaly_only_on_a_gateway() {
+        // checkout depends on payments-api alone: not a gateway, so magnitude ranks as earliest.
+        let narrow = tied("mag-narrow", Some("magnitude"));
+        assert!(!gateway(&narrow));
+        assert_eq!(order(&narrow), ["payments-api", "ledger-db"]);
+        make_gateway(&narrow);
+        assert!(gateway(&narrow));
+        assert_eq!(order(&narrow), ["ledger-db", "payments-api"]);
+        let wide = tied("mag-wide-earliest", None);
+        make_gateway(&wide);
+        assert_eq!(order(&wide), ["payments-api", "ledger-db"]);
     }
 
     #[test]
