@@ -282,10 +282,9 @@ fn with_sets(st: &correlate::Settings, set: &[String]) -> anyhow::Result<correla
     let mut v = serde_json::to_value(st)?;
     for kv in set {
         let (k, val) = kv.split_once('=').ok_or_else(|| anyhow::anyhow!("--set wants key=value"))?;
-        anyhow::ensure!(v.get(k).is_some(), "--set: no setting {k}");
         v[k] = serde_json::from_str(val).unwrap_or_else(|_| serde_json::Value::String(val.to_owned()));
     }
-    let st: correlate::Settings = serde_json::from_value(v)?;
+    let st: correlate::Settings = serde_json::from_value(v).map_err(|e| anyhow::anyhow!("--set: {e}"))?;
     st.check()?;
     Ok(st)
 }

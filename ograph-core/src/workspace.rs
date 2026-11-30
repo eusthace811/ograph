@@ -1614,6 +1614,20 @@ pub(crate) mod tests {
         assert!(short.events.iter().all(|e| e.chronic.is_none()));
         let why = crate::query::why(&snap, &before.events[3].event, Some(1800)).unwrap();
         assert!(why.chronic.is_some());
+        // fresh_confidence sets chronic roots aside: with the latency series it is rank 1's
+        // confidence; with the disk bursts alone nothing is left.
+        let fresh = |root: &Path| {
+            let ws = Workspace::open(root).unwrap();
+            let snap = ws.store.snapshot().unwrap();
+            let a = crate::query::chains(&snap, &crate::correlate::Ids::new(&snap).unwrap(), crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation, &mut Default::default()).unwrap();
+            let c = a.apps[0].chain.as_ref().unwrap();
+            (c.root.chronic.is_some(), format!("{:.3}", c.confidence), a.fresh_confidence.map(|f| format!("{f:.3}")))
+        };
+        assert_eq!(fresh(&root), (false, "0.995".to_owned(), Some("0.995".to_owned())));
+        let disk_only: String = csv.lines().map(|l| l.rsplit_once(',').unwrap().0.to_owned() + "\n").collect();
+        let root = fixture("chronic-only", &[("metrics", "metrics.csv", &disk_only)]);
+        harvest(&root, None);
+        assert_eq!(fresh(&root), (true, "0.875".to_owned(), Some("0.000".to_owned())));
     }
 
     #[test]

@@ -76,3 +76,79 @@ ids unchanged, INC-5377 ranks ledger-db first).
 
 Scripts: scripts/eval/ties_mirror.py (mirror a suite, fix its catalog path, keep one split),
 scripts/eval/ties_auroc.py (part B). Results are appended below; nothing above is edited.
+
+RESULT (2026-11-30). Part A FAILS: `tie_break` ships opt-in, off by default ("earliest").
+Part B PASSES: `fresh_confidence` ships as a field. Binary: this branch, release.
+
+Default build (fresh harvest, precision_run.sh JOBS=4, target/prec-ties/def): rank 1 and top 5
+identical to target/prec/base on all 11 suites (920 cases, 0 differences). Demo: chains and
+before JSON of all 4 incidents identical to target/base/ograph except fresh_confidence and, on
+INC-4388, rollback_to, which precision-ideas already carries (alerts-remediation lane). Chain ids
+identical; INC-5377 ranks ledger-db first. cargo test --workspace --release 209 passed; clippy
+clean.
+
+Part A. Reference: this branch's default build on the same stores (scripts/eval/ties_mirror.py,
+rcaeval_score.py --reuse --set tie_break=X, flips.py).
+  Dev (newly right / newly wrong)        latest     entry
+    OpenRCA bank dev (81)                11 / 2     11 / 2
+    OpenRCA telecom dev (30)              0 / 1      0 / 1
+    OpenRCA cloudbed-1 dev (33)           3 / 0      3 / 0
+    OpenRCA cloudbed-2 dev (32)           3 / 0      3 / 0
+    RCAEval rep 1, 9 suites (192)         8 / 8      3 / 4
+    distractors seed 2026 (35)            0 / 3      0 / 3
+    pooled                               25 / 14    20 / 10   (net +11 against +10)
+  OpenRCA's incident application, `client`, has no telemetry, so `entry` equals `latest` there.
+  Chosen: latest. (The gate said 270 RCAEval rep-1 cases; RE1 and RE3 hold fewer per rep, 192.)
+  Held, scored once:
+    OpenRCA bank held (55)  8 / 2;  telecom held (21) 0 / 0;  cloudbed-1 held (37) 2 / 0;
+    cloudbed-2 held (46) 1 / 0;  ITBench even (14) 0 / 0;  SREGym (7) 0 / 0.
+    Pooled 180: newly right 11, newly wrong 2, exact sign p 0.0225. Rule 1 PASSES.
+  Rule 2, fresh harvest with tie_break=latest (target/prec-ties/latest) against target/prec/base:
+    | suite     | right / wrong | top 5 differ |
+    | re2ob     | 0 / 4         | 21 of 90     |
+    | re2ss     | 1 / 2         | 8 of 90      |
+    | re2tt     | 8 / 9         | 33 of 90     |
+    | re3ob     | 0 / 0         | 0 of 30      |
+    | re1ob     | 4 / 3         | 18 of 125    |
+    | re1ss     | 2 / 5         | 15 of 125    |
+    | re1tt     | 7 / 6         | 38 of 125    |
+    | re3ss     | 0 / 0         | 1 of 30      |
+    | re3tt     | 0 / 1         | 4 of 30      |
+    | dist-dev  | 0 / 3         | 6 of 35      |
+    | dist-held | 0 / 12        | 18 of 150    | (sign p 0.0005)
+  Rule 2 FAILS on 7 of 11 suites. Part A FAILS; `latest` and `entry` stay as opt-in values.
+  Why (read from the flips, an inference): in the distractor and RCAEval cascades the fault
+  starts first and its callers' anomalies start later and saturate to the same score; the
+  `explains` move catches only those reached while the root's anomaly is under way, so
+  `latest` hands rank 1 to a caller (fares-db -> fare-engine, shipments-pg -> label-maker). In
+  OpenRCA, background anomalies start before the fault, so the earliest onset is the wrong one.
+  One fixed order cannot serve both; the onset alone does not say which regime a case is in.
+
+Part B (scripts/eval/ties_auroc.py; placebo.py rerun with this binary, its checks hold: real
+AC@1 RCAEval 84/90, distractors 31/35 and 143/150, 0 placebo answers citing an event at or after
+the injection; F as published: RE2-OB 328/360, distractor dev 44/140; distractor held 182/600).
+  Pooled, 1,295 fault and 1,102 no-fault moments:
+    AUROC conf 0.9534, fresh_confidence 0.9610, difference +0.0076,
+    paired bootstrap 2.5th +0.0033, 97.5th +0.0121. Rule 1 PASSES.
+  Fresh part, 525 fault and 602 no-fault moments:
+    AUROC conf 0.9730, fresh_confidence 0.9837. Rule 2 PASSES.
+  Rule 3: the field is computed after ranking; the default run above has 0 rank or top-5
+  differences on 920 cases. PASSES.
+  Where it helps: placebo moments whose rank 1 is chronic (fresh below conf at 28 of 140
+  distractor dev, 102 of 600 distractor held and 81 of 360 RE2-OB moments; no-fault mean conf
+  0.425 -> fresh 0.295). Where it does not: SREGym's 2 no-fault runs keep 0.90 (their root is a
+  FailedScheduling alert, which has no series and so is never chronic), and fault moments lose
+  a little where their own root is chronic (RE1-OB fresh below conf in 23 of 125). Most of the
+  separation in both scores comes from no-fault moments where nothing ranks (546 of 1,102 have
+  conf 0). The gain is small and measured on one run; it is a reading aid, not an abstain rule,
+  and no threshold is fixed.
+
+Judgement calls: `nearest detection` is not built (equal to `latest` with after_s = 0); the
+reference for part A is this branch's default build on the same stores rather than the main
+binary, since the default build matches the main baseline on every suite; SREGym catalog and
+OpenRCA catalog paths pointed into deleted worktrees and were repointed to data/fixtures in the
+mirrors only; precision_run.sh gained SET=key=value for rule 2.
+
+Reproduce: target/ties/{dev,held,partb,rule2}.sh in the lane worktree (not committed: they
+name local stores); the commands are scripts/eval/ties_mirror.py, rcaeval_score.py --reuse
+--set tie_break=X, flips.py, placebo.py --out, ties_auroc.py.
