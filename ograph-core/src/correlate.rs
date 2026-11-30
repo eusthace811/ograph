@@ -57,14 +57,16 @@ pub struct Settings {
     /// (docs/evidence/deploy-ranking.txt, docs/evidence/deploy-ranking-power.txt).
     pub own_degradation: bool,
     /// Lists on each ranked application the facts that weaken its hypothesis
-    /// ([`Ranked::against`]). Output only: the ranking does not change. Left out of the settings
-    /// hash at its default, so chain ids and `corr:settings` stay those of the settings before it.
-    #[serde(skip_serializing_if = "is_true")]
+    /// ([`Ranked::against`]). Output only: the ranking does not change. Off by default: it
+    /// separates wrong rank 1 from right, but with it Haiku agents left a right rank 1 for a
+    /// listed dependency more often than they gained (docs/evidence/precision/against.txt).
+    /// Left out of the settings hash while off, so chain ids and `corr:settings` do not change.
+    #[serde(skip_serializing_if = "is_false")]
     pub against: bool,
 }
 
-fn is_true(b: &bool) -> bool {
-    *b
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 impl Settings {
@@ -122,7 +124,7 @@ impl Default for Settings {
             precedent_weight: 0.0,
             past_any_time: false,
             own_degradation: true,
-            against: true,
+            against: false,
         }
     }
 }
@@ -1032,7 +1034,7 @@ mod tests {
     fn the_against_setting_leaves_the_settings_hash_of_the_default_alone() {
         // The hash main (56d20fc) stores as corr:settings on the demo's chains.
         assert_eq!(super::Settings::default().hash(), "acc6db9e3b963105");
-        assert_ne!(super::Settings { against: false, ..Default::default() }.hash(), "acc6db9e3b963105");
+        assert_ne!(super::Settings { against: true, ..Default::default() }.hash(), "acc6db9e3b963105");
     }
 
     #[test]

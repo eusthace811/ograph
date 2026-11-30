@@ -1,0 +1,2 @@
+dist: base 56/60 passed, cand 54/60; voided base 0 cand 0; cost $0.19 + $0.17; FAIL
+re2ob: base 56/60 passed, cand 54/60; voided base 0 cand 0; cost $0.22 + $0.24; FAIL
