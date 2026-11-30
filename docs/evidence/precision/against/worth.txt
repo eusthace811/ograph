@@ -1,0 +1,21 @@
+distractors                n  185  wrong  11 with against  11 (1.00)  right  174 with against   12 (0.07)  precision 0.48 recall 1.00
+  dist-dev                 n   35  wrong   4 with against   4 (1.00)  right   31 with against    2 (0.06)  precision 0.67 recall 1.00
+  dist-held                n  150  wrong   7 with against   7 (1.00)  right  143 with against   10 (0.07)  precision 0.41 recall 1.00
+  type callee_earlier      n  185  wrong  11 with against  11 (1.00)  right  174 with against   12 (0.07)  precision 0.48 recall 1.00
+  type siblings_degraded   n  185  wrong  11 with against   1 (0.09)  right  174 with against    0 (0.00)  precision 1.00 recall 0.09
+  type change_without_anomaly n  185  wrong  11 with against   0 (0.00)  right  174 with against    0 (0.00)  precision nan recall 0.00
+RCAEval                    n  735  wrong 157 with against  60 (0.38)  right  578 with against   36 (0.06)  precision 0.62 recall 0.38
+  re2ob                    n   90  wrong   6 with against   0 (0.00)  right   84 with against    1 (0.01)  precision 0.00 recall 0.00
+  re2ss                    n   90  wrong  14 with against   0 (0.00)  right   76 with against    5 (0.07)  precision 0.00 recall 0.00
+  re2tt                    n   90  wrong  35 with against  21 (0.60)  right   55 with against   17 (0.31)  precision 0.55 recall 0.60
+  re3ob                    n   30  wrong   7 with against   7 (1.00)  right   23 with against    0 (0.00)  precision 1.00 recall 1.00
+  re1ob                    n  125  wrong  21 with against   4 (0.19)  right  104 with against    0 (0.00)  precision 1.00 recall 0.19
+  re1ss                    n  125  wrong  10 with against   1 (0.10)  right  115 with against    1 (0.01)  precision 0.50 recall 0.10
+  re1tt                    n  125  wrong  48 with against  20 (0.42)  right   77 with against   10 (0.13)  precision 0.67 recall 0.42
+  re3ss                    n   30  wrong   6 with against   0 (0.00)  right   24 with against    2 (0.08)  precision 0.00 recall 0.00
+  re3tt                    n   30  wrong  10 with against   7 (0.70)  right   20 with against    0 (0.00)  precision 1.00 recall 0.70
+  type callee_earlier      n  735  wrong 157 with against  23 (0.15)  right  578 with against   17 (0.03)  precision 0.57 recall 0.15
+  type siblings_degraded   n  735  wrong 157 with against  52 (0.33)  right  578 with against   23 (0.04)  precision 0.69 recall 0.33
+  type change_without_anomaly n  735  wrong 157 with against   0 (0.00)  right  578 with against    0 (0.00)  precision nan recall 0.00
+pooled 2x2 (wrong with, wrong without, right with, right without) [71, 97, 48, 704]; one-sided Fisher p 2.3e-28
+worth: PASS (each group: rate among wrong > rate among right; pooled p < 0.05)

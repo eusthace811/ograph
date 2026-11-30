@@ -61,6 +61,13 @@ pub struct Settings {
     /// they were.
     #[serde(skip_serializing_if = "TieBreak::is_default")]
     pub tie_break: TieBreak,
+    /// Lists on each ranked application the facts that weaken its hypothesis
+    /// ([`Ranked::against`]). Output only: the ranking does not change. Off by default: it
+    /// separates wrong rank 1 from right, but with it Haiku agents left a right rank 1 for a
+    /// listed dependency more often than they gained (docs/evidence/precision/against.txt).
+    /// Left out of the settings hash while off, so chain ids and `corr:settings` do not change.
+    #[serde(skip_serializing_if = "is_false")]
+    pub against: bool,
 }
 
 /// How chain ranking orders roots tied on score and on the applications their chains reach.
@@ -81,6 +88,10 @@ impl TieBreak {
     fn is_default(&self) -> bool {
         *self == Self::default()
     }
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 impl Settings {
@@ -139,6 +150,7 @@ impl Default for Settings {
             past_any_time: false,
             own_degradation: true,
             tie_break: TieBreak::Earliest,
+            against: false,
         }
     }
 }
@@ -246,6 +258,27 @@ pub struct Ranked {
     /// For a chain whose root is a deployment: the version to roll back to, as the store knows it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rollback_to: Option<Rollback>,
+    /// Facts the store holds that weaken this application's hypothesis, when
+    /// [`Settings::against`] is on (see [`mark_against`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub against: Vec<Against>,
+}
+
+/// A fact that weakens a ranked application's hypothesis (kwatch's counter-evidence). Each is a
+/// statement about events and dependencies the store holds, not a judgement.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Against {
+    /// A dependency of the application was degraded before its chain's root event began: the
+    /// application may itself be a symptom of it. Its earliest such event.
+    CalleeEarlier { app: String, signal: String, at: String, event: String },
+    /// Other callers of one of the application's dependencies, which do not depend on the
+    /// application, are degraded too: if it were the cause they would be healthy, so a shared
+    /// dependency may be.
+    SiblingsDegraded { callee: String, apps: Vec<String> },
+    /// The chain's root is a deployment or configuration change, and the application shows no
+    /// degraded event of its own at or after it.
+    ChangeWithoutAnomaly,
 }
 
 /// The version an application ran before a deployment, from the deployments the store holds.
@@ -789,7 +822,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
             for c in &chains {
                 let e = per_app.entry(c.root.app).or_insert_with(|| {
                     let first = cands.iter().filter(|x| x.app == c.root.app).map(|x| x.at_ms).min().unwrap_or(c.root.at_ms);
-                    Ranked { app: c.root.app_name.clone(), score: f64::MIN, first_ms: first, chain: None, precedent: None, explains: vec![], rollback_to: None }
+                    Ranked { app: c.root.app_name.clone(), score: f64::MIN, first_ms: first, chain: None, precedent: None, explains: vec![], rollback_to: None, against: vec![] }
                 });
                 if c.confidence > e.score {
                     e.score = c.confidence;
@@ -812,7 +845,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
                 });
                 let onset = ((t - peak_at) as f64 / w_ms).clamp(0.0, 1.0);
                 let score = ws * strength + wc * chain.as_ref().map_or(0.0, |c| c.confidence) + wp * spread + we * onset;
-                per_app.insert(x, Ranked { app: cands[strongest].app_name.clone(), score, first_ms: cands[mine[0]].at_ms, chain, precedent: None, explains: vec![], rollback_to: None });
+                per_app.insert(x, Ranked { app: cands[strongest].app_name.clone(), score, first_ms: cands[mine[0]].at_ms, chain, precedent: None, explains: vec![], rollback_to: None, against: vec![] });
             }
         }
     }
@@ -844,6 +877,49 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
     Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld, fresh_confidence: None })
+}
+
+/// Whether a cause event says its application is degraded for [`mark_against`]: not a change,
+/// not chronic, and at least [`EXPLAINING_SEVERITY`] strong.
+fn degraded(e: &Signal) -> bool {
+    !matches!(e.kind.as_str(), "DEPLOYMENT" | "CONFIG_CHANGE") && e.chronic.is_none() && e.severity >= EXPLAINING_SEVERITY
+}
+
+/// Fills [`Ranked::against`] for every ranked application with a chain, from `cands`, the
+/// incident's cause events as [`causes`] reads them, and the dependencies that held at `t`.
+pub fn mark_against(s: &Snapshot, ids: &Ids, st: &Settings, a: &mut Analysis, mut cands: Vec<Signal>, t: i64) -> anyhow::Result<()> {
+    mark_chronic(s, ids, t - st.window_s * 1000, t, "", cands.iter_mut())?;
+    let mut by_app: FxHashMap<Id, Vec<&Signal>> = FxHashMap::default();
+    for e in cands.iter().filter(|e| degraded(e)) {
+        by_app.entry(e.app).or_default().push(e);
+    }
+    for r in &mut a.apps {
+        let Some(root) = r.chain.as_ref().map(|c| &c.root) else { continue };
+        let mine = by_app.get(&root.app).map_or(&[][..], Vec::as_slice);
+        let mut callees: Vec<(String, Id)> = ids.callees(s, root.app, Some(t))?.into_iter().filter(|&c| c != root.app).map(|c| (app_name(s, ids, c), c)).collect();
+        callees.sort();
+        let mut earlier: Vec<(i64, String, Against)> = vec![];
+        let mut siblings = vec![];
+        let up: FxHashSet<Id> = upstream(s, ids, root.app, st.depth, Some(t))?.into_iter().map(|(x, _)| x).collect();
+        for (name, c) in &callees {
+            if let Some(e) = by_app.get(c).and_then(|es| es.iter().find(|e| e.at_ms < root.at_ms)) {
+                let item = Against::CalleeEarlier { app: name.clone(), signal: e.kind.clone(), at: term::format_millis(e.at_ms), event: crate::vocab::compact(&e.iri) };
+                earlier.push((e.at_ms, name.clone(), item));
+            }
+            let mut apps: Vec<String> = ids.callers(s, *c, Some(t))?.into_iter().filter(|x| *x != root.app && x != c && !up.contains(x) && by_app.contains_key(x)).map(|x| app_name(s, ids, x)).collect();
+            apps.sort();
+            apps.dedup();
+            if !apps.is_empty() {
+                siblings.push(Against::SiblingsDegraded { callee: name.clone(), apps });
+            }
+        }
+        earlier.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        r.against = earlier.into_iter().map(|(_, _, x)| x).chain(siblings).collect();
+        if matches!(root.kind.as_str(), "DEPLOYMENT" | "CONFIG_CHANGE") && !mine.iter().any(|e| e.at_ms >= root.at_ms) {
+            r.against.push(Against::ChangeWithoutAnomaly);
+        }
+    }
+    Ok(())
 }
 
 /// The least strength of a root that explains its callers: SEV2, the class the detectors give an
@@ -991,7 +1067,14 @@ mod tests {
         let confidence = (scores.iter().map(|l| l.score.ln()).sum::<f64>() / scores.len() as f64).exp();
         let weakest = super::Weakest { from: String::new(), to: String::new(), score: 0.0 };
         let chain = super::Chain { id: path[0].iri.clone(), root: path[0].clone(), links: path[1..].to_vec(), confidence, scores, weakest };
-        super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![], rollback_to: None }
+        super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![], rollback_to: None, against: vec![] }
+    }
+
+    #[test]
+    fn the_against_setting_leaves_the_settings_hash_of_the_default_alone() {
+        // The hash main (56d20fc) stores as corr:settings on the demo's chains.
+        assert_eq!(super::Settings::default().hash(), "acc6db9e3b963105");
+        assert_ne!(super::Settings { against: true, ..Default::default() }.hash(), "acc6db9e3b963105");
     }
 
     #[test]

@@ -703,7 +703,12 @@ pub fn chains(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, sigs: &mut Signatur
 
 /// [`chains`] given the past and the [`correlate::causes`] of the incident, already read.
 pub fn chains_with(s: &Snapshot, ids: &Ids, i: Id, st: &Settings, past: &[correlate::PastRoot], causes: (Id, i64, Vec<correlate::Signal>)) -> anyhow::Result<correlate::Analysis> {
+    let cands = if st.against { causes.2.clone() } else { vec![] };
     let mut a = correlate::analyze_with(s, ids, i, st, past, causes)?;
+    if st.against {
+        let t = a.at_ms;
+        correlate::mark_against(s, ids, st, &mut a, cands, t)?;
+    }
     for r in &mut a.apps {
         if let Some(root) = r.chain.as_ref().map(|c| &c.root).filter(|root| root.kind == "DEPLOYMENT") {
             r.rollback_to = Some(rollback_to(s, ids, root)?);
@@ -2312,5 +2317,36 @@ mod tests {
         let ws = Workspace::open(&root).unwrap();
         let rows = crate::sparql::run(&ws.store.snapshot().unwrap(), &crate::sparql::parse("SELECT ?app WHERE { ?c corr:leadsTo ?i ; corr:rank 1 ; corr:candidateApp ?app . ?i inc:id \"INC-2\" }").unwrap(), None).unwrap();
         assert_eq!(serde_json::to_value(&rows).unwrap()["rows"], serde_json::json!([["id:app/payments-api"]]));
+    }
+
+    #[test]
+    fn chains_list_what_weakens_each_application_when_asked() {
+        // checkout -> payments-api -> ledger-db from the catalog, and ledger-db -> payments-api
+        // from spans: ledger-db shares payments-api with checkout without depending on it.
+        let span = |id: &str, parent: &str, service: &str| format!(r#"{{"trace_id":"t1","span_id":"{id}","parent_span_id":"{parent}","service":"{service}","start_ms":{}000,"duration_us":1000,"status":"ok"}}"#, T - 900);
+        let traces = [span("a", "", "ledger-db"), span("b", "a", "payments-api")].join("\n");
+        let alerts = format!("[{},{}]", alert("ledger-db", "PoolSaturated", T - 600), alert("payments-api", "ErrorRate", T - 300));
+        let deployment = format!(r#"{{"service":"checkout","version":"2","at":{}}}"#, T - 100);
+        let root = fixture("against", &[("alerts", "alerts.json", &alerts), ("traces", "traces.jsonl", &traces), ("deployments", "deployments.jsonl", &deployment)]);
+        harvest(&root, None);
+        let against = |on: bool| -> Vec<(String, serde_json::Value)> {
+            let ws = Workspace::open(&root).unwrap();
+            let snap = ws.store.snapshot().unwrap();
+            let ids = crate::correlate::Ids::new(&snap).unwrap();
+            let st = Settings { against: on, ..ws.config.correlation };
+            let mut a = super::chains(&snap, &ids, super::lookup(&snap, "INC-1").unwrap(), &st, &mut Default::default()).unwrap();
+            a.apps.sort_by(|x, y| x.app.cmp(&y.app));
+            a.apps.into_iter().map(|r| (r.app, serde_json::to_value(&r.against).unwrap())).collect()
+        };
+        let at = |s: i64| crate::term::format_millis(s * 1000);
+        let earlier = |app: &str, s: i64| serde_json::json!({"type": "callee_earlier", "app": app, "signal": "ALERT", "at": at(s), "event": format!("id:ev/alert-{app}-{}-{}000", if app == "ledger-db" { "poolsaturated" } else { "errorrate" }, s)});
+        // ledger-db's sibling under payments-api is checkout, which depends on ledger-db.
+        let want = vec![
+            ("checkout".to_owned(), serde_json::json!([earlier("payments-api", T - 300), {"type": "siblings_degraded", "callee": "payments-api", "apps": ["ledger-db"]}, {"type": "change_without_anomaly"}])),
+            ("ledger-db".to_owned(), serde_json::json!([])),
+            ("payments-api".to_owned(), serde_json::json!([earlier("ledger-db", T - 600)])),
+        ];
+        assert_eq!(against(true), want);
+        assert!(against(false).iter().all(|(_, v)| v == &serde_json::json!([])), "nothing without the setting");
     }
 }
