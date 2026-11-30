@@ -53,3 +53,104 @@ Checks, per setting, all required:
 Ship rule: a setting that passes 1, 2 and 4 ships, off by default, documented in
 docs/REFERENCE.md with why it is off. If 3 fails, the setting that changes the default is fixed
 or removed until 3 holds.
+
+RESULT (2026-11-30): every setting is built, tested and documented, off by default; the default
+build ranks as the baseline does. Outputs: precision/opt-in/.
+
+Built from precision-ideas at 9757f7f, then rebased onto 8844685, which merged the ties lane's
+`tie_break` (earliest, latest, entry). This lane uses the same setting, as ties.txt foresaw:
+`[correlation] tie_break` takes "earliest" (the default, today's order: score, breadth, earliest
+onset), "latest", "entry", "magnitude" or "spectrum". The gate above names the default
+"breadth"; after the merge it is called "earliest", and no separate "breadth" value exists.
+
+Behaviour tests (each fails with the setting off):
+  S1 correlate::magnitude_breaks_a_tie_toward_the_larger_anomaly, and
+     the_tie_break_enters_the_settings_hash_only_when_it_is_not_breadth (earliest)
+  S2 correlate::spectrum_breaks_a_tie_toward_the_application_on_the_failing_traces;
+     spectrum::tests (profile encoding, DStar2 order)
+  S3 tests/code.rs a_new_message_takes_the_severity_the_detect_settings_give
+  S4 signals::a_callers_wait_around_a_callee_is_a_call_gap_episode_when_the_setting_is_on
+  S5 drain::with_equal_words_a_masked_position_agrees_with_nothing,
+     signals::the_logs_enricher_parses_with_equal_words_when_the_detect_settings_ask
+  S6 workspace::with_coverage_on_before_names_what_no_telemetry_covers,
+     an_ontology_copy_without_coverage_gets_no_coverage_facts_and_no_quarantine
+  S7 kube.rs's four tests from d5bcce9, unchanged
+
+Dev reruns, setting ON in the opt-in build, against the record (each line: the earlier result
+with its evidence line, then this build). Splits as precision.txt line 17.
+  S1 magnitude. Earlier (precision.txt 70, after breadth): RE2-OB 1 right 0 wrong, RE2-SS 1/1,
+     RE2-TT 3/0, distractors 0/3. Now (fresh opt-in stores, --reuse --set tie_break=magnitude):
+     RE2-OB 1/0, RE2-SS 1/1, RE2-TT 3/0, distractors 0/3, the same cases. Per case against the
+     earlier run (target/prec/dev/*-mag2.json): rank 1 equal on 125 of 125; top 5 differ on 2
+     RE2-TT cases at ranks 2 to 5 (c-78faf393b2, c-7bf780462a). The earlier code was a scratch
+     switch kept on no branch, so which detail orders those lower ranks (likely which events
+     the chronic rule drops, a guess) cannot be checked. dev-magnitude.txt, repro-magnitude.txt.
+  S2 spectrum. Earlier (precision.txt 77-80): RE2-TT 16 -> 18 with explained applications left
+     out; RE2-OB 28 -> 28. Now, fresh harvest with the setting: RE2-TT 16 -> 18 (3 right, 1
+     wrong), RE2-OB 28 -> 28 (1 right, 1 wrong), RE2-SS and distractors unchanged (no traces /
+     no tie). Rust rank 1 equals precision_spectrum.py's choice (run on this build's default
+     stores) on 30 of 30 RE2-TT rep 1 cases. On RE2-OB, 29 of 30: on c-54eaff8bb0 the prototype
+     picks recommendationservice and Rust frontend, because the spans name it frontendservice;
+     the prototype matches raw span names, so frontend scores 0 there, while the enricher
+     resolves the alias. The prototype itself, rerun today, gives RE2-OB 1 right 1 wrong, not
+     the 2/2 the record lists; that record line likely counts the variant that lets explained
+     applications into the tie (a guess: the line does not say). Store representation: one
+     ops:TraceProfile per traces file and per service, `bucket step failed passed` per 10 s and
+     duration step (eight per doubling). 10 s buckets because incident times are not
+     minute-aligned (a minute would move each window edge by up to a minute of a 10-minute
+     window); steps because the p95 threshold depends on the incident. Cost on RE2-TT rep 1:
+     28 profiles, 390 KB of text per case, store 1.61 MB -> 2.29 MB, harvest median 1.60 s vs
+     1.53 s (noise). repro-spectrum.txt, spectrum-proto-*.txt, dev-spectrum.txt.
+  S3 log_new_severity = "SEV2". Earlier (precision.txt 88): no flip on dev. Now: no flip, rank 1
+     and top 5 equal per case to the earlier run (target/prec/nov-sev2); all 202 LOG_NEW events
+     of the dev split are SEV2 (SEV4 by default). repro-sev2-callgap.txt.
+  S4 call_gap. Earlier (precision.txt 95-97): no episode on the Train Ticket loss cases. Now: no
+     episode on the 5 RE2-TT rep 1 loss cases either. It differs from the earlier dev run
+     elsewhere: this build writes 68 call-gap episodes on 40 of 125 dev cases (mostly SEV1, on
+     delay, socket, mem and disk faults and on RE2-OB loss), and rank 1 moves: RE2-OB 1 right 3
+     wrong, RE2-TT 4 right 0 wrong, RE2-SS and distractors none. The earlier dev stores
+     (target/prec/gap-dev) hold not one call-gap event on any case, with event counts equal to
+     the baseline's, so that run harvested without the switch or with a detector that fired
+     nowhere; its code is on no branch, so which cannot be settled. What is built is the design
+     as the record states it. dev-callgap.txt, dev-callgap-episodes.txt.
+  S5 drain_equal_words. Earlier (precision.txt 233-237, loghub.txt): GA 0.812, FGA 0.595, PA
+     0.430, FTA 0.314. Now, drain_parse --equal-words with the first-token rule (D3) disabled in
+     a scratch build to match how D1 was measured: the per-dataset table equals
+     precision/drain/loghub-d1.txt line for line (loghub-d1-alone.txt). With D3 as it ships,
+     which is what the setting gives: GA 0.776 -> 0.816, FGA 0.759 -> 0.646, PA 0.437 -> 0.440,
+     FTA 0.415 -> 0.338 against the default; Thunderbird 1,542 -> 11,027 templates
+     (loghub-d1-d3-vs-default.txt).
+  S6 coverage. Earlier (precision.txt 174-178, 195-199): rank 1 and top 5 identical, the gate 0
+     differences. Now: rank 1 and top 5 identical on 125 of 125 dev cases; coverage_gate.py 0
+     differences on 125 cases (2,087 unobserved application and kind pairs, 0 silent). The agent
+     runs (precision.txt 180-187) are not repeated. MCP tool descriptions are left as they were,
+     so an agent on a default build reads nothing new. dev-coverage*.txt.
+  S7 k8s_events. Earlier (k8s-events.txt 95-97, dev at snapshot end): 2/19 -> 4/19, newly right
+     Scenario-23 and Scenario-105, 0 wrong, top 5 differ 3. Now: the same, 2 -> 4, the same two
+     cases, top 5 differ 3 (itbench-k8s-dev-snapshot-end.txt).
+  All dev arms were rerun after the rebase with --reuse: every rank 1 and top 5 equals the run
+  before it (rebased-vs-prerebase.txt).
+
+Default off (build at this lane's head, no setting given).
+  precision_run.sh JOBS=4, fresh harvest of all 11 suites, against target/prec/base: newly right
+  0 and newly wrong 0 on each, top 5 identical on 920 of 920 (default-off-flips.txt). RE2-TT
+  harvest median 1.44 s against the baseline's 1.75 s (other lanes shared the machine).
+  Demo, base binary against this build: before --json byte for byte equal for all 4 incidents;
+  chains --json equal but for fresh_confidence and rollback_to, the fields the ties and
+  alerts-remediation lanes added on precision-ideas, so chain ids are unchanged; corr:settings
+  of all 7 stored chains equal; INC-5377 ranks ledger-db first (demo-check.txt). The demo with
+  every setting on harvests with the same 4 quarantined facts and 0 shape violations.
+  Settings::hash: tie_break is skipped at its default (unit test). [detect] and [output] are not
+  in Settings and so never in the hash.
+  cargo test --workspace --release: 224 passed, 0 failed. cargo clippy --workspace
+  --all-targets --release: no warnings. Ontology copies without ops:Coverage or
+  ops:TraceProfile get none of those facts and nothing quarantined (unit test for coverage; the
+  same guard for profiles).
+
+PASS: checks 1, 2 (with the differences explained above: S1 lower ranks, S2 one alias case, S4
+fires where the earlier run's stores show nothing) and 3 and 4 hold. Every setting ships, off.
+
+Reproduce: scripts/eval/opt_in_dev.sh BIN WORK "section.key=value" [--reuse --set k=v]
+(opt_in_dev.py mirrors rep 1 with the settings written into config.toml), rank_diff.py for
+per-case comparison, CHOICES=out.json precision_spectrum.py for the prototype's picks,
+loghub_eval.py --equal-words, and k8s-events.txt's commands with --part dev.

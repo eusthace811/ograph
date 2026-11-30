@@ -1198,16 +1198,16 @@ mod tests {
 
     #[test]
     fn magnitude_breaks_a_tie_toward_the_larger_anomaly() {
-        assert_eq!(order(&tied("tie-breadth", &[], None)), ["payments-api", "ledger-db"]);
+        assert_eq!(order(&tied("tie-earliest", &[], None)), ["payments-api", "ledger-db"]);
         assert_eq!(order(&tied("tie-magnitude", &[], Some("magnitude"))), ["ledger-db", "payments-api"]);
     }
 
     #[test]
-    fn the_tie_break_enters_the_settings_hash_only_when_it_is_not_breadth() {
+    fn the_tie_break_enters_the_settings_hash_only_when_it_is_not_the_default() {
         let default = super::Settings::default();
         assert!(!serde_json::to_string(&default).unwrap().contains("tie_break"));
-        let breadth: super::Settings = toml::from_str("tie_break = \"earliest\"").unwrap();
-        assert_eq!(breadth.hash(), default.hash());
+        let earliest: super::Settings = toml::from_str("tie_break = \"earliest\"").unwrap();
+        assert_eq!(earliest.hash(), default.hash());
         let magnitude: super::Settings = toml::from_str("tie_break = \"magnitude\"").unwrap();
         assert_ne!(magnitude.hash(), default.hash());
     }

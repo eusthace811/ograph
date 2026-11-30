@@ -1,0 +1,11 @@
+re2ob  n 90  base 84/90 = 0.933  new 84/90 = 0.933  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re2ss  n 90  base 76/90 = 0.844  new 76/90 = 0.844  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re2tt  n 90  base 55/90 = 0.611  new 55/90 = 0.611  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re3ob  n 30  base 23/30 = 0.767  new 23/30 = 0.767  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re1ob  n 125  base 104/125 = 0.832  new 104/125 = 0.832  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re1ss  n 125  base 115/125 = 0.920  new 115/125 = 0.920  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re1tt  n 125  base 77/125 = 0.616  new 77/125 = 0.616  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re3ss  n 30  base 24/30 = 0.800  new 24/30 = 0.800  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+re3tt  n 30  base 20/30 = 0.667  new 20/30 = 0.667  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+dist-dev  n 35  base 31/35 = 0.886  new 31/35 = 0.886  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
+dist-held  n 150  base 143/150 = 0.953  new 143/150 = 0.953  newly right 0  newly wrong 0  sign p 1.0000  top-5 lists differ 0
