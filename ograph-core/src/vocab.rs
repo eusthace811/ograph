@@ -62,6 +62,8 @@ ns!(evt, "https://ograph.dev/evt#", {
     TRACE_SLOW = "TraceSlow",
     VERSION = "version",
     RUNBOOK = "runbook",
+    CONFIG_VALUE = "configValue",
+    PREVIOUS_VALUE = "previousValue",
     TEMPLATE = "template",
     METRIC = "metric",
     VALUE = "value",

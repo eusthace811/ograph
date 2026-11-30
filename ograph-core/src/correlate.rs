@@ -68,6 +68,12 @@ pub struct Settings {
     /// Left out of the settings hash while off, so chain ids and `corr:settings` do not change.
     #[serde(skip_serializing_if = "is_false")]
     pub against: bool,
+    /// Sets [`Analysis::inconclusive`]. Output only. Off by default: on held-out data it flagged
+    /// 87% of moments with no fault but also 10% of the faults whose rank 1 was right, above the
+    /// 5% its gate allowed (docs/evidence/precision/config-abstain.txt). Left out of the
+    /// settings hash while off.
+    #[serde(skip_serializing_if = "is_false")]
+    pub abstain: bool,
 }
 
 /// How chain ranking orders roots tied on score and on the applications their chains reach.
@@ -161,6 +167,7 @@ impl Default for Settings {
             own_degradation: true,
             tie_break: TieBreak::Earliest,
             against: false,
+            abstain: false,
         }
     }
 }
@@ -334,7 +341,15 @@ pub struct Analysis {
     /// strongest chain starts on background.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fresh_confidence: Option<f64>,
+    /// With [`Settings::abstain`], set with `fresh_confidence`: true when it is below
+    /// [`INCONCLUSIVE_BELOW`], so the chains do not show that anything broke.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inconclusive: Option<bool>,
 }
+
+/// The fresh_confidence below which `chains` calls its answer inconclusive, chosen on dev data
+/// only (docs/evidence/precision/config-abstain.txt).
+pub const INCONCLUSIVE_BELOW: f64 = 0.9472;
 
 impl Analysis {
     /// Lists only the first `top` applications, and says how many ranked when that drops any.
@@ -891,7 +906,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         spectrum_first(&mut apps, &trace_spectrum(s, ids, t)?);
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
-    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld, fresh_confidence: None })
+    Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld, fresh_confidence: None, inconclusive: None })
 }
 
 /// Whether a cause event says its application is degraded for [`mark_against`]: not a change,
@@ -1143,6 +1158,12 @@ mod tests {
         let weakest = super::Weakest { from: String::new(), to: String::new(), score: 0.0 };
         let chain = super::Chain { id: path[0].iri.clone(), root: path[0].clone(), links: path[1..].to_vec(), confidence, scores, weakest };
         super::Ranked { app: path[0].app_name.clone(), score: confidence, first_ms: path[0].at_ms, chain: Some(chain), precedent: None, explains: vec![], rollback_to: None, against: vec![] }
+    }
+
+    #[test]
+    fn the_abstain_setting_leaves_the_settings_hash_of_the_default_alone() {
+        assert_eq!(super::Settings::default().hash(), "acc6db9e3b963105");
+        assert_ne!(super::Settings { abstain: true, ..Default::default() }.hash(), "acc6db9e3b963105");
     }
 
     #[test]

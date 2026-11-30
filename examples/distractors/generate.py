@@ -43,8 +43,10 @@ so the cases are generated, not committed: examples/distractors/cases is ignored
 SHA256SUMS beside this script lists every generated file outside catalog/.git. Check a
 regeneration with `cd examples/distractors/cases && shasum -a 256 -c ../SHA256SUMS`.
 
-Usage: python3 examples/distractors/generate.py [--seed 2026] [--per-type 7] [--out DIR]
-       (DIR defaults to examples/distractors/cases; it is replaced)"""
+Usage: python3 examples/distractors/generate.py [--seed 2026] [--per-type 7] [--out DIR] [--config-history]
+       (DIR defaults to examples/distractors/cases; it is replaced. --config-history adds valued
+       config changes, some superseding others, for the config gate of
+       docs/evidence/precision/config-abstain.txt; without it the files are as before.)"""
 import argparse, hashlib, json, os, pathlib, random, shutil, subprocess
 
 DOMAINS = {
@@ -138,7 +140,7 @@ def pick_root_and_distractor(rng, kind, deps, entry, domain):
 def fmt(v): return f"{v:.3f}"
 
 
-def case(seed, index, kind, attempt=0):
+def case(seed, index, kind, attempt=0, history=False):
     rng = random.Random(f"{seed}/{index}/{attempt}")
     domain = sorted(DOMAINS)[(index * 3 + "abcde".index(kind)) % len(DOMAINS)]
     topo = sorted(TOPOLOGIES)[(index + 2 * "abcde".index(kind)) % len(TOPOLOGIES)]
@@ -228,7 +230,7 @@ def case(seed, index, kind, attempt=0):
         logs += [(at + 3, lure, "shutting down for new version"), (at + 12, lure, f"starting {lure} {deploys[-1]['version']}"), (at + 20, lure, "ready: listening on :8080")]
     deploys.sort(key=lambda d: d["at"])
     logs.sort(key=lambda x: (x[0], x[1], x[2]))
-    configs = [{"service": rng.choice(apps), "key": rng.choice(["max_workers", "timeout_ms", "cache_ttl_s", "retry_budget"]), "at": t0 - rng.randrange(2 * 86400, 6 * 86400)}]
+    configs = [{"service": rng.choice(apps), "key": rng.choice(CONFIG_KEYS), "at": t0 - rng.randrange(2 * 86400, 6 * 86400)}]
 
     title = rng.choice(["{e} errors and slow pages", "{e} degraded", "{e} timeouts for users", "{e} requests failing"]).format(e=entry)
     alerts = [{"labels": {"alertname": camel(entry) + "ErrorRate", "service": entry, "severity": "critical"}, "startsAt": opened - 60}]
@@ -262,7 +264,7 @@ def case(seed, index, kind, attempt=0):
         "incidents.json": json.dumps(incidents, indent=1) + "\n",
         "alerts.json": json.dumps({"alerts": alerts}) + "\n",
         "deployments.jsonl": "".join(json.dumps(d) + "\n" for d in deploys),
-        "config.jsonl": "".join(json.dumps(c) + "\n" for c in configs),
+        "config.jsonl": "".join(json.dumps(c) + "\n" for c in (config_history(seed, index, attempt, apps, configs, opened) if history else configs)),
         "logs.jsonl": "".join(json.dumps({"ts": t, "service": a, "message": msg}) + "\n" for t, a, msg in logs),
         "metrics.csv": "\n".join(rows) + "\n",
     }
@@ -270,6 +272,34 @@ def case(seed, index, kind, attempt=0):
              "distractor": kind, "distractor_type": TYPES[kind], "distractor_app": lure, "domain": domain, "topology": topo,
              "callers": sorted(a for a in callers if a != root)}
     return files, label, t0 - 30 * 86400
+
+
+CONFIG_KEYS = ["max_workers", "timeout_ms", "cache_ttl_s", "retry_budget"]
+
+
+def config_history(seed, index, attempt, apps, configs, opened):
+    """--config-history: the case's config rows plus valued changes of two or three (application,
+    key) pairs, from 6 days to 2 hours before the incident opens and, for some, 10 minutes to 2
+    hours after; some state the old value. Drawn from a random stream of their own, so every
+    other file is the one the case has without the flag."""
+    rng = random.Random(f"{seed}/{index}/{attempt}/config")
+    pairs = set()
+    for _ in range(rng.randrange(2, 4)):
+        pairs.add((rng.choice(apps), rng.choice(CONFIG_KEYS)))
+    rows = []
+    for app, key in sorted(pairs):
+        value = rng.randrange(5, 50) * 10
+        times = sorted(rng.sample(range(opened - 6 * 86400, opened - 7200), rng.randrange(2, 5)))
+        if rng.random() < 0.5:
+            times.append(opened + rng.randrange(600, 7200))
+        for t in times:
+            new = value + rng.choice((-1, 1)) * rng.randrange(1, 5) * 10
+            row = {"service": app, "key": key, "value": new if key == "timeout_ms" else str(new), "at": t}
+            if rng.random() < 0.4:
+                row["from"] = str(value)
+            rows.append(row)
+            value = new
+    return sorted(configs + rows, key=lambda c: c["at"])
 
 
 def git_catalog(d, at):
@@ -327,6 +357,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", default="2026"); ap.add_argument("--per-type", type=int, default=7)
     ap.add_argument("--out", default=str(pathlib.Path(__file__).resolve().parent / "cases"))
+    ap.add_argument("--config-history", action="store_true", help="add valued config changes with supersessions (see config_history)")
     a = ap.parse_args(argv)
     out = pathlib.Path(a.out)
     shutil.rmtree(out, ignore_errors=True)
@@ -338,7 +369,7 @@ def main(argv=None):
             # case's cell is new.
             attempt = 0
             while True:
-                files, label, catalog_at = case(a.seed, index, kind, attempt)
+                files, label, catalog_at = case(a.seed, index, kind, attempt, a.config_history)
                 if (label["root"], label["fault"]) not in cells: break
                 attempt += 1
             cid = "x-" + hashlib.sha256(f"{a.seed}/{index}".encode()).hexdigest()[:10]

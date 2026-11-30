@@ -1008,7 +1008,7 @@ pub(crate) mod tests {
         assert!(sparql(&root, cause).is_empty());
         assert_eq!(violations(&root), 0);
         let ws = Workspace::open(&root).unwrap();
-        let why = crate::query::why(&ws.store.snapshot().unwrap(), &chain, Some(1800)).unwrap();
+        let why = crate::query::why(&ws.store.snapshot().unwrap(), &chain, Some(1800), 4).unwrap();
         let seen: Vec<_> = why.verdicts.iter().map(|e| (e.verdict.as_str(), e.state.as_str(), e.by.as_str(), e.evidence.clone(), e.rank.as_deref(), e.superseded_by.as_deref())).collect();
         let v2 = format!("{v}-v2");
         assert_eq!(seen, [(v.as_str(), "accepted", "oncall", vec!["PM-1".to_owned()], Some("1"), Some(v2.as_str())), (v2.as_str(), "rejected", "lead", vec!["rollback changed nothing".to_owned()], Some("1"), None)]);
@@ -1270,7 +1270,7 @@ pub(crate) mod tests {
         assert_eq!(violations(&root), 0);
         let ws = Workspace::open(&root).unwrap();
         let snap = ws.store.snapshot().unwrap();
-        let why = |inc: &str| crate::query::why(&snap, inc, None).unwrap().owner;
+        let why = |inc: &str| crate::query::why(&snap, inc, None, 4).unwrap().owner;
         assert_eq!([why("INC-0"), why("INC-1"), why("INC-2")], [None, Some("web".to_owned()), Some("platform".to_owned())]);
         let owners = |snap: &crate::store::Snapshot, at: &str| {
             let b = crate::query::blast(snap, "ledger-db", 8, Some(at), &ws.config.correlation).unwrap();
@@ -1629,22 +1629,24 @@ pub(crate) mod tests {
         // The marks come only from the lookback before the incident: one episode in it is not enough.
         let short = crate::query::before(&snap, "INC-1", 1800, 4, 300).unwrap();
         assert!(short.events.iter().all(|e| e.chronic.is_none()));
-        let why = crate::query::why(&snap, &before.events[3].event, Some(1800)).unwrap();
+        let why = crate::query::why(&snap, &before.events[3].event, Some(1800), 4).unwrap();
         assert!(why.chronic.is_some());
         // fresh_confidence sets chronic roots aside: with the latency series it is rank 1's
-        // confidence; with the disk bursts alone nothing is left.
+        // confidence; with the disk bursts alone nothing is left. Only `abstain` reads it.
         let fresh = |root: &Path| {
             let ws = Workspace::open(root).unwrap();
             let snap = ws.store.snapshot().unwrap();
-            let a = crate::query::chains(&snap, &crate::correlate::Ids::new(&snap).unwrap(), crate::query::lookup(&snap, "INC-1").unwrap(), &ws.config.correlation, &mut Default::default()).unwrap();
+            let chains = |st: &crate::correlate::Settings| crate::query::chains(&snap, &crate::correlate::Ids::new(&snap).unwrap(), crate::query::lookup(&snap, "INC-1").unwrap(), st, &mut Default::default()).unwrap();
+            let a = chains(&ws.config.correlation);
             let c = a.apps[0].chain.as_ref().unwrap();
-            (c.root.chronic.is_some(), format!("{:.3}", c.confidence), a.fresh_confidence.map(|f| format!("{f:.3}")))
+            let abstain = chains(&crate::correlate::Settings { abstain: true, ..ws.config.correlation.clone() }).inconclusive;
+            (c.root.chronic.is_some(), format!("{:.3}", c.confidence), a.fresh_confidence.map(|f| format!("{f:.3}")), a.inconclusive, abstain)
         };
-        assert_eq!(fresh(&root), (false, "0.995".to_owned(), Some("0.995".to_owned())));
+        assert_eq!(fresh(&root), (false, "0.995".to_owned(), Some("0.995".to_owned()), None, Some(false)));
         let disk_only: String = csv.lines().map(|l| l.rsplit_once(',').unwrap().0.to_owned() + "\n").collect();
         let root = fixture("chronic-only", &[("metrics", "metrics.csv", &disk_only)]);
         harvest(&root, None);
-        assert_eq!(fresh(&root), (true, "0.875".to_owned(), Some("0.000".to_owned())));
+        assert_eq!(fresh(&root), (true, "0.875".to_owned(), Some("0.000".to_owned()), None, Some(true)));
     }
 
     #[test]
@@ -1745,7 +1747,7 @@ pub(crate) mod tests {
         );
         assert_eq!(top, "payments-api");
         let ws = Workspace::open(&root).unwrap();
-        let why = crate::query::why(&ws.store.snapshot().unwrap(), "INC-1", Some(1800)).unwrap();
+        let why = crate::query::why(&ws.store.snapshot().unwrap(), "INC-1", Some(1800), 4).unwrap();
         let at: Vec<&str> = why.facts.iter().filter(|f| f.predicate == "evt:at").map(|f| f.object.as_str()).collect();
         assert_eq!(at, ["2026-11-22T23:06:40Z"]);
         assert_eq!(why.quarantined.len(), 2);
@@ -2140,6 +2142,84 @@ pub(crate) mod tests {
         let out = harvest(&root, None);
         assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
         assert_eq!(sparql(&root, ALERT_ROWS), [["ledger-db", "PoolSaturated", ""]]);
+    }
+
+    const HOUR: i64 = 3_600;
+    const DAY: i64 = 86_400;
+
+    /// ledger-db's pool_size set three times (the second stating the old value), its timeout_ms
+    /// once (a JSON number), payments-api's retries set and then changed without a value, and one
+    /// change after INC-1.
+    fn config_rows(more: &str) -> String {
+        let row = |app: &str, key: &str, rest: &str, at: i64| format!("{{\"service\":\"{app}\",\"key\":\"{key}\"{rest},\"at\":{at}}}\n");
+        [
+            row("ledger-db", "pool_size", r#","value":"50""#, T - 10 * DAY),
+            row("ledger-db", "timeout_ms", r#","value":30"#, T - 8 * DAY),
+            row("payments-api", "retries", r#","value":"3""#, T - 6 * DAY),
+            row("ledger-db", "pool_size", r#","value":"100","from":"50""#, T - 5 * DAY),
+            row("payments-api", "retries", "", T - 3 * DAY),
+            row("ledger-db", "pool_size", r#","value":"200""#, T - DAY),
+            row("ledger-db", "pool_size", r#","value":"800""#, T + HOUR),
+            more.to_owned(),
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn each_config_change_holds_until_the_next_change_of_its_key() {
+        let root = fixture("config-history", &[("config_changes", "config.jsonl", &config_rows(""))]);
+        let opened = |id: &str, at: i64| format!(r#"{{"id":"{id}","service":"checkout","opened":{at}}}"#);
+        std::fs::write(root.join("incidents.json"), format!("[{},{},{},{}]", opened("INC-0", T - 20 * DAY), opened("INC-A", T - 7 * DAY), opened("INC-B", T - 2 * DAY), opened("INC-1", T))).unwrap();
+        harvest(&root, None);
+        let between = pause();
+        std::fs::write(root.join("config.jsonl"), config_rows(&format!("{{\"service\":\"ledger-db\",\"key\":\"pool_size\",\"value\":\"400\",\"from\":\"200\",\"at\":{}}}\n", T - 12 * HOUR))).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        let ws = Workspace::open(&root).unwrap();
+        let at = |t: i64| crate::term::format_millis(t * 1000);
+        let ev = |app: &str, key: &str, t: i64| format!("id:ev/config-{app}-{key}-{t}000");
+        let in_effect = |snap: &crate::store::Snapshot, inc: &str| -> Vec<(String, String, Option<String>, String)> {
+            crate::query::why(snap, inc, None, 4).unwrap().config.into_iter().map(|c| (c.app, c.key, c.value, c.since)).collect()
+        };
+        let set = |app: &str, key: &str, value: Option<&str>, t: i64| (app.to_owned(), key.to_owned(), value.map(str::to_owned), at(t));
+        let snap = ws.store.snapshot().unwrap();
+        assert_eq!(in_effect(&snap, "INC-0"), []);
+        assert_eq!(in_effect(&snap, "INC-A"), [set("ledger-db", "pool_size", Some("50"), T - 10 * DAY), set("ledger-db", "timeout_ms", Some("30"), T - 8 * DAY)]);
+        assert_eq!(in_effect(&snap, "INC-B"), [set("ledger-db", "pool_size", Some("100"), T - 5 * DAY), set("ledger-db", "timeout_ms", Some("30"), T - 8 * DAY), set("payments-api", "retries", None, T - 3 * DAY)]);
+        assert_eq!(in_effect(&snap, "INC-1"), [set("ledger-db", "pool_size", Some("400"), T - 12 * HOUR), set("ledger-db", "timeout_ms", Some("30"), T - 8 * DAY), set("payments-api", "retries", None, T - 3 * DAY)]);
+        let then = ws.known_at(&crate::term::format_millis(between)).unwrap().0;
+        assert_eq!(in_effect(&then, "INC-1")[0], set("ledger-db", "pool_size", Some("200"), T - DAY));
+
+        use crate::query::Previous::{EarlierChange, Stated};
+        let rows = |snap: &crate::store::Snapshot| -> Vec<(String, String, Option<String>, Option<crate::query::Previous>)> {
+            let b = crate::query::before(snap, "INC-1", 30 * DAY, 4, 1800).unwrap();
+            b.events.into_iter().filter(|e| e.signal == "CONFIG_CHANGE").map(|e| (e.app, e.at, e.value, e.previous)).collect()
+        };
+        let row = |app: &str, t: i64, value: Option<&str>, previous: Option<crate::query::Previous>| (app.to_owned(), at(t), value.map(str::to_owned), previous);
+        let stated = |v: &str| Some(Stated { value: v.to_owned() });
+        let earlier = |v: &str, app: &str, key: &str, t: i64| Some(EarlierChange { value: v.to_owned(), at: at(t), event: ev(app, key, t) });
+        assert_eq!(rows(&snap), [
+            row("ledger-db", T - 12 * HOUR, Some("400"), stated("200")),
+            row("ledger-db", T - DAY, Some("200"), earlier("100", "ledger-db", "pool_size", T - 5 * DAY)),
+            row("payments-api", T - 3 * DAY, None, None),
+            row("ledger-db", T - 5 * DAY, Some("100"), stated("50")),
+            row("payments-api", T - 6 * DAY, Some("3"), None),
+            row("ledger-db", T - 8 * DAY, Some("30"), None),
+            row("ledger-db", T - 10 * DAY, Some("50"), None),
+        ]);
+        assert_eq!(rows(&then).len(), 6);
+    }
+
+    #[test]
+    fn a_workspace_whose_ontology_predates_config_values_harvests_changes_without_them() {
+        let root = fixture("old-ontology-config", &[("config_changes", "config.jsonl", &config_rows(""))]);
+        let ttl = root.join(".ograph/ontology.ttl");
+        let old: String = std::fs::read_to_string(&ttl).unwrap().lines().filter(|l| !l.starts_with("evt:configValue ") && !l.starts_with("evt:previousValue ")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(&ttl, old).unwrap();
+        let out = harvest(&root, None);
+        assert_eq!(out.iter().map(|o| o.quarantined.len()).sum::<usize>(), 0);
+        assert_eq!(sparql(&root, "SELECT (COUNT(?e) AS ?n) WHERE { ?e a evt:ConfigChange }"), [["7"]]);
+        assert!(sparql(&root, "SELECT ?v WHERE { ?e evt:configValue ?v }").is_empty());
     }
 
     fn rollback(root: &Path, known_at: Option<i64>) -> Vec<(String, Option<crate::correlate::Rollback>)> {
