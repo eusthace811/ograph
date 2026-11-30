@@ -1,0 +1,16 @@
+== re2ob
+  newly right: c-d7fc5dfaee currencyservice loss rep 1 (base rank 1 ['cartservice'], new ['currencyservice'])
+  newly wrong: c-2e930efa74 checkoutservice loss rep 1 (base rank 1 ['checkoutservice'], new ['emailservice'])
+  newly wrong: c-9fa5601eb7 recommendationservice loss rep 1 (base rank 1 ['recommendationservice'], new ['productcatalogservice'])
+  newly wrong: c-aae861ca51 checkoutservice disk rep 1 (base rank 1 ['checkoutservice'], new ['emailservice'])
+n 30  base 28/30 = 0.933  new 26/30 = 0.867  newly right 1  newly wrong 3  sign p 0.6250
+== re2ss
+n 30  base 25/30 = 0.833  new 25/30 = 0.833  newly right 0  newly wrong 0  sign p 1.0000
+== re2tt
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-2b828164cf ts-train-service delay rep 1 (base rank 1 ['ts-travel2-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly right: c-dcfca094a2 ts-order-service socket rep 1 (base rank 1 ['ts-security-service'], new ['ts-order-service'])
+n 30  base 16/30 = 0.533  new 20/30 = 0.667  newly right 4  newly wrong 0  sign p 0.1250
+== dist-dev
+n 35  base 31/35 = 0.886  new 31/35 = 0.886  newly right 0  newly wrong 0  sign p 1.0000

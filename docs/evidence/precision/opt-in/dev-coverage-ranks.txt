@@ -1,0 +1,8 @@
+== re2ob
+30 cases in both (60 in one only): rank 1 differs 0, top 5 differs 0
+== re2ss
+30 cases in both (60 in one only): rank 1 differs 0, top 5 differs 0
+== re2tt
+30 cases in both (60 in one only): rank 1 differs 0, top 5 differs 0
+== dist-dev
+35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0

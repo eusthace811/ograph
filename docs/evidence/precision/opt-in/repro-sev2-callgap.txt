@@ -1,0 +1,18 @@
+# log_new_severity SEV2 and call_gap: per case against the earlier dev runs (target/prec/nov-sev2, target/prec/gap-dev)
+re2ob sev2 vs earlier nov-sev2: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+re2ob callgap vs earlier gap-dev: 30 cases in both (0 in one only): rank 1 differs 4, top 5 differs 7
+re2ss sev2 vs earlier nov-sev2: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+re2ss callgap vs earlier gap-dev: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+re2tt sev2 vs earlier nov-sev2: 30 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+re2tt callgap vs earlier gap-dev: 30 cases in both (0 in one only): rank 1 differs 5, top 5 differs 5
+dist-dev sev2 vs earlier nov-sev2: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+dist-dev callgap vs earlier gap-dev: 35 cases in both (0 in one only): rank 1 differs 0, top 5 differs 0
+# LOG_NEW events by severity, dev split
+dev-default re2ob: SEV4 5
+dev-default re2ss: SEV4 82
+dev-default re2tt: SEV4 115
+dev-default dist-dev:
+dev-sev2 re2ob: SEV2 5
+dev-sev2 re2ss: SEV2 82
+dev-sev2 re2tt: SEV2 115
+dev-sev2 dist-dev:

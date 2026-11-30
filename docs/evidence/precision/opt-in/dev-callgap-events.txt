@@ -1,0 +1,44 @@
+  re2ob c-011f3b9bc3 1
+  re2ob c-0abf02c950 2
+  re2ob c-2bb29befe5 1
+  re2ob c-2cf334d2e0 1
+  re2ob c-2e930efa74 3
+  re2ob c-3bb38f3165 2
+  re2ob c-407a9f7eba 1
+  re2ob c-50e3775f48 1
+  re2ob c-54eaff8bb0 2
+  re2ob c-5930118bc1 3
+  re2ob c-648fd48698 1
+  re2ob c-6e0dc58425 2
+  re2ob c-847b7ca578 1
+  re2ob c-92c08bd0d2 1
+  re2ob c-9fa5601eb7 3
+  re2ob c-aae861ca51 2
+  re2ob c-b8a8899e63 1
+  re2ob c-bdf8aad8af 1
+  re2ob c-be290185f2 1
+  re2ob c-c4a56b7233 3
+  re2ob c-d20ce82152 1
+  re2ob c-d7fc5dfaee 3
+  re2ob c-e26fc30ca6 3
+  re2ob c-e375de9cb8 3
+  re2ob c-e425dee775 3
+  re2ob c-f07bba6dfd 1
+  re2ob c-f9278c4f7b 2
+  re2ob c-fc745c5f4c 1
+re2ob total 50 in 28 cases
+re2ss total 0 in 0 cases
+  re2tt c-1d7171dd93 2
+  re2tt c-2b828164cf 2
+  re2tt c-422ac9cb10 1
+  re2tt c-50e28a1929 1
+  re2tt c-5b07c4ccd5 1
+  re2tt c-78b058937e 1
+  re2tt c-7bf780462a 5
+  re2tt c-98e2b2ba99 1
+  re2tt c-be71b41b30 1
+  re2tt c-dcfca094a2 1
+  re2tt c-f38c2ca4be 1
+  re2tt c-f8631baff3 1
+re2tt total 18 in 12 cases
+dist-dev total 0 in 0 cases

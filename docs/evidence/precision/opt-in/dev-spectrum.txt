@@ -1,0 +1,14 @@
+== re2ob
+  newly right: c-d7fc5dfaee currencyservice loss rep 1 (base rank 1 ['cartservice'], new ['currencyservice'])
+  newly wrong: c-54eaff8bb0 productcatalogservice loss rep 1 (base rank 1 ['productcatalogservice'], new ['frontend'])
+n 30  base 28/30 = 0.933  new 28/30 = 0.933  newly right 1  newly wrong 1  sign p 1.0000
+== re2ss
+n 30  base 25/30 = 0.833  new 25/30 = 0.833  newly right 0  newly wrong 0  sign p 1.0000
+== re2tt
+  newly right: c-1d7171dd93 ts-train-service mem rep 1 (base rank 1 ['ts-route-service'], new ['ts-train-service'])
+  newly right: c-b22c4e1832 ts-train-service disk rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-train-service'])
+  newly right: c-be71b41b30 ts-route-service socket rep 1 (base rank 1 ['ts-admin-travel-service'], new ['ts-route-service'])
+  newly wrong: c-98e2b2ba99 ts-route-service delay rep 1 (base rank 1 ['ts-route-service'], new ['ts-basic-service'])
+n 30  base 16/30 = 0.533  new 18/30 = 0.600  newly right 3  newly wrong 1  sign p 0.6250
+== dist-dev
+n 35  base 31/35 = 0.886  new 31/35 = 0.886  newly right 0  newly wrong 0  sign p 1.0000

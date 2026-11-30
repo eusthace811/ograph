@@ -1,0 +1,61 @@
+# call_gap episodes per dev case: suite case fault root inject :: application start severity
+re2tt c-083d3e979f cpu ts-order-service 1705935125 :: 
+re2tt c-0899c07190 mem ts-order-service 1706198902 :: 
+re2tt c-0b30942e12 cpu ts-travel-service 1708453056 :: 
+re2tt c-1aea25a654 socket ts-auth-service 1705981508 :: 
+re2tt c-1d7171dd93 mem ts-train-service 1706008312 :: ts-ticketinfo-service 2024-01-23T11:12:00Z SEV4; ts-train-service 2024-01-23T11:12:00Z SEV1
+re2tt c-27151a44d6 delay ts-auth-service 1705921865 :: 
+re2tt c-2b828164cf delay ts-train-service 1705944092 :: ts-ticketinfo-service 2024-01-22T17:16:00Z SEV4; ts-train-service 2024-01-22T17:21:30Z SEV1
+re2tt c-3cfc8cf70d cpu ts-auth-service 1705918105 :: 
+re2tt c-422ac9cb10 disk ts-route-service 1705990546 :: ts-route-service 2024-01-23T06:15:50Z SEV1
+re2tt c-46cff2fd1e loss ts-travel-service 1708454598 :: 
+re2tt c-50e28a1929 socket ts-travel-service 1706146324 :: ts-travel-service 2024-01-25T01:32:40Z SEV1
+re2tt c-51f8f084ef loss ts-order-service 1705988266 :: 
+re2tt c-57a3cfecaa disk ts-travel-service 1706012083 :: 
+re2tt c-5b07c4ccd5 delay ts-order-service 1705952245 :: ts-order-service 2024-01-22T19:40:30Z SEV1
+re2tt c-6ce822751f mem ts-travel-service 1706202000 :: 
+re2tt c-78b058937e cpu ts-route-service 1705938117 :: ts-route-service 2024-01-22T15:42:20Z SEV4
+re2tt c-78faf393b2 loss ts-train-service 1708448623 :: 
+re2tt c-7bf780462a delay ts-travel-service 1706013574 :: ts-travel-service 2024-01-23T12:39:40Z SEV1; ts-seat-service 2024-01-23T12:42:50Z SEV4; ts-seat-service 2024-01-23T12:44:30Z SEV4; ts-order-service 2024-01-23T12:39:40Z SEV4; ts-ticketinfo-service 2024-01-23T12:39:40Z SEV1
+re2tt c-83e50d0447 socket ts-train-service 1705997317 :: 
+re2tt c-87b27e9afb disk ts-order-service 1705985281 :: 
+re2tt c-98e2b2ba99 delay ts-route-service 1705939611 :: ts-route-service 2024-01-22T16:06:50Z SEV1
+re2tt c-a0a3fa8209 disk ts-auth-service 1705980016 :: 
+re2tt c-ab56c585ef loss ts-auth-service 1705983003 :: 
+re2tt c-ac37c4d350 cpu ts-train-service 1705942599 :: 
+re2tt c-b22c4e1832 disk ts-train-service 1706009807 :: 
+re2tt c-be71b41b30 socket ts-route-service 1705992046 :: ts-route-service 2024-01-23T06:40:50Z SEV1
+re2tt c-dcfca094a2 socket ts-order-service 1705986772 :: ts-order-service 2024-01-23T05:13:00Z SEV1
+re2tt c-e5fd8f1e58 loss ts-route-service 1705993539 :: 
+re2tt c-f38c2ca4be mem ts-auth-service 1706026700 :: ts-contacts-service 2024-01-23T16:29:00Z SEV4
+re2tt c-f8631baff3 mem ts-route-service 1706179570 :: ts-route-service 2024-01-25T10:46:10Z SEV2
+re2ob c-011f3b9bc3 loss emailservice 1705351632 :: emailservice 2024-01-15T20:47:50Z SEV1
+re2ob c-0abf02c950 cpu emailservice 1705350165 :: emailservice 2024-01-15T20:13:10Z SEV4; emailservice 2024-01-15T20:22:40Z SEV2
+re2ob c-2bb29befe5 disk emailservice 1705370095 :: emailservice 2024-01-16T01:55:00Z SEV2
+re2ob c-2cf334d2e0 socket emailservice 1705726260 :: emailservice 2024-01-20T04:51:00Z SEV1
+re2ob c-2e930efa74 loss checkoutservice 1705376266 :: checkoutservice 2024-01-16T03:37:50Z SEV1; paymentservice 2024-01-16T03:38:00Z SEV1; emailservice 2024-01-16T03:38:00Z SEV1
+re2ob c-3bb38f3165 mem productcatalogservice 1705357616 :: recommendationservice 2024-01-15T22:27:00Z SEV2; productcatalogservice 2024-01-15T22:27:00Z SEV1
+re2ob c-407a9f7eba disk productcatalogservice 1705360699 :: productcatalogservice 2024-01-15T23:18:20Z SEV2
+re2ob c-50e3775f48 mem recommendationservice 1705458232 :: recommendationservice 2024-01-17T02:23:50Z SEV1
+re2ob c-54eaff8bb0 loss productcatalogservice 1705342830 :: productcatalogservice 2024-01-15T18:20:30Z SEV1; recommendationservice 2024-01-15T18:20:40Z SEV1
+re2ob c-5930118bc1 socket checkoutservice 1705656313 :: checkoutservice 2024-01-19T09:25:20Z SEV1; emailservice 2024-01-19T09:25:30Z SEV1; paymentservice 2024-01-19T09:25:30Z SEV3
+re2ob c-648fd48698 delay emailservice 1705733346 :: emailservice 2024-01-20T06:49:10Z SEV1
+re2ob c-6e0dc58425 disk currencyservice 1705386669 :: currencyservice 2024-01-16T06:31:10Z SEV2; recommendationservice 2024-01-16T06:31:10Z SEV3
+re2ob c-847b7ca578 mem emailservice 1705475505 :: emailservice 2024-01-17T07:11:20Z SEV1
+re2ob c-8610a6ecab socket currencyservice 1705479661 :: 
+re2ob c-92c08bd0d2 disk recommendationservice 1705366522 :: recommendationservice 2024-01-16T00:55:20Z SEV1
+re2ob c-97bf1c72d2 cpu checkoutservice 1705354566 :: 
+re2ob c-9fa5601eb7 loss recommendationservice 1705347231 :: productcatalogservice 2024-01-15T19:33:50Z SEV1; recommendationservice 2024-01-15T19:34:00Z SEV1; paymentservice 2024-01-15T19:40:00Z SEV1
+re2ob c-aae861ca51 disk checkoutservice 1705373910 :: emailservice 2024-01-16T02:58:00Z SEV1; checkoutservice 2024-01-16T02:58:30Z SEV1
+re2ob c-b8a8899e63 socket recommendationservice 1705398242 :: recommendationservice 2024-01-16T09:44:00Z SEV1
+re2ob c-bdf8aad8af delay productcatalogservice 1705394578 :: productcatalogservice 2024-01-16T08:43:00Z SEV1
+re2ob c-be290185f2 cpu productcatalogservice 1705340542 :: productcatalogservice 2024-01-15T17:42:40Z SEV4
+re2ob c-c4a56b7233 socket productcatalogservice 1705392233 :: productcatalogservice 2024-01-16T08:03:50Z SEV1; currencyservice 2024-01-16T08:04:00Z SEV3; recommendationservice 2024-01-16T08:04:00Z SEV4
+re2ob c-d20ce82152 delay currencyservice 1705702012 :: currencyservice 2024-01-19T22:06:50Z SEV1
+re2ob c-d7fc5dfaee loss currencyservice 1705388941 :: currencyservice 2024-01-16T07:09:00Z SEV1; productcatalogservice 2024-01-16T07:09:00Z SEV2; recommendationservice 2024-01-16T07:09:00Z SEV1
+re2ob c-e26fc30ca6 mem currencyservice 1705464519 :: currencyservice 2024-01-17T04:08:40Z SEV1; productcatalogservice 2024-01-17T04:08:40Z SEV3; recommendationservice 2024-01-17T04:08:40Z SEV2
+re2ob c-e375de9cb8 mem checkoutservice 1705462070 :: checkoutservice 2024-01-17T03:28:40Z SEV1; checkoutservice 2024-01-17T03:33:40Z SEV2; emailservice 2024-01-17T03:28:20Z SEV1
+re2ob c-e425dee775 delay checkoutservice 1705666511 :: checkoutservice 2024-01-19T12:15:10Z SEV1; paymentservice 2024-01-19T12:15:10Z SEV1; emailservice 2024-01-19T12:15:10Z SEV1
+re2ob c-f07bba6dfd delay recommendationservice 1705400377 :: recommendationservice 2024-01-16T10:19:10Z SEV1
+re2ob c-f9278c4f7b cpu currencyservice 1705682817 :: currencyservice 2024-01-19T16:47:00Z SEV1; recommendationservice 2024-01-19T16:47:10Z SEV3
+re2ob c-fc745c5f4c cpu recommendationservice 1705345765 :: recommendationservice 2024-01-15T19:09:20Z SEV1
