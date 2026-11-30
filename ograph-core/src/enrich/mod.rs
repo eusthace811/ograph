@@ -148,7 +148,7 @@ pub struct Detect {
     pub two_sided: Vec<String>,
     /// Per callee, the median of parent span duration minus the callee's span duration per 10 s,
     /// through the metric detector, as `METRIC_ANOMALY` with metric `call_gap`. Correlation
-    /// reads these only for an incident on a gateway (`[correlation] gateway`).
+    /// reads these only for an incident on a wide entry (`[correlation] wide_entry`).
     pub call_gap: bool,
 }
 

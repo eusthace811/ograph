@@ -68,14 +68,14 @@ pub struct Settings {
     /// Left out of the settings hash while off, so chain ids and `corr:settings` do not change.
     #[serde(skip_serializing_if = "is_false")]
     pub against: bool,
-    /// On an incident whose application is a [gateway](GATEWAY_DEPENDENCIES), chain ranking
+    /// On an incident whose application is a [wide entry](WIDE_ENTRY_DEPENDENCIES), chain ranking
     /// orders roots tied on score and breadth by their share of the uncapped detector values per
     /// signal kind ([`magnitude`], TORAI) before `tie_break`, and counts call-gap episodes
     /// (`[detect] call_gap`); elsewhere it does neither. On by default: on held-out Train Ticket
     /// it turned 8 cases right and 1 wrong, and changed no rank 1 on the systems it does not
     /// apply to (docs/evidence/precision/gateway.txt). Left out of the settings hash while on.
     #[serde(skip_serializing_if = "is_true")]
-    pub gateway: bool,
+    pub wide_entry: bool,
 }
 
 /// How chain ranking orders roots tied on score and on the applications their chains reach.
@@ -90,16 +90,16 @@ pub enum TieBreak {
     Latest,
 }
 
-/// An application with at least this many direct dependencies is a gateway: an incident on it
+/// An application with at least this many direct dependencies is a wide entry: an incident on it
 /// sees dozens of saturated anomalies one hop away that tie on score (Train Ticket's
 /// ts-ui-dashboard has 38; Online Boutique's frontend 7). Fixed from the topology alone before
 /// any held-out case was scored (docs/evidence/precision/gateway.txt).
-pub const GATEWAY_DEPENDENCIES: usize = 20;
+pub const WIDE_ENTRY_DEPENDENCIES: usize = 20;
 
-/// Whether the [`Settings::gateway`] rules apply to an incident on `app` at `t`: the setting is
-/// on and `app` depends directly on at least [`GATEWAY_DEPENDENCIES`] other applications then.
-pub fn is_gateway(s: &Snapshot, ids: &Ids, st: &Settings, app: Id, t: i64) -> anyhow::Result<bool> {
-    Ok(st.gateway && ids.callees(s, app, Some(t))?.into_iter().filter(|&y| y != app).count() >= GATEWAY_DEPENDENCIES)
+/// Whether the [`Settings::wide_entry`] rules apply to an incident on `app` at `t`: the setting is
+/// on and `app` depends directly on at least [`WIDE_ENTRY_DEPENDENCIES`] other applications then.
+pub fn is_wide_entry(s: &Snapshot, ids: &Ids, st: &Settings, app: Id, t: i64) -> anyhow::Result<bool> {
+    Ok(st.wide_entry && ids.callees(s, app, Some(t))?.into_iter().filter(|&y| y != app).count() >= WIDE_ENTRY_DEPENDENCIES)
 }
 
 impl TieBreak {
@@ -173,7 +173,7 @@ impl Default for Settings {
             own_degradation: true,
             tie_break: TieBreak::Earliest,
             against: false,
-            gateway: true,
+            wide_entry: true,
         }
     }
 }
@@ -587,8 +587,8 @@ pub fn candidates(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings) -> anyho
         }
     let opens = t - st.window_s * 1000;
     let (from, to) = (term::time_id(opens - EPISODE_LOOKBACK_MS), term::time_id(t + st.after_s * 1000));
-    // Call-gap episodes count only for an incident on a gateway.
-    let call_gaps = is_gateway(s, ids, st, app, t)?;
+    // Call-gap episodes count only for an incident on a wide entry.
+    let call_gaps = is_wide_entry(s, ids, st, app, t)?;
     let call_gap = |e: Id| ids.metric.and_then(|p| s.object(e, p).ok().flatten()).and_then(|v| literal(s, v)).is_some_and(|m| m == crate::enrich::signals::CALL_GAP);
     let mut out = Vec::new();
     let mut names = FxHashMap::default();
@@ -889,7 +889,7 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
                 TieBreak::Earliest => at,
                 TieBreak::Latest => -at,
             };
-            let share = if is_gateway(s, ids, st, app, t)? { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
+            let share = if is_wide_entry(s, ids, st, app, t)? { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
             apps.sort_by_key(|r| {
                 let c = r.chain.as_ref();
                 let shared = c.and_then(|c| share.get(&c.root.app)).map_or(0, |&x| quantize(x));
@@ -1251,46 +1251,46 @@ mod tests {
         links(root).into_iter().map(|(app, ..)| app.split(' ').next().unwrap().to_owned()).collect()
     }
 
-    /// Makes checkout, the incident's application, depend on [`super::GATEWAY_DEPENDENCIES`]
+    /// Makes checkout, the incident's application, depend on [`super::WIDE_ENTRY_DEPENDENCIES`]
     /// more applications, and harvests again.
-    fn make_gateway(root: &Path) {
+    fn make_wide_entry(root: &Path) {
         let entity = |id: &str, edges: &[String]| {
             let edges: Vec<String> = edges.iter().map(|to| format!(r#"{{"evidence":{{"file":"c.yaml","line":1}},"from":"{id}","provenance":"declared","relation":"depends_on","to":"{to}"}}"#)).collect();
             format!(r#"{{"data":{{"edges":[{}],"entity":{{"id":"{id}","kind":"service","locations":[{{"file":"c.yaml","line":1}}]}}}}}}"#, edges.join(","))
         };
-        let more: Vec<String> = (0..super::GATEWAY_DEPENDENCIES).map(|k| format!("svc-{k}")).collect();
+        let more: Vec<String> = (0..super::WIDE_ENTRY_DEPENDENCIES).map(|k| format!("svc-{k}")).collect();
         let lines: Vec<String> = more.iter().map(|m| entity(m, &[])).chain([entity("checkout", &more)]).collect();
         std::fs::write(root.join("entities.extra"), lines.join("\n") + "\n").unwrap();
         harvest(root, None);
     }
 
-    fn gateway(root: &Path) -> bool {
+    fn wide_entry(root: &Path) -> bool {
         let ws = Workspace::open(root).unwrap();
         let snap = ws.store.snapshot().unwrap();
         let ids = super::Ids::new(&snap).unwrap();
         let (app, t) = super::incident_anchor(&snap, &ids, crate::query::lookup(&snap, "INC-1").unwrap()).unwrap();
-        super::is_gateway(&snap, &ids, &ws.config.correlation, app, t).unwrap()
+        super::is_wide_entry(&snap, &ids, &ws.config.correlation, app, t).unwrap()
     }
 
     #[test]
-    fn on_a_gateway_magnitude_breaks_a_tie_toward_the_larger_anomaly() {
-        // checkout depends on payments-api alone: not a gateway, so the earlier root wins.
-        let root = tied("gateway", None);
-        assert!(!gateway(&root));
+    fn on_a_wide_entry_magnitude_breaks_a_tie_toward_the_larger_anomaly() {
+        // checkout depends on payments-api alone: not a wide entry, so the earlier root wins.
+        let root = tied("wide-entry", None);
+        assert!(!wide_entry(&root));
         assert_eq!(order(&root), ["payments-api", "ledger-db"]);
-        make_gateway(&root);
-        assert!(gateway(&root));
+        make_wide_entry(&root);
+        assert!(wide_entry(&root));
         assert_eq!(order(&root), ["ledger-db", "payments-api"]);
-        let off = tied("gateway-off", None);
+        let off = tied("wide-entry-off", None);
         let config = off.join(".ograph/config.toml");
-        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\ngateway = false\n").unwrap();
-        make_gateway(&off);
-        assert!(!gateway(&off));
+        std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\nwide_entry = false\n").unwrap();
+        make_wide_entry(&off);
+        assert!(!wide_entry(&off));
         assert_eq!(order(&off), ["payments-api", "ledger-db"]);
     }
 
     #[test]
-    fn call_gap_episodes_count_only_for_an_incident_on_a_gateway() {
+    fn call_gap_episodes_count_only_for_an_incident_on_a_wide_entry() {
         let mut spans = Vec::new();
         for k in 0..80i64 {
             let gap = if (60..66).contains(&k) { 50_000 } else { 1_000 + (k % 3) * 10 };
@@ -1311,7 +1311,7 @@ mod tests {
         };
         assert_eq!(crate::workspace::tests::sparql(&root, "SELECT ?e WHERE { ?e evt:metric \"call_gap\" }").len(), 1);
         assert!(call_gaps(&root).is_empty());
-        make_gateway(&root);
+        make_wide_entry(&root);
         assert_eq!(call_gaps(&root), ["payments-api"]);
     }
 
@@ -1329,8 +1329,8 @@ mod tests {
         assert_eq!(earliest.hash(), default.hash());
         let latest: super::Settings = toml::from_str("tie_break = \"latest\"").unwrap();
         assert_ne!(latest.hash(), default.hash());
-        assert!(!serde_json::to_string(&default).unwrap().contains("gateway"));
-        let off: super::Settings = toml::from_str("gateway = false").unwrap();
+        assert!(!serde_json::to_string(&default).unwrap().contains("wide_entry"));
+        let off: super::Settings = toml::from_str("wide_entry = false").unwrap();
         assert_ne!(off.hash(), default.hash());
     }
 }
