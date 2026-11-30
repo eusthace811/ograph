@@ -322,3 +322,8 @@ with another version). 11 known versions right, 0 wrong; 20 none_known right (no
 version in the file), 0 wrong. On the distractor suites none of these chains is rank 1 (the
 alerts lane: no rank-1 chain there has a deployment root), so the field is checked as a fact
 lookup, not as advice: it states a version, not that rolling back is the fix.
+
+Fourth round (config-abstain.txt): config values over time (value, previous, config in effect
+in `why INC`; 0 differences against the raw files on 185 cases and the demo): PASS, on.
+`inconclusive` on chains, threshold 0.9472 chosen on dev only: held-out flags 87% of no-fault
+moments but 10.1% of right fault answers (limit 5%): FAIL, opt-in off.
