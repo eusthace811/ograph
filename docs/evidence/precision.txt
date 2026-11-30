@@ -293,3 +293,24 @@ Benchmarks of the second round, baseline build, no product code:
 These, ITBench (0.06 at first alert) and OpenRCA say the same thing as the RCAEval lanes: the
 ranking's weak point is many saturated or tied candidates decided by onset, and confidence does
 not separate a real fault from none. That is the next lane, with these suites as fresh data.
+
+Correction to arm D (call gap), 2026-11-30. The first-round record above says the detector
+"fired no episode on the Train Ticket loss cases" and treats the arm as one that never fires.
+The opt-in lane rebuilt it as `[detect] call_gap` (precision/opt-in.txt) and found that it does
+fire elsewhere: 68 episodes on 40 of 125 dev cases, moving rank 1 on RE2-OB (1 right, 3 wrong)
+and RE2-TT (4 right, 0 wrong). The first-round dev stores hold no call-gap event at all, so that
+run most likely did not have the switch on; its code was never committed, so this cannot be
+settled. The verdict does not change: RE2-OB dev already breaks rule 2 (3 wrong against 1
+right), so call_gap stays off by default and was not taken to held-out data.
+
+Third round (2026-11-30): every survey idea is now in the code. What failed a gate ships as a
+documented setting, off by default, with its evidence (the precedent is `known_apps`, PLAN.md):
+  opt-in.txt     tie_break = magnitude | spectrum, log_new_severity, call_gap,
+                 drain_equal_words, [output] coverage (unobserved, silent), k8s_events source
+  ties.txt       tie_break = latest | entry (FAIL: held-out 11 right 2 wrong, but 7 of 11
+                 regression suites lose, distractors 0 right 12 wrong); fresh_confidence on
+                 chains (PASS, AUROC 0.961 against 0.953 for rank-1 confidence)
+  against.txt    forbidden-blame metric (scripts/eval/blame_metrics.py: chains blame the planted
+                 distractor 1 of 185; the mcp agent arm 42 of 105); `against` on chains (correct
+                 and separates wrong rank 1, but Haiku agents lost runs, 54 against 56 of 60:
+                 opt-in)
