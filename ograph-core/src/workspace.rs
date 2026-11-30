@@ -220,7 +220,7 @@ impl Workspace {
 
     /// What the opt-in settings ask the telemetry enrichers to write.
     pub fn also(&self) -> enrich::Also {
-        enrich::Also { coverage: self.config.output.coverage }
+        enrich::Also { coverage: self.config.output.coverage, trace_profile: self.config.correlation.tie_break == correlate::TieBreak::Spectrum }
     }
 
     pub fn history_days(&self) -> u32 {

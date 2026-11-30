@@ -3,7 +3,8 @@ among applications that tie with chain rank 1 (docs/evidence/precision.txt, arm 
 A trace fails when it has an error span or lasts longer than the 95th percentile of traces in
 [t-30 min, t-10 min); counts come from traces that start in [t-10 min, t]. Applications that
 another ranked application explains stay out of the tie, as own_degradation keeps them below.
-Usage: [REPS=2,3] precision_spectrum.py CASES_WITH_STORES [WINDOW_S]
+Usage: [REPS=2,3] [CHOICES=out.json] precision_spectrum.py CASES_WITH_STORES [WINDOW_S]
+CHOICES writes each case's rank 1 under the rule, to compare with tie_break = "spectrum".
 """
 import json, sys, pathlib, subprocess, collections, statistics
 import os; FORM = os.environ.get("FORM", "dstar")
@@ -32,6 +33,7 @@ def spectrum(case, t_ms, win_s):
 def main(suite, win_s=600):
     root = pathlib.Path(suite); labels = json.loads((root / "labels.json").read_text())
     b = n = 0
+    choices = {}
     reps = {int(r) for r in os.environ.get("REPS", "1,2,3,4,5").split(",")}
     for cid, lab in sorted(labels.items()):
         if lab["rep"] not in reps: continue
@@ -44,8 +46,9 @@ def main(suite, win_s=600):
         top = apps[0][1]; explained = {e for a in j["apps"] for e in a.get("explains", [])}
         tie = [a for a, s in apps if s == top and (a == apps[0][0] or a not in explained)]
         new = max(tie, key=lambda a: (sp.get(a, 0), -tie.index(a))) if len(tie) > 1 else apps[0][0]
-        b += apps[0][0] == lab["root"]; n += new == lab["root"]
+        b += apps[0][0] == lab["root"]; n += new == lab["root"]; choices[cid] = new
         if (apps[0][0] == lab["root"]) != (new == lab["root"]):
             print(cid, lab["root"], "base", apps[0][0], "new", new, "tie", len(tie), "sp", {a: round(sp.get(a, 0), 1) for a in tie[:6]})
     print(suite, "base", b, "new", n)
+    if os.environ.get("CHOICES"): pathlib.Path(os.environ["CHOICES"]).write_text(json.dumps(choices, indent=1))
 main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 600)

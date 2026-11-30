@@ -57,13 +57,14 @@ pub struct Settings {
     /// (docs/evidence/deploy-ranking.txt, docs/evidence/deploy-ranking-power.txt).
     pub own_degradation: bool,
     /// Chain ranking: the order of roots that tie on score and breadth. Left out of the
-    /// serialized settings at its default, so default chain ids and `corr:settings` stay as
-    /// they were.
+    /// serialized settings, and so of [`Settings::hash`], at its default, so default chain ids
+    /// and `corr:settings` stay as they were.
     #[serde(skip_serializing_if = "TieBreak::is_default")]
     pub tie_break: TieBreak,
 }
 
 /// How chain ranking orders roots tied on score and on the applications their chains reach.
+/// Every value but the default failed its gate and is opt-in.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum TieBreak {
@@ -75,6 +76,15 @@ pub enum TieBreak {
     /// The root that began nearest the first event of the incident's own application in the
     /// window (the incident's time when it has none), then the earlier.
     Entry,
+    /// The application with the larger share of the uncapped detector values per signal kind
+    /// ([`magnitude`], TORAI), then the earlier. On the distractors it ranks the root's callers
+    /// first (docs/evidence/precision.txt, arm A).
+    Magnitude,
+    /// The earlier, then among the applications tied with rank 1 that no other explains, the
+    /// one with the highest trace spectrum ([`crate::spectrum`], MicroRank). It reads the
+    /// profiles a harvest with this setting writes. It moved no held-out case
+    /// (docs/evidence/precision.txt, arm C).
+    Spectrum,
 }
 
 impl TieBreak {
@@ -828,19 +838,24 @@ pub fn analyze_with(s: &Snapshot, ids: &Ids, incident: Id, st: &Settings, past: 
         RankMode::Chain => {
             let entry = cands.iter().filter(|c| c.app == app).map(|c| c.at_ms).min().unwrap_or(t);
             let onset = |at: i64| match st.tie_break {
-                TieBreak::Earliest => (at, 0),
+                TieBreak::Earliest | TieBreak::Magnitude | TieBreak::Spectrum => (at, 0),
                 TieBreak::Latest => (-at, 0),
                 TieBreak::Entry => ((at - entry).abs(), at),
             };
+            let share = if st.tie_break == TieBreak::Magnitude { magnitude(s, ids, t, st, &cands)? } else { FxHashMap::default() };
             apps.sort_by_key(|r| {
                 let c = r.chain.as_ref();
-                (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), c.map_or((i64::MAX, 0), |c| onset(c.root.at_ms)), r.app.clone())
+                let shared = c.and_then(|c| share.get(&c.root.app)).map_or(0, |&x| quantize(x));
+                (std::cmp::Reverse(quantize(r.score)), std::cmp::Reverse(c.map_or(0, breadth)), std::cmp::Reverse(shared), c.map_or((i64::MAX, 0), |c| onset(c.root.at_ms)), r.app.clone())
             })
         }
         RankMode::Propagation => apps.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.first_ms.cmp(&b.first_ms)).then(a.app.cmp(&b.app))),
     }
     if st.own_degradation && st.rank == RankMode::Chain {
         explain(&mut apps, st.precedent_weight);
+    }
+    if st.tie_break == TieBreak::Spectrum && st.rank == RankMode::Chain {
+        spectrum_first(&mut apps, &trace_spectrum(s, ids, t)?);
     }
     let withheld = if st.ignore_dependencies { vec![] } else { withheld(s, ids, app, st.depth, t)? };
     Ok(Analysis { incident: incident_iri, app: app_name(s, ids, app), at_ms: t, candidates: cands.len(), apps, apps_ranked: None, withheld, fresh_confidence: None })
@@ -923,6 +938,66 @@ fn link_scores(s: &Snapshot, ids: &Ids, st: &Settings, cands: &[Signal], path: &
         out.push(LinkScore { from: label(a), to, time: parts.time, severity: parts.severity, known_pair: parts.known_pair, edge, score: parts.score });
     }
     Ok(out)
+}
+
+/// Per application, its share of the uncapped detector values (`evt:value`) of the
+/// candidates: per signal kind, its largest value over the sum of every application's largest,
+/// summed over kinds. Events whose series fired again and again in the window (chronic) and
+/// events without a value count for nothing.
+fn magnitude(s: &Snapshot, ids: &Ids, t: i64, st: &Settings, cands: &[Signal]) -> anyhow::Result<FxHashMap<Id, f64>> {
+    let mut sigs = cands.to_vec();
+    mark_chronic(s, ids, t - st.window_s * 1000, t, "", sigs.iter_mut())?;
+    let mut largest: FxHashMap<&str, FxHashMap<Id, f64>> = FxHashMap::default();
+    for c in sigs.iter().filter(|c| c.chronic.is_none()) {
+        let Some(v) = ids.value.and_then(|p| s.object(c.id, p).ok().flatten()).and_then(|v| literal(s, v)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()) else { continue };
+        let e = largest.entry(c.kind.as_str()).or_default().entry(c.app).or_insert(f64::MIN);
+        *e = e.max(v.abs());
+    }
+    let mut share: FxHashMap<Id, f64> = FxHashMap::default();
+    for per_app in largest.values() {
+        let sum: f64 = per_app.values().sum();
+        if sum > 0.0 {
+            for (&a, &v) in per_app {
+                *share.entry(a).or_default() += v / sum;
+            }
+        }
+    }
+    Ok(share)
+}
+
+/// DStar2 of each application for an incident at `t`, from the `ops:TraceProfile`s the store
+/// holds; empty without them.
+fn trace_spectrum(s: &Snapshot, ids: &Ids, t: i64) -> anyhow::Result<FxHashMap<Id, f64>> {
+    let (Some(class), Some(counts)) = (s.iri(ops::TRACE_PROFILE)?, s.iri(ops::TRACE_COUNTS)?) else { return Ok(FxHashMap::default()) };
+    let of = s.iri(ops::PROFILE_OF)?;
+    let (mut all, mut per) = (crate::spectrum::Profile::default(), FxHashMap::<Id, crate::spectrum::Profile>::default());
+    for p in s.subjects(ids.ty, class)? {
+        let Some(profile) = s.object(p, counts)?.and_then(|v| literal(s, v)).and_then(|v| crate::spectrum::Profile::decode(&v)) else { continue };
+        match of.and_then(|of| s.object(p, of).ok().flatten()) {
+            Some(app) => per.entry(app).or_default().merge(&profile),
+            None => all.merge(&profile),
+        }
+    }
+    Ok(crate::spectrum::dstar(&all, &per, t))
+}
+
+/// Moves to the top the application with the highest spectrum among those tied with rank 1 on
+/// score that no ranked application explains; the earlier ranked wins a tie, so with no
+/// spectrum nothing moves.
+fn spectrum_first(apps: &mut Vec<Ranked>, spectrum: &FxHashMap<Id, f64>) {
+    let Some(top) = apps.first().map(|r| quantize(r.score)) else { return };
+    let explained: FxHashSet<&str> = apps.iter().flat_map(|r| r.explains.iter().map(String::as_str)).collect();
+    let of = |r: &Ranked| r.chain.as_ref().and_then(|c| spectrum.get(&c.root.app)).copied().unwrap_or(0.0);
+    let mut best = 0;
+    for (k, r) in apps.iter().enumerate().skip(1) {
+        if quantize(r.score) == top && !explained.contains(r.app.as_str()) && of(r) > of(&apps[best]) {
+            best = k;
+        }
+    }
+    if best > 0 {
+        let r = apps.remove(best);
+        apps.insert(0, r);
+    }
 }
 
 /// Confidence at the resolution ranking cares about, so float noise cannot break a tie.
@@ -1093,5 +1168,72 @@ mod tests {
         std::fs::write(root.join(".ograph/config.toml"), config + "[[source]]\nkind = \"traces\"\npath = \"traces.jsonl\"\n").unwrap();
         harvest(&root, None);
         assert_eq!(links(&root)[0].1, ["ledger-db:ALERT -> incident 0.9000 time 0.6667 severity 1.00 known true Trace"]);
+    }
+
+    /// payments-api's latency saturates at T - 300 s and ledger-db's, far larger, at T - 200 s;
+    /// both last to the incident, so their one-event chains tie on score and breadth.
+    fn tied(name: &str, extra: &[(&str, &str, &str)], tie_break: Option<&str>) -> std::path::PathBuf {
+        let rows: Vec<String> = std::iter::once("time,payments-api_latency,ledger-db_latency".to_owned())
+            .chain((0..71).map(|k| {
+                let at = T - 700 + k * 10;
+                let base = 10 + k % 3;
+                format!("{at},{},{}", if at >= T - 300 { 10_000 } else { base }, if at >= T - 200 { 1_000_000 } else { base })
+            }))
+            .collect();
+        let rows = rows.join("\n");
+        let mut sources = vec![("metrics", "metrics.csv", rows.as_str())];
+        sources.extend_from_slice(extra);
+        let root = fixture(name, &sources);
+        if let Some(tb) = tie_break {
+            let config = root.join(".ograph/config.toml");
+            std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + &format!("\n[correlation]\ntie_break = \"{tb}\"\n")).unwrap();
+        }
+        harvest(&root, None);
+        root
+    }
+
+    fn order(root: &Path) -> Vec<String> {
+        links(root).into_iter().map(|(app, ..)| app.split(' ').next().unwrap().to_owned()).collect()
+    }
+
+    #[test]
+    fn magnitude_breaks_a_tie_toward_the_larger_anomaly() {
+        assert_eq!(order(&tied("tie-breadth", &[], None)), ["payments-api", "ledger-db"]);
+        assert_eq!(order(&tied("tie-magnitude", &[], Some("magnitude"))), ["ledger-db", "payments-api"]);
+    }
+
+    #[test]
+    fn the_tie_break_enters_the_settings_hash_only_when_it_is_not_breadth() {
+        let default = super::Settings::default();
+        assert!(!serde_json::to_string(&default).unwrap().contains("tie_break"));
+        let breadth: super::Settings = toml::from_str("tie_break = \"earliest\"").unwrap();
+        assert_eq!(breadth.hash(), default.hash());
+        let magnitude: super::Settings = toml::from_str("tie_break = \"magnitude\"").unwrap();
+        assert_ne!(magnitude.hash(), default.hash());
+    }
+
+    #[test]
+    fn spectrum_breaks_a_tie_toward_the_application_on_the_failing_traces() {
+        // Every trace runs checkout -> payments-api, every other one on to ledger-db. In the ten
+        // minutes before the incident those through ledger-db take 150 ms instead of 100.
+        let mut spans = Vec::new();
+        for k in 0..360 {
+            let at = (T - 1800 + k * 5) * 1000;
+            let ledger = k % 2 == 0;
+            let ms = if ledger && at >= (T - 600) * 1000 { 150 } else { 100 + k % 3 };
+            let span = |id: &str, parent: &str, svc: &str, us: i64| format!(r#"{{"trace_id":"t{k}","span_id":"{id}","parent_span_id":"{parent}","service":"{svc}","start_ms":{at},"duration_us":{us},"status":"ok"}}"#);
+            spans.push(span("a", "", "checkout", ms * 1000));
+            spans.push(span("b", "a", "payments-api", ms * 1000 - 1000));
+            if ledger {
+                spans.push(span("c", "b", "ledger-db", ms * 1000 - 2000));
+            }
+        }
+        let spans = spans.join("\n");
+        let traces = [("traces", "traces.jsonl", spans.as_str())];
+        assert_eq!(order(&tied("tie-no-spectrum", &traces, None)), ["payments-api", "ledger-db"]);
+        let root = tied("tie-spectrum", &traces, Some("spectrum"));
+        assert_eq!(order(&root), ["ledger-db", "payments-api"]);
+        assert_eq!(crate::workspace::tests::sparql(&root, "SELECT ?p WHERE { ?p ops:profileOf ?a }").len(), 3);
+        assert!(crate::workspace::tests::sparql(&tied("tie-no-profile", &traces, None), "SELECT ?p WHERE { ?p a ops:TraceProfile }").is_empty());
     }
 }

@@ -481,6 +481,7 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
     let mut services: Vec<Cow<str>> = Vec::new();
     let mut service_ids: FxHashMap<Cow<str>, u32> = FxHashMap::default();
     let mut spans = Vec::with_capacity(records.len());
+    let mut trace_of: Vec<Option<Cow<str>>> = Vec::new();
     let mut by_id: FxHashMap<(Option<Cow<str>>, Cow<str>), usize> = FxHashMap::with_capacity_and_hasher(records.len(), Default::default());
     let mut parents = Vec::with_capacity(records.len());
     let keys = ["service", "serviceName", "start_ms", "startTimeMillis", "duration_us", "duration", "status", "statusCode", "span_id", "spanID", "parent_span_id", "parentSpanID", "trace_id", "traceID"];
@@ -497,6 +498,9 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
         let trace = first_str(&f[12..14]);
         if let Some(id) = first_str(&f[8..10]) {
             by_id.insert((trace.clone(), id), spans.len());
+        }
+        if also.trace_profile {
+            trace_of.push(trace.clone());
         }
         parents.push(first_str(&f[10..12]).map(|p| (trace, p)));
         let service = *service_ids.entry(svc).or_insert_with_key(|s| {
@@ -531,6 +535,9 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
             evidence: vec![ev],
             method: inferred.clone(),
         });
+    }
+    if also.trace_profile {
+        trace_profiles(&mut b, key, &spans, &trace_of, &services);
     }
     if d.call_gap {
         call_gaps(&mut b, key, d, &spans, &parents, &by_id, &services);
@@ -581,6 +588,50 @@ pub fn traces(path: &Path, key: &str, d: &Detect, also: Also) -> anyhow::Result<
         }
     }
     Ok(b)
+}
+
+/// `[correlation] tie_break = "spectrum"`: one `ops:TraceProfile` for the file and one per
+/// service, the traces that started in each 10 s by duration, failed or not
+/// ([`crate::spectrum`]). A trace is the spans of one trace id; it failed when one of them did.
+fn trace_profiles(b: &mut Batch, key: &str, spans: &[Span], trace_of: &[Option<Cow<str>>], services: &[Cow<str>]) {
+    let mut traces: FxHashMap<&Option<Cow<str>>, (i64, f64, bool, Vec<u32>, usize)> = FxHashMap::default();
+    for (s, trace) in spans.iter().zip(trace_of) {
+        let end = s.start as f64 + s.dur_us / 1000.0;
+        let e = traces.entry(trace).or_insert((s.start, end, false, Vec::new(), s.row));
+        (e.0, e.1, e.2, e.4) = (e.0.min(s.start), e.1.max(end), e.2 || s.error, e.4.min(s.row));
+        if !e.3.contains(&s.service) {
+            e.3.push(s.service);
+        }
+    }
+    let mut all = crate::spectrum::Profile::default();
+    let mut per: BTreeMap<u32, crate::spectrum::Profile> = BTreeMap::new();
+    let mut first_row = usize::MAX;
+    for (start, end, failed, svcs, row) in traces.into_values() {
+        let ms = end - start as f64;
+        all.add(start, ms, failed);
+        for s in svcs {
+            per.entry(s).or_default().add(start, ms, failed);
+        }
+        first_row = first_row.min(row);
+    }
+    let m = Extraction::Rule { extractor: "trace-profile".into() };
+    let ev = b.record(format!("{key}#{first_row}"));
+    let profile = |b: &mut Batch, s: &EntityRef, p: &crate::spectrum::Profile| {
+        b.add(s.clone(), crate::vocab::RDF_TYPE, crate::model::obj(NamedNode::new_unchecked(ops::TRACE_PROFILE)), &ev, &m);
+        b.add(s.clone(), ops::TRACE_COUNTS, lit(p.encode()), &ev, &m);
+    };
+    profile(b, &known("profile", &format!("traces/{}", slug(key))), &all);
+    for (svc, p) in per {
+        let s = known("profile", &format!("traces/{}/{}", slug(key), slug(&services[svc as usize])));
+        profile(b, &s, &p);
+        b.add(s, ops::PROFILE_OF, app(&services[svc as usize]), &ev, &m);
+    }
+}
+
+/// Whether a fact is one [`trace_profiles`] writes, for a workspace whose ontology predates them.
+pub fn is_trace_profile(predicate: &str, object: &crate::model::Object) -> bool {
+    [ops::TRACE_COUNTS, ops::PROFILE_OF].contains(&predicate)
+        || (predicate == crate::vocab::RDF_TYPE && matches!(object, crate::model::Object::Entity(EntityRef::Known(n)) if n.as_str() == ops::TRACE_PROFILE))
 }
 
 type SpanKey<'a> = (Option<Cow<'a, str>>, Cow<'a, str>);

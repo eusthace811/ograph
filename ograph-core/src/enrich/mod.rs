@@ -221,6 +221,9 @@ pub struct Ctx<'a> {
 pub struct Also {
     /// `[output] coverage`: one `ops:Coverage` per service and file.
     pub coverage: bool,
+    /// `[correlation] tie_break = "spectrum"`: one `ops:TraceProfile` per traces file and per
+    /// service in it.
+    pub trace_profile: bool,
 }
 
 /// The files a source's enricher reads: for a catalog, the operations files ogrep reads; for
@@ -346,6 +349,11 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
     if ctx.also.coverage && !ctx.ontology.is_class(crate::vocab::ops::COVERAGE) {
         for b in &mut out {
             b.facts.retain(|f| !signals::is_coverage(f.predicate.as_str(), &f.object));
+        }
+    }
+    if ctx.also.trace_profile && !ctx.ontology.is_class(crate::vocab::ops::TRACE_PROFILE) {
+        for b in &mut out {
+            b.facts.retain(|f| !signals::is_trace_profile(f.predicate.as_str(), &f.object));
         }
     }
     // A workspace whose ontology copy predates evt:runbook would quarantine every runbook link.
