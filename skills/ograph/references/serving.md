@@ -11,7 +11,7 @@ printf '{"jsonrpc":"2.0","id":1,"method":"blast","params":{"app":"ledger-db"}}\n
 ```
 
 - One JSON request per line, one JSON response per line.
-- Methods: `before {incident, window?}`, `chains {incident, rank?}`, `blast {app}`,
+- Methods: `before {incident, window?}`, `chains {incident, rank?}`, `blast {app, at?}`,
   `similar {incident}`, `code {incident, top?}`, `suspects {target, since?}`, `why {node}`,
   `uses {source}`, `news {since?}`, `sparql {query, limit?}`, `resolve {mentions[]}`, `cite_check {text}`,
   `verdict {chain, decision, evidence[], by}`.

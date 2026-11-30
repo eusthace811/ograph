@@ -14,7 +14,7 @@ workspace; a path may be a file or a directory (every file below it is read).
 kind = "catalog"          # a git repo with Backstage, Compose, Kubernetes or Prometheus files
 path = "catalog"
 [[source]]
-kind = "ownership"        # {"app","process"} / {"app","vendor"} / {"app","alias"} lines
+kind = "ownership"        # {"app","process"} / {"app","vendor"} / {"app","alias"} / {"app","team","since"?} lines
 path = "ownership.jsonl"
 [[source]]
 kind = "docs"             # runbooks: aliases stated outright ("ledger-db, also known as ledger-pg")
@@ -23,13 +23,13 @@ path = "runbooks"
 kind = "deployments"      # {"service","version","at"}
 path = "exports/deploys"
 [[source]]
-kind = "config_changes"   # {"service","key","at"}
+kind = "config_changes"   # {"service","key","at"}, optional "value" and "from" (the old value)
 path = "exports/config.jsonl"
 [[source]]
 kind = "code"             # a git repo with the services' code; since = "30d" is optional
 path = "../shop"
 [[source]]
-kind = "alerts"           # Alertmanager webhook JSON or one alert per line
+kind = "alerts"           # Alertmanager webhook, Prometheus /api/v1/alerts or /api/v1/rules, or one alert per line
 path = "exports/alerts"
 [[source]]
 kind = "incidents"        # {"id","title","service","opened","severity","status","resolved","mitigation"}
