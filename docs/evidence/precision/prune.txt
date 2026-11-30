@@ -1,0 +1,32 @@
+Prune lane: remove the opt-in settings that were good at nothing.
+Branch lane-prune from precision-ideas 6edb714. 2026-11-30.
+This section was written and committed before the regression checks were run.
+
+What goes. The owner decided that an opt-in setting that is not good or better at something
+leaves the product. Removed completely (code, settings, ontology terms only they use, their
+tests, REFERENCE.md lines, MCP description text):
+  [correlation] tie_break values "entry", "magnitude", "spectrum" (and ograph-core/src/spectrum.rs,
+                ops:TraceProfile, ops:profileOf, ops:traceCounts)
+  [correlation] abstain, and `inconclusive` on chains (fresh_confidence stays)
+  [detect] log_new_severity (LOG_NEW stays SEV4), call_gap, drain_equal_words (and
+                drain_parse --equal-words)
+  [output] coverage, the whole [output] section (ops:Coverage, ops:coverageOf, ops:telemetry,
+                ops:coveredFrom, ops:coveredUntil, `unobserved` and `silent` in before/chains)
+What stays: tie_break "earliest" (default) and "latest", the k8s_events source, `against`,
+fresh_confidence, everything on by default, every evidence file and eval script (scripts that
+drive a removed setting now need an older build).
+
+Data shape. correlate::TieBreak becomes {Earliest, Latest}; Settings loses `abstain`;
+Analysis loses `inconclusive`; Detect loses three fields; Config loses `output`; enrich::Also
+and query::Unobserved go; Before and Chains lose their flattened `observed`.
+
+Checks (pass rule: all hold).
+  1. A config.toml naming a removed setting fails to open with an error that names it
+     (deny_unknown_fields; tested in ograph-core/tests/code.rs and correlate.rs).
+  2. precision_run.sh (fresh harvest, JOBS=5) on every suite: rank 1 and top 5 identical to
+     target/prec/base/<suite>.json.
+  3. Demo: chains INC --json and before INC --json identical to precision-ideas's build for every
+     incident (chain ids included).
+  4. cargo test --workspace --release and cargo clippy --workspace --all-targets --release clean.
+  5. Kept settings behave: --set tie_break=latest reproduces ties.txt's dev numbers on one suite;
+     k8s_events tests pass; --set against=true still lists against items.
