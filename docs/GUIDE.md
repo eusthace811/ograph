@@ -3,7 +3,8 @@
 ograph turns your service catalog and operational exports into one knowledge graph, then
 answers the questions an incident raises: what changed before it, what it affects, whether it
 happened before, and which vendor news matters. This guide takes you from install to a first
-investigation. `docs/REFERENCE.md` has every option and format.
+investigation. `docs/REFERENCE.md` has every option and format, and the paper
+([`ograph-paper.pdf`](ograph-paper.pdf), source in `paper/`) has the design and its evaluation.
 
 ## 1. Install
 

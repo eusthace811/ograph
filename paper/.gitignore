@@ -1,0 +1,7 @@
+# Build output; the published PDF is docs/ograph-paper.pdf
+main.pdf
+main.aux
+main.bbl
+main.blg
+main.log
+main.out

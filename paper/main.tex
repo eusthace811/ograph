@@ -1,0 +1,1445 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[letterpaper,margin=0.75in,columnsep=0.28in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmonofont{Inconsolatazi4}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,Scale=MatchLowercase]
+\else
+  \usepackage[varqu,scaled=0.95]{zi4}% Inconsolata under pdflatex (arXiv)
+\fi
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{url}
+\usepackage{fancyvrb}
+\usepackage{newfloat}
+\DeclareFloatingEnvironment[name=Listing,placement=t]{listing}
+\crefname{listing}{Listing}{Listings}
+
+\definecolor{ours}{HTML}{0072B2}
+\definecolor{oursl}{HTML}{DCEBF5}
+\definecolor{warm}{HTML}{E69F00}
+\definecolor{warml}{HTML}{FBEFD6}
+\definecolor{bad}{HTML}{D55E00}
+\definecolor{badl}{HTML}{F8E1D3}
+\definecolor{good}{HTML}{009E73}
+\definecolor{goodl}{HTML}{D6F0E7}
+\definecolor{inkgrey}{HTML}{555555}
+\definecolor{acc}{HTML}{0071E3}
+\definecolor{rule}{HTML}{AEAEB2}
+\definecolor{ink}{HTML}{1D1D1F}
+\newcommand{\kind}[1]{{\sffamily\tiny\color{inkgrey}#1}}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.1em}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\ev}[1]{{\footnotesize\textsf{[\texttt{#1}]}}}
+\newcommand{\acc}[1]{AC@#1}
+\usepackage{needspace}
+\usepackage{etoolbox}
+% Headings never end a column. A heading needs room for itself, its skips and the four lines a
+% run-in \para heading right after it asks for, or that \para would move on and strand the heading.
+\pretocmd{\section}{\needspace{11\baselineskip}}{}{}
+\pretocmd{\subsection}{\needspace{9\baselineskip}}{}{}
+% A run-in heading never ends a column: it needs room for itself and three lines after it.
+\newcommand{\para}[1]{\par\needspace{4\baselineskip}\smallskip\noindent\textbf{#1}\enspace}
+
+\title{\Large\bfseries Episodes, Not Telemetry:\\[2pt]
+An Open-Source Observability Knowledge Graph\\for Root-Cause Analysis, and Where It Fails}
+\author{Juan Suarez\\
+\normalsize Independent Researcher\\
+\normalsize\url{https://github.com/eusthace811/ograph}}
+\date{December 2026}
+
+\begin{document}
+\twocolumn[
+\maketitle
+\begin{center}\begin{minipage}{0.9\textwidth}
+\small\noindent\textbf{Abstract.}\enspace When a service fails, the on-call engineer has to
+find what changed, which change caused the failure, what else will break and whether it has
+happened before, from evidence spread across deployments, configuration, alerts, logs, metrics,
+traces and chat that no dashboard connects. Netflix has described an ontology-driven knowledge
+graph for this: an RDF quad store, a shared ontology, scored correlation chains, and an agent
+that queries the graph with SPARQL. The description reports no accuracy figure, and we know of
+no measured open implementation.
+We present \textsf{ograph}, an open-source system of about 21\,K lines of Rust built on that
+design, and evaluate it on public benchmarks. It has its own quad store on redb, evaluates
+SPARQL 1.1 through Oxigraph's evaluator, implements SHACL Core (98 of 98 W3C tests), and takes
+services, dependencies and code locations from a companion indexed code-search tool, ogrep.
+The design makes three choices. First, raw telemetry stays in its own systems. Robust-$z$, log
+template and trace detectors turn it into \emph{episodes}, each with a pointer to its first raw
+record. One RCAEval case becomes 370 quads of episodes instead of 3.9 million quads of raw
+telemetry. Second, a validation gateway checks every write. A label a model proposes must quote
+its source, a proposed dependency must be confirmed by a catalog or trace edge, and rejected
+facts are quarantined with a reason. Third, a ranked cause stays a hypothesis until a person
+records a verdict, and verdicts become investigation memory: on RE2-OB, with every earlier incident's true cause
+accepted, the most similar past incident names the right root 92\% of the time.
+Chains of episodes scored by temporal proximity and severity reach \acc{1} 0.93 on the 90
+RCAEval RE2-OB cases, against 0.63 for the best ranking we wrote in SPARQL over the raw quads.
+The best published figure we found is 0.83, under a different protocol. On five suites scored
+only after every default was frozen, \acc{1} is 0.80 to 0.92 on Online Boutique and Sock Shop
+and 0.62 to 0.67 on Train Ticket. The query for the ten minutes before an incident takes
+3\,\textmu s at 3.5\,M quads and stays at 3\,\textmu s at ten times the data.
+Several results are negative. When an incident opens at its first alert, ITBench accuracy is at
+chance, and OpenRCA reaches only 0.03 to 0.20. A chain above the confidence threshold appears at
+91\% of RCAEval moments placed before any fault. LLM agents given the tools first did worse than
+the ranking they were handed. Two gated changes moved a Claude Haiku agent from 0.34 to 0.77 and then, on a
+wider pool, from 0.80 to 0.91, still below the ranking's 0.95. Every change was judged by a pass
+condition written down before its result; of 58 such decisions, 22 removed or reverted the change.
+\end{minipage}\end{center}
+\vspace{1.2em}]
+
+
+
+% =============================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+An on-call engineer looking at a fresh incident asks four questions, roughly in this order.
+\emph{What changed or broke just before this?} \emph{Which of those things is the likely
+cause?} \emph{How far will it spread, and which business processes depend on it?} \emph{Have we
+seen this before, and what fixed it then?} None of them needs every log line. Each needs
+\emph{relations}: between a service and its dependencies, between an alert and a deployment,
+and between this incident and the incidents before it.
+
+Netflix's ``Ontology-Driven Observability'' post~\cite{netflix2026} makes this argument at
+industrial scale. It describes QuipuDB, ``our homegrown RDF graph database, a distributed
+quad store based on redb'', a shared ontology spanning twelve namespaces (Slack, ops, alerts, metrics, logs,
+timeline, incidents, RCA, experiments, end-to-end tests, correlation and harvest), enrichers that
+run in a fixed ``load, add, save'' order, and a correlator that links events into chains. Known
+causal pairs, such as a deployment before a log error, ``carry a high prior weight''. Other chains
+are scored on temporal proximity and severity inside a ten-minute window, and chains under 0.6
+confidence are discarded. A figure in the post gives the numbers: a 0.9 prior for known pairs and a
+score of $0.6\times$time proximity $+\,0.4\times$severity. ograph starts from these values; the
+window, the gap measure and the \emph{explains} rule are ours (\cref{sec:corr}). An agent, AutoRCA, queries the raw telemetry live and queries the graph's harvested
+facts with SPARQL. The post does not report how often the correlator names the right root cause.
+
+The idea is not specific to Netflix. Any team that runs more than a handful of services has the
+same scattered evidence and the same four questions, and most cannot build a distributed graph
+database to answer them. This paper asks whether the design holds up when it is small, open and
+measured: one binary that a team runs over files it already has, judged on public benchmarks.
+
+We built \textsf{ograph}~\cite{ograph}, a command-line tool that builds the same kind of graph from
+files and exports, stores it in a pure-Rust quad store on redb~\cite{redb}, answers the four
+questions on native indexes, answers everything else in SPARQL~\cite{sparql11} through
+Oxigraph's evaluator~\cite{oxigraph}, and serves people and agents through a CLI, a self-contained
+HTML ``lab'' page (\cref{fig:lab}), JSON-RPC and the Model Context Protocol~\cite{mcp}.
+
+\para{Contributions.} The paper makes seven.
+\begin{enumerate}
+\item \textbf{An open, measured reimplementation} of the ontology-driven observability design
+  (\cref{sec:design,sec:system,sec:tools}). It ships as one binary with no C toolchain dependency and an
+  ontology of 28 classes, 79 properties and 12 SHACL shapes, and it takes everything it knows
+  about code from a separate indexed code-search tool, ogrep, through a narrow JSON boundary.
+\item \textbf{The episode abstraction}, with evidence from one benchmark case that it is a
+  workable granularity for a correlation graph (\cref{sec:purekg}). That graph is about
+  $10^4\times$ smaller than the same telemetry stored as RDF, faster to query, and small enough
+  for an agent's context, and it ranks better than the SPARQL baseline we could write over the
+  raw quads.
+\item \textbf{A write-path discipline for model-generated facts} (\cref{sec:gateway}): a gateway
+  with incremental SHACL, catalog resolution that refuses near-twin names, quote-or-UNKNOWN
+  extraction, and ``a model proposes, data confirms'' for dependencies. A broken-model harness
+  checks it, and 0 invalid facts were committed.
+\item \textbf{Root-cause accuracy for one concrete instance of Netflix's correlation rule}, with
+  the changes the data forced: a 30-minute window instead of 10, proximity measured from an episode's
+  end, and an \emph{explains} override against suffix bias (\cref{sec:corr,sec:rca}). Results
+  cover nine RCAEval suites~\cite{rcaeval}, OpenRCA~\cite{openrca}, ITBench~\cite{itbench},
+  SREGym~\cite{sregym}, Loghub-2.0~\cite{loghub2} and a generated distractor suite.
+\item \textbf{A study of LLM agents using the graph} (\cref{sec:agents}). Agents with the tools
+  did worse than the tools' own rank 1. Marking chronic background and telling the agent when to
+  leave rank 1 closed most of that gap, but not all of it.
+\item \textbf{A no-fault evaluation protocol} (\cref{sec:external,sec:future}): placebo moments
+  cut before the injection, exporters that hide the labels RCAEval's folder names leak, and
+  proposed benchmark rules (several opening times, no-fault moments, AUROC of confidence).
+\item \textbf{A methodology report} (\cref{sec:method,sec:negative}). The system was built
+  over eight days by one person directing AI coding agents, each working on one change in its own
+  branch (a \emph{lane}). Each change was judged by a gate, a pass condition written down
+  with the change and fixed before the result was known. We list all 58
+  recorded decisions, including the 22 that removed their idea.
+\end{enumerate}
+
+% =============================================================================================
+\section{Background and related work}
+\label{sec:related}
+
+\para{Observability knowledge graphs.} Netflix's post~\cite{netflix2026} is the direct
+inspiration. A contemporaneous tutorial~\cite{malik2026} built a similar graph in Python's rdflib
+and reported 42\,s for a filtered join on 360\,K triples. On 3.5\,M quads the same query
+shape (W1 in \cref{tab:engines}) takes 10.2\,ms through SPARQL in our store and 7.7\,ms
+natively (\cref{sec:store}).
+
+\para{Root-cause analysis for microservices.} Metric-based methods include
+BARO~\cite{baro}, which uses multivariate Bayesian online change-point detection, and
+CIRCA~\cite{circa}, which uses causal inference with intervention recognition. Trace-based
+methods include MicroRank~\cite{microrank}, built on spectrum analysis~\cite{dstar}, and
+TraceRCA~\cite{tracerca}. TORAI~\cite{torai} combines metrics, logs and traces and reports
+the highest RCAEval figures we found, in its own tables. These methods are rankers over telemetry. ograph is a
+store with a ranker inside it, and its ranking must stay explainable as a chain of stored facts.
+
+\para{Benchmarks.} RCAEval~\cite{rcaeval} provides 735 labeled failures over three microservice
+systems (Online Boutique, Sock Shop and Train Ticket) in three suites: RE1 has metrics only, RE2
+has multi-source telemetry, and RE3 has code-level faults. OpenRCA~\cite{openrca} provides 335
+failures from three enterprise-like systems (Telecom, Bank and Market, the last as two clouds)
+and grades LLM agents. ITBench~\cite{itbench} and
+SREGym~\cite{sregym} (the successor of AIOpsLab~\cite{aiopslab}) inject faults into live
+Kubernetes deployments to evaluate SRE agents. Loghub-2.0~\cite{loghub2,loghub} provides
+ground-truth templates for log parsers such as Drain~\cite{drain} and LILAC~\cite{lilac}.
+
+\para{LLMs writing to knowledge graphs.} TrustGraph~\cite{trustgraph} shows the model only the
+relevant ontology slice and rejects facts on domain and range. Its validator drops rejections
+silently, whereas ours records them. NVIDIA's auto-ontology~\cite{autoontology} builds a semantic
+layer over SQL; we ported five of its ideas, and the evidence rejected two
+(\cref{sec:negative}). open-ontologies~\cite{openontologies} and semantica~\cite{semantica}
+contributed the idea of a three-valued SHACL verdict, bitemporal facts, conflict-resolution
+policies and reciprocal rank fusion~\cite{rrf}.
+
+\para{Stores.} Before building, we measured Oxigraph~\cite{oxigraph}, Apache AGE~\cite{age}
+and HugeGraph~\cite{hugegraph} on the same data (\cref{tab:engines}), and read HelixDB's
+design~\cite{helixdb} without measuring it. Oxigraph's storage layer is a closed enum with no trait, and its RocksDB
+backend needs a C++ toolchain. Its parser and evaluator crates, however, run SPARQL over any type
+that implements one trait. We therefore import those crates at pinned versions and write our own
+store.
+
+% =============================================================================================
+\section{Design principles}
+\label{sec:design}
+
+
+\begin{enumerate}[label=\textbf{P\arabic*},leftmargin=1.9em]
+\item \textbf{Raw telemetry stays outside.} The graph holds harvested facts: applications and
+  dependencies, deployments, config changes, alerts, incidents, error templates, metric and trace
+  \emph{episodes}, threads, chains and verdicts. Each episode keeps \cmd{evt:sourceRecord}, a
+  pointer to the first raw record, so a person or agent can drill down.
+\item \textbf{The gateway owns every write.} Enrichers emit \cmd{ProposedFact} batches and never
+  touch the store. The Rust type of a model-extracted fact cannot exist without a confidence, and
+  a fact whose range is an application accepts only a catalog-resolved entity.
+\item \textbf{A model proposes; data confirms.} A model may classify a thread, report an operator
+  action or propose a dependency. A category, action or fault class without a verbatim quote
+  becomes \textsc{unknown}, and a dependency needs a catalog or trace edge behind it.
+\item \textbf{A chain is a hypothesis.} Correlation writes \cmd{corr:Chain} nodes with their
+  evidence and score. Only a human verdict writes \cmd{inc:cause}.
+\item \textbf{One source file is one named graph}~\cite{rdf11}. Provenance is structural. A graph records its
+  source, extractor, time and model, so \cmd{why} and its reverse, \cmd{uses}, are queries rather
+  than logs. A re-harvest writes only the difference.
+\item \textbf{No credentials.} ograph never calls a model provider. Extraction shells out to a
+  configured agent harness (\textsf{pi} by default). Answers are cached by content hash, so a
+  re-harvest makes no model calls. The same binary runs at home and on a corporate network.
+\end{enumerate}
+
+% =============================================================================================
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  box/.style={draw=rule, line width=0.6pt, fill=white, rounded corners=3pt, align=center,
+    inner sep=4pt, text width=2.7cm, minimum height=4.3cm, anchor=north},
+  hd/.style={font=\sffamily\footnotesize\bfseries, text=ink},
+  sub/.style={font=\sffamily\scriptsize, text=inkgrey},
+  lbl/.style={font=\sffamily\scriptsize, text=inkgrey, fill=white, inner sep=1.5pt},
+  arr/.style={-{Stealth[length=2mm,width=1.6mm]}, line width=0.7pt, draw=#1},
+  arr/.default=inkgrey]
+\def\gap{1.45cm}
+\node[box] (src) at (0,0) {\textbf{Sources}\\[4pt]
+  {\scriptsize\begin{tabular}{@{}c@{}}catalog (via ogrep)\\ deployments, config\\ commits, code\\ alerts, incidents\\ logs, metrics, traces\\ error reports\\ chat threads\\ runbooks, news\end{tabular}}};
+\node[box, right=\gap of src.north east, anchor=north west] (enr) {\textbf{Enrichers}\\[4pt]
+  {\scriptsize\begin{tabular}{@{}c@{}}rules\\ catalog resolution\\ API enrichment\\ model via \textsf{pi}:\\ quote or UNKNOWN\\ detectors $\to$ episodes\\ correlation $\to$ chains\end{tabular}}};
+\node[box, draw=acc, line width=1pt, right=\gap of enr.north east, anchor=north west] (gw) {\textbf{\color{acc}Validation gateway}\\[4pt]
+  {\scriptsize\begin{tabular}{@{}c@{}}IRI scheme, types\\ catalog match\\ domain and range\\ closed vocabularies\\ confidence, evidence\\ model edge needs a\\ catalog or trace edge\\ SHACL Core\end{tabular}}};
+\node[box, minimum height=2.85cm, right=\gap of gw.north east, anchor=north west] (store) {\textbf{Quad store (redb)}\\[4pt]
+  {\scriptsize\begin{tabular}{@{}c@{}}named graph per source\\ 64-bit term ids\\ per-app time index\\ history (known-at)\end{tabular}}};
+\node[box, minimum height=1.1cm, draw=bad, below=0.35cm of store.south, anchor=north] (quar) {\textbf{\color{bad}Quarantine}\\ every rejection, with its reason};
+\node[box, right=\gap of store.north east, anchor=north west] (q) {\textbf{Queries}\\[4pt]
+  {\scriptsize\begin{tabular}{@{}c@{}}\textit{native paths}\\ before, chains, blast\\ similar, why, news\\[4pt] \textit{SPARQL 1.1}\\ via spareval;\\ undeclared names\\ are errors\end{tabular}}};
+\node[box, right=\gap of q.north east, anchor=north west] (surf) {\textbf{Surfaces}\\[4pt]
+  {\scriptsize\begin{tabular}{@{}c@{}}CLI, \texttt{--json}\\ lab (HTML)\\ JSON-RPC\\ MCP server\\ pi extension\\ agent skill\end{tabular}}};
+% arrows: each label sits in the empty gap above its arrow
+\draw[arr] (src.east) -- node[lbl, above=2pt]{records} (enr.west);
+\draw[arr] (enr.east) -- node[lbl, above=2pt]{proposals} (gw.west);
+\draw[arr=acc] (gw.east |- store.east) -- node[lbl, above=2pt]{commit} (store.west);
+\draw[arr=bad] (gw.east |- quar.west) -- node[lbl, above=2pt]{reject} (quar.west);
+\draw[arr] (store.east) -- node[lbl, above=2pt]{read} (q.west |- store.east);
+\draw[arr] (q.east |- store.east) -- node[lbl, above=2pt]{answers} (surf.west |- store.east);
+% loops, routed outside the boxes
+\draw[arr=acc, dashed, rounded corners=4pt] (surf.south) -- ++(0,-0.6) -| node[lbl, pos=0.25, below=2pt]{verdicts from people and agents, checked like any other proposal} (gw.south);
+\draw[arr, dashed, rounded corners=4pt] (store.north) -- ++(0,0.55) -| node[lbl, pos=0.25, above=2pt]{each episode keeps \texttt{evt:sourceRecord}, a pointer to its first raw record; raw telemetry stays in its own systems} (src.north);
+\end{tikzpicture}}
+\caption{Architecture. Every fact, including the correlator's own chains and a human's verdict,
+is a proposal that the gateway checks before commit. The graph stores episodes and pointers.
+Raw logs, metrics and spans stay in their own systems.}
+\label{fig:arch}
+\end{figure*}
+
+% =============================================================================================
+\section{System}
+\label{sec:system}
+
+\Cref{fig:arch} shows the pipeline. ograph is a Rust workspace of about 20.7\,K lines
+(\cmd{ograph-core}, \cmd{ograph-cli} and \cmd{ograph-bench}). It has over 220 unit and behavior
+tests, 97 evaluation scripts, and CI on Linux, macOS and Windows. A clean release build of the CLI
+takes 8\,s and produces a 10\,MB binary. The dependency tree contains no \cmd{cc},
+\cmd{cmake} or \cmd{bindgen}, so the binary builds on locked-down corporate machines that have
+only an internal crate registry.
+
+\subsection{Ontology}
+The ontology (\cmd{ontology/ograph.ttl}, version 1.5) follows Netflix's namespaces. It models
+only what the questions need: applications, teams, business processes and vendors;
+\cmd{ops:dependsOn} with provenance and a validity date; seven event classes (deployment, config
+change, alert, log error, metric anomaly, failed trace, slow trace) plus operator actions;
+incidents with their lifecycle and fault class; threads; chains; verdicts; and harvest records.
+Every term has an \cmd{rdfs:comment}. The closed vocabularies (severity, thread category, fault
+class, action kind) are \cmd{sh:in} lists, and the model's extraction prompt is generated from
+them, so the prompt and the gate cannot disagree. Tooling treats the ontology as code:
+\cmd{ontology check} lints unused and unwritten terms. \cmd{ontology diff} predicts, from stored
+data, which facts a new version would quarantine; it matched an actual re-harvest on 14 of 14
+mutations. \cmd{ontology coverage} asks a model which declared term answers each concept in a set
+of competency questions and proposes Turtle for the gaps.
+
+\subsection{Store}
+\label{sec:store-design}
+The store follows the measurements of a spike, a throwaway prototype, that compared five engines on the same data
+(\cref{tab:engines}). Terms become 64-bit ids. Canonical \texttt{xsd:dateTime}, integers and
+booleans are inlined in the id, because 49\% of the spike's SPARQL time for one query went to
+decoding dateTimes for a \texttt{FILTER}. Other terms go once into a SipHash-128-keyed
+dictionary. The redb tables hold two graph-qualified orderings (the spike used six; dropping
+four cut the disk footprint from 2,176 to 869\,MiB), a reference-counted union default graph (so
+SPARQL never sees a triple twice), a global time index and a per-application time index. The
+per-application index makes ``events on these applications in this window'' a range scan whose
+cost does not depend on history. Replacing a named graph writes only the difference, so an
+unchanged daily re-harvest costs 60\,ms and zero writes instead of 4.6\,s.
+
+Three later additions made the store temporal. Tables \cmd{born}, \cmd{added} and
+\cmd{history} record, only for what changes, when a quad entered and when it left. A snapshot
+can then answer every read as of a past time (\cmd{--known-at T}). A first harvest writes one row
+per graph and nothing else, and an unchanged re-harvest grows the file by zero bytes. A new store
+is built beside its path and renamed into place, which fixed a crash window found by killing
+harvests at random: of 200 kills, 156 landed at 19 distinct commit points, and every store
+matched a clean harvest.
+
+\subsection{Gateway}
+\label{sec:gateway}
+Each batch passes six checks before commit. Every entity has a type and a well-formed IRI.
+Applications and teams resolve against the catalog. Domain and range hold under the subclass
+closure, which we compute in about 30 lines instead of importing a 35-crate reasoner. Closed
+vocabularies hold. Evidence references exist. SHACL Core~\cite{shacl} holds on the focus nodes the batch
+touches, evaluated against the store as it will be after the commit. Our SHACL Core
+implementation passes 98 of 98 W3C core tests.
+
+Name resolution is where model output meets the catalog. Names are
+normalized and compared with Jaro--Winkler similarity~\cite{winkler1990}. A fuzzy match must
+exceed 0.93 and beat every other entity by a 0.03 margin. It also must not differ by one whole
+unlike word: before this rule, \texttt{inventory-service-uk} silently resolved to the catalog's
+\texttt{inventory-service-eu} at 0.98. On 228 labeled mentions (typos, case, separators,
+\texttt{-svc} suffixes, and near-twins such as \texttt{-canary}, \texttt{-v2} and
+\texttt{legacy-}), resolution has precision 1.000 and recall 0.971.
+
+A rejected fact goes to a quarantine named graph with its reason. A violation that no single fact
+caused rejects the whole node, so a node is never half-committed. The gateway also caught bugs
+in our own code: the SHACL bound \cmd{corr:confidence} $\le 1$ quarantined 75 chains and exposed
+an uncapped anomaly strength in the correlator.
+
+\subsection{Detectors: from telemetry to episodes}
+\label{sec:detect}
+\emph{Metrics.} For each series the detector keeps a trailing 300\,s baseline that excludes the
+latest 10\,s, and scores a point with a robust $z$:
+\begin{equation}
+z=\frac{x-\operatorname{median}}{\max\!\big(1.4826\,\mathrm{MAD},\;0.01\,|\operatorname{median}|,\;\tfrac{\max-\min}{6}\big)}.
+\label{eq:z}
+\end{equation}
+An episode opens at $z\ge5$ sustained for three points and closes after more than two normal
+points. Only rises count, except for throughput-like series. The first term is the median absolute
+deviation scaled to a normal standard deviation~\cite{rousseeuw1993}; the last two are our floor. The first benchmark run scored 0.21 top-1 because a
+disk series with median and MAD of zero produced $z=10^{10}$ from one spike. \emph{Logs.} A
+per-service Drain~\cite{drain} templates each line. A template bursts when a minute has at least
+three lines and three times the previous five minutes' mean. The first error line of a template
+unseen in the last ten minutes is a \textsc{log\_new} event. \emph{Traces.} Failed and slow spans
+per service per minute become episodes against the trailing minutes. All raw scores map to one
+\emph{strength} scale on a log axis (\cref{fig:strength}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/strength.pdf}
+\caption{Strength $=(\ln z-\ln 5)/(\ln 200-\ln 5)$, clamped to $[0,1]$. A tenfold stronger
+anomaly adds a fixed amount, and saturation stops one extreme series from drowning the rest. The
+marked point is the demo's connection-pool anomaly ($z=51$).}
+\label{fig:strength}
+\end{figure}
+
+\subsection{Correlation}
+\label{sec:corr}
+For an incident on application $a_0$ opened at $t_0$, the \emph{scope} is a breadth-first walk of
+\cmd{ops:dependsOn} from $a_0$ to depth 4. It follows only dependencies whose validity date
+precedes $t_0$; ogrep~\cite{ogrep} dates each edge by the commit that added it. One range scan
+per application then collects the episodes in a 30-minute window. A link from event $a$ to a
+later event $b$ scores, with the post's 0.9 prior and 0.6/0.4 weights,
+\begin{equation}
+s(a,b)=\begin{cases}0.9 & \text{known pair}^{\dagger}\\
+0.6\,\big(1-\tfrac{\text{gap}}{W}\big)+0.4\,\mathrm{sev}(a) & \text{otherwise,}\end{cases}
+\label{eq:link}
+\end{equation}
+with $\text{gap}=b.\text{at}-\min(a.\text{until},b.\text{at})$ and $W$ the window
+($^\dagger$within one application, or on the link that closes at the incident). The gap is measured from the
+\emph{end} of the earlier episode, so an anomaly still under way is adjacent to what follows
+it. Measured from the start, a fault that began five minutes earlier and never stopped lost to a
+one-point blip. That change, together with a 150\,s detector warm-up and the breadth tie-break,
+cut RE2-OB misses from 12 to 6; the misses were diagnosed on all 90 cases, so the held-out split
+is less independent here. Known pairs
+(\textsc{deployment}$\to$\textsc{log\_error}, \textsc{config\_change}$\to$\textsc{metric\_anomaly},
+\textsc{alert}$\to$incident, \textsc{trace\_failed}$\to$incident) replace the formula rather than
+multiply it. That is how the post words it, and our first reading, a multiplier, scored 0.09.
+
+A depth-first search from each candidate root extends paths through later events on the same
+application or on its callers, since failure flows up the dependency graph. Every link must score
+at least 0.6, a path holds at most five events, and the search is capped at 2,000 expansions per
+root. A chain's confidence is the geometric mean of its links, so one weak link pulls the whole
+chain down (\cref{fig:chain}). Each application takes its best chain. Ties break by the number of
+applications the chain spans, then by earlier onset, then by name.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=0.42cm,
+  ev/.style={draw=rule, line width=0.6pt, fill=white, rounded corners=3pt, align=left,
+    inner sep=3pt, text width=3.1cm, minimum height=0.62cm},
+  inc/.style={ev, draw=bad},
+  lk/.style={-{Stealth[length=1.8mm,width=1.4mm]}, line width=0.7pt, draw=acc},
+  sc/.style={font=\sffamily\scriptsize\bfseries, text=acc, anchor=west},
+  why/.style={font=\sffamily\scriptsize, text=inkgrey, anchor=west}]
+\node[ev] (a) {\textbf{ledger-db} \hfill \kind{ALERT}\\ 7 min before};
+\node[ev, below=of a] (b) {\textbf{payments-api} \hfill \kind{LOG\_ERROR}\\ 6.7 min before};
+\node[ev, below=of b] (c) {\textbf{payments-api} \hfill \kind{ALERT}};
+\node[ev, below=of c] (d) {\textbf{checkout} \hfill \kind{ALERT}};
+\node[inc, below=of d] (e) {\textbf{INC-5377} \hfill \kind{INCIDENT}};
+\foreach \u/\v/\s/\w in {a/b/0.993/{20 s gap, catalog dependency},
+                         b/c/0.927/{220 s gap, same application},
+                         c/d/0.960/{120 s gap, catalog dependency},
+                         d/e/0.900/{known pair: ALERT$\to$incident}} {
+  \draw[lk] (\u.south) -- (\v.north);
+  \path (\u.south) -- coordinate (m) (\v.north);
+  \node[sc] at ([xshift=0.25cm]m) {\s};
+  \node[why] at ([xshift=0.95cm]m) {\w};
+}
+\node[anchor=north west, align=left, font=\sffamily\scriptsize, text=ink] at ([yshift=-0.25cm]e.south west)
+  {rank 1: $(0.993\cdot0.927\cdot0.960\cdot0.900)^{1/4}=\mathbf{0.944}$\\[1pt]
+   \textcolor{inkgrey}{rank 2: payments-api, $(0.960\cdot0.900)^{1/2}=0.930$}\\
+   \textcolor{inkgrey}{rank 3: checkout, $0.900$}};
+\end{tikzpicture}
+\caption{The top chain for the demo incident INC-5377, scored link by link with
+\cref{eq:link}. It matches the stored \cmd{corr:confidence}. The rank-2 chain is a
+\emph{suffix} of rank 1 and scores nearly as high because it skips the first link.}
+\label{fig:chain}
+\end{figure}
+
+\para{Suffix bias and the \emph{explains} rule.} The geometric mean favors suffixes. A caller's
+chain is often the tail of its dependency's chain, and it scores higher only because it omits
+the root's own link. Application $X$ therefore \emph{explains} $Y$ when $X$'s chain reaches an
+event of $Y$ no later than $Y$'s own best chain begins, through links that each leave an anomaly
+still under way, from a root of strength at least 0.5, the level of a SEV2 alert. $X$ then ranks above every application
+it explains, whatever the scores. With the same setting (\cmd{own\_degradation}), a known
+pair holds only within one application, so a deployment on a healthy callee cannot borrow the
+0.9 prior from its caller's errors.
+
+\para{Marks that do not reorder.} An event whose series fired at least twice in the window before
+the incident carries a \cmd{chronic} mark, for example ``redis diskio fired 4 times in the
+30\,min before the incident: likely background''. It appears in every surface and changes no
+score. Its purpose is to inform a reader, and especially an agent (\cref{sec:agents}).
+
+\para{Wide entry points.} When the incident's application depends directly on at least 20 others (a
+threshold set from topology alone, between Online Boutique's 7 and Train Ticket's 38), ties on
+score and breadth are broken by the share of uncapped detector magnitude, and a
+\textsc{call\_gap} detector (parent minus callee span duration) contributes episodes.
+
+\subsection{Investigation memory}
+A verdict is the only write that does not come from a source file, and it still passes the
+gateway with \texttt{Extraction::Human} and the person's name. Accepting a chain writes
+\cmd{inc:cause} and copies the judged root's class, application, time and signal into the
+verdict, so the cause survives the expiry of its telemetry. Re-judging keeps history through
+\cmd{rca:supersededBy}.
+
+\cmd{similar} compares incidents by the cosine of sparse \emph{onset signatures}. Each signature
+dimension is an (application, signal) pair, valued by the summed strength of its events in the
+15 minutes before the incident. When an incident has no telemetry, a second \emph{stated}
+signature (application, stated fault, and a model-proposed \cmd{inc:faultClass} with a required
+quote) ranks candidates, and the two rankings merge by reciprocal rank fusion~\cite{rrf} with
+$k=60$.
+
+\subsection{Time and change}
+Three commands answer ``what changed''. \cmd{changes --since T} diffs the facts.
+\cmd{chains INC --since T} ranks at $T$ and now; when the order moved, it attributes the move by
+counterfactual. For each source file changed since $T$, it ranks once with only that file
+reverted (\emph{needed}) and once with only that file applied (\emph{enough}). On 66 scripted
+single-file steps it named exactly the touched file in all 30 that moved the ranking, and nothing
+in the 36 that did not. \cmd{uses FILE} predicts which facts, chains and verdicts depend on a
+source file. Its predictions matched an actual delete-and-reharvest with precision and recall
+1.000 on 1,879 facts, 95 chains and 19 verdicts.
+
+\subsection{Agent surface}
+\cmd{ograph serve --mcp} exposes 13 tools (all read-only except \cmd{verdict}), resources for
+the ontology and each incident, and an \cmd{investigate} prompt compiled from the skill's
+investigation guide. Before running, a SPARQL query is checked against the ontology. An undeclared
+name is an error with the nearest declared name (``the ontology declares no \cmd{ops:dependOn} (did you mean
+\cmd{ops:dependsOn}?)''), not an empty result that an agent would read as ``none''. Over every
+stored predicate and class there were 0 false rejections. \cmd{cite-check} verifies that an
+agent's answer cites chains, incidents and applications that exist at the ranks claimed.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/lab.png}
+\caption{\cmd{ograph lab} on the demo: ranked candidates and a per-application timeline with the
+top chain drawn as arrows. Below the crop are the dependency neighbourhood and each chain event's
+provenance (harvest graph, extractor, time), next to the exact \cmd{ograph verdict}
+command. The page is one self-contained HTML file whose SVG is written by Rust, so it reads with
+scripts off.}
+\label{fig:lab}
+\end{figure*}
+
+% =============================================================================================
+\section{Two tools and a model: how the work is divided}
+\label{sec:tools}
+
+ograph answers questions about time: what happened, in what order, and what people concluded.
+It does not parse repositories. Everything it knows about code comes from ogrep~\cite{ogrep}, a
+separate open-source tool by the same author: which services exist, what depends on what and
+since which commit, which commits shipped in a deployment, and which line wrote a log message.
+This section describes both command surfaces, the contract between them, and the places where
+a language model may propose a fact.
+
+\subsection{ograph's commands}
+\Cref{tab:commands} groups the commands by the job they do. Every command takes \cmd{--json}.
+The read commands \cmd{before}, \cmd{blast}, \cmd{chains}, \cmd{why} and \cmd{sparql} also take
+\cmd{--known-at T}, which answers from the store as it was at $T$. \Cref{lst:chains} shows the
+output an engineer or an agent reads first. The deployment on \texttt{payments-api}, four
+minutes before the incident, is in scope and is the suspect a person scanning a timeline would
+pick first. It is not on the top chain, and the per-link scores show why that chain outranks it.
+
+\begin{table*}[t]
+\centering\small
+\caption{ograph's command surface. ``Engine'' names what answers the command: a native index of
+the store, SPARQL through spareval, ogrep, or a model through the configured harness.}
+\label{tab:commands}
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.3cm}X>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Job & Command & What it answers & Engine \\
+\midrule
+\multirow{4}{*}{Build} & \cmd{init}, \cmd{harvest} & create the workspace; run the enrichers in layer order, one named graph per source file & ogrep, model (cached), gateway \\
+ & \cmd{status} & source files changed since the last harvest; incidents with chains but no verdict & store \\
+ & \cmd{validate}, \cmd{export} & full SHACL audit; every graph as TriG & store \\
+ & \cmd{compact}, \cmd{stats} & drop history older than a setting; size per table & store \\
+\midrule
+\multirow{9}{*}{Ask} & \cmd{before INC} & events before an incident on its application and its dependencies & per-application time index \\
+ & \cmd{blast APP} & applications and business processes that depend on APP & graph walk \\
+ & \cmd{chains INC} & ranked chains with per-link scores; with \cmd{--since}, which source file moved the ranking & correlator \\
+ & \cmd{similar INC} & past incidents with their accepted causes and mitigations & signatures, rank fusion \\
+ & \cmd{why}, \cmd{uses} & provenance of every fact about a node; what depends on a source file & named graphs \\
+ & \cmd{changes --since T} & facts added, removed and changed since $T$ & history tables \\
+ & \cmd{code}, \cmd{suspects} & the lines, commits and write-ups an incident points to; causes when telemetry is thin & ogrep \\
+ & \cmd{news} & news about vendors in use & graph walk \\
+ & \cmd{sparql} & any SPARQL 1.1 query & SPARQL \\
+\midrule
+\multirow{3}{*}{Judge} & \cmd{verdict} & accept or reject a chain, with evidence & gateway \\
+ & \cmd{replay} & the verdicts a configuration change would contradict; exits 1 if any & correlator \\
+ & \cmd{resolve}, \cmd{cite-check} & names to catalog applications; whether an answer's citations exist & catalog, store \\
+\midrule
+\multirow{3}{*}{Serve} & \cmd{lab} & one self-contained HTML page over the graph & store \\
+ & \cmd{serve [--mcp]} & JSON-RPC over TCP; MCP over standard input and output & store kept open \\
+ & \cmd{ontology} & lint, diff two versions, coverage against competency questions & store, model \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{listing}[t]
+\begin{Verbatim}[fontsize=\scriptsize,frame=lines,framesep=2mm]
+$ ograph chains INC-5377
+inc-5377 on checkout at 2026-11-22T22:26:40Z: 9 candidate events
+ 1. ledger-db     score 0.944
+    ledger-db:ALERT -> payments-api:LOG_ERROR
+      -> payments-api:ALERT -> checkout:ALERT -> incident
+    0.99 ledger-db:ALERT -> payments-api:LOG_ERROR
+         (time 0.99, severity 1.00, catalog dependency)
+    0.93 payments-api:LOG_ERROR -> payments-api:ALERT
+         (time 0.88, severity 1.00, same application)
+    0.96 payments-api:ALERT -> checkout:ALERT
+         (time 0.93, severity 1.00, catalog dependency)
+    0.90 checkout:ALERT -> incident
+         (known pair, same application)
+    weakest link: checkout:ALERT -> incident at 0.90
+ 2. payments-api  score 0.930
+ 3. checkout      score 0.900
+\end{Verbatim}
+\vspace{-6pt}
+\caption{\cmd{ograph chains} on the demo incident (abridged: chain ids and the \texttt{id:inc/} prefix removed, ranks 2--3 shortened, lines
+wrapped). Each link shows its proximity and severity terms and why the two events may be linked.}
+\label{lst:chains}
+\end{listing}
+
+\subsection{ogrep: the code half}
+ogrep is a code search tool with ripgrep's~\cite{ripgrep} command line, output and exit codes,
+and an index. For each file the index records the trigrams it contains~\cite{cox2012} and
+sparse n-grams of 4 to 8 bytes chosen by byte-pair rarity, the scheme GitHub's code search
+uses~\cite{clem2023}. A regex is reduced to the literals any match must contain, the posting
+lists of those literals narrow the candidate files, and only candidates are checked with a full
+regex engine. The output is therefore exactly ripgrep's. \cmd{ogrep serve} keeps the
+memory-mapped index under an in-memory overlay that a file watcher keeps current. On the Rust
+compiler's source (63,186 files), a targeted search reads 3 files in 3.4\,ms against ripgrep's
+43.0\,ms. On tgrep's~\cite{tgrep} 102-query benchmark, which is mostly broad queries, ogrep
+averages 29.7\,ms per query against ripgrep's 36.5\,ms and tgrep's 59.2\,ms. Both figures are ogrep's own, measured on a
+different machine from ours.
+
+Three rankers sit on top of search. \cmd{--rank} puts the files that define a name first.
+\cmd{--about TEXT} turns a description into terms, with identifiers split into their parts and
+also kept whole, and scores files with BM25~\cite{bm25} plus the same priors. When its top two
+scores are within 5\% it reports itself \emph{unsure}. \cmd{--cards} prints each ranked file's
+outline within a token budget.
+
+The operations commands are the part ograph uses:
+\begin{itemize}
+\item \cmd{--entities} reads Compose files, Kubernetes manifests, Backstage catalogs, Prometheus
+  rules and \texttt{.env} files. It marks each dependency \emph{declared}, when a file states
+  it, or \emph{inferred}, when configuration points at another service (\texttt{CART\_ADDR=cart:7070}),
+  and records the file and line. Telemetry edges are kept apart, so that a collector does not
+  enter every blast radius.
+\item \cmd{--dated} walks the first-parent history and gives each edge the commit that added it.
+\item \cmd{--suspects} ranks the failing services' dependencies by the share of failures each
+  explains. A score is tripled when the service changed recently and discounted by distance.
+\item \cmd{--stack-trace} maps frames from six language families to tracked files by the
+  longest matching path suffix.
+\item \cmd{--template-to-code} finds the code that writes a log template by looking up two-word
+  windows of its constant text.
+\item \cmd{--similar-incidents} ranks write-ups by BM25, with shared service names weighted
+  double.
+\item \cmd{--introduced} names the commit that added a line.
+\end{itemize}
+
+\subsection{The boundary}
+ograph runs ogrep as a subprocess, with \cmd{--json} on every call except the plain file
+listing, through one adapter module of about 440 lines. \Cref{tab:boundary} lists each call with
+its main flags. Three rules govern the boundary.
+\begin{itemize}
+\item ogrep's answers enter the graph as proposals like any other, tagged with how they were
+  made (\texttt{Extraction::Catalog\{"ogrep-entities:declared"\}}). The gateway checks them and
+  \cmd{why} names them.
+\item An old or missing ogrep degrades the answer and says so, rather than failing. Without
+  \cmd{--dated}, edges hold at every time and the harvest records a note. Without
+  \cmd{--until}, \cmd{suspects} counts later commits and its output says that it did.
+\item Independent calls run side by side.
+\end{itemize}
+The split follows what each answer depends on. ogrep's answers depend on a repository at a
+commit; ograph's depend on time and on human judgment. Keeping them apart let each be evaluated
+on its own data: ogrep on the histories of django, rust and llama.cpp, ograph on RCAEval. It
+also lets ogrep serve coding agents that never see an incident.
+
+\begin{table}[t]
+\centering\small
+\caption{The calls ograph makes to ogrep, with their main flags, and what the answer becomes.}
+\label{tab:boundary}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{3.05cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+ograph step & ogrep call & Becomes \\
+\midrule
+catalog & \cmd{--entities --dated}, \cmd{--files} & applications; \cmd{ops:dependsOn} with \cmd{validFrom} and the commit \\
+code & \cmd{--timeline A,B --since} & commits to each service, as change events \\
+deployments & \cmd{--timeline A --since v1 --until v2} & the files a deployment changed \\
+error reports & \cmd{--stack-trace -} & the code location of each frame \\
+log errors & \cmd{--template-to-code} & the line that writes a template \\
+\cmd{code} & \cmd{--about}, \cmd{--similar-incidents}, \cmd{--introduced} & files, past write-ups, the commit that added a log line \\
+\cmd{suspects} & \cmd{--suspects A,B} \cmd{--since} \cmd{--until} & causes ranked from dependencies and recent commits \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Where a language model writes}
+Models are kept off the ranking path. They are used in four places, all through a configured
+agent harness (pi~\cite{pi} by default) whose answers are cached by prompt hash:
+\begin{enumerate}
+\item In chat threads, for the category, sentiment, the applications discussed, operator actions, and
+  dependencies stated in passing.
+\item In incident records, for a fault class taken from the title, used by the stated signature.
+\item In ontology coverage, to say which declared term answers a competency question.
+\item In agents, which read the graph through MCP, the skill or the pi extension, and may write
+  only verdicts.
+\end{enumerate}
+In the first three, a model's answer is a proposal. Category, operator actions, dependencies and
+fault class must quote their source; sentiment and the applications a thread is about are kept
+with the model's confidence but no quote. \Cref{lst:quote} shows the rule that turns
+a label the model cannot quote into \textsc{unknown}. The quote check is a substring test on
+lower-cased, whitespace-squashed text of at least three characters. A reader can audit it by eye. A dependency stated in chat must quote the thread, and both
+application names must appear in the quote. Even then the gateway quarantines it unless a
+catalog or trace edge confirms it (\cref{tab:confirm}).
+
+\begin{listing}[t]
+\begin{Verbatim}[fontsize=\scriptsize,frame=lines,framesep=2mm]
+// A cause the model cannot quote from the thread is not
+// stated there, so it abstains. A value outside the
+// vocabulary still goes to the gateway, which quarantines it.
+if let Some(c) = str_field(&v, &["category"]) {
+    let stated = str_field(&v, &["cause_quote"])
+        .is_some_and(|q| llm::quoted(text, q));
+    let valid = vocabulary(disc::CATEGORY)
+        .iter().any(|t| t.value == c);
+    b.add(node, disc::CATEGORY,
+          lit(if stated || !valid { c } else { UNKNOWN }),
+          &evidence, &Extraction::Llm { model, prompt_hash,
+                                        confidence });
+}
+pub fn quoted(text: &str, quote: &str) -> bool {
+    let q = squash_quote(quote);   // lower case, one space
+    q.len() >= 3 && squash(text).contains(&q)
+}
+\end{Verbatim}
+\vspace{-6pt}
+\caption{Quote or \textsc{unknown}, simplified from
+\texttt{enrich/discussions.rs} and \texttt{llm.rs}. Every model-made fact carries its model,
+prompt hash and confidence, so \cmd{why} can show how it was made.}
+\label{lst:quote}
+\end{listing}
+
+\Cref{lst:sparql} shows the other half of the agent contract. A question the native commands
+do not cover goes to SPARQL, and a misspelled name fails loudly.
+
+\begin{listing}[t]
+\begin{Verbatim}[fontsize=\scriptsize,frame=lines,framesep=2mm]
+SELECT ?dep ?signal ?at ?summary WHERE {
+  ?app ops:name "checkout" ; ops:dependsOn+ ?d .
+  ?d ops:name ?dep .
+  ?e evt:on ?d ; evt:signal ?signal ; evt:at ?at .
+  OPTIONAL { ?e evt:summary ?summary }
+  FILTER(?signal IN ("DEPLOYMENT", "CONFIG_CHANGE"))
+  FILTER(?at >= "2026-11-22T21:56:40Z"^^xsd:dateTime)
+} ORDER BY ?at
+---
+ledger-db     CONFIG_CHANGE  2026-11-22T22:18:40Z  max_connections
+payments-api  DEPLOYMENT     2026-11-22T22:22:40Z
+---  with evt:onApplication in place of evt:on:
+ograph: the ontology declares no evt:onApplication (did you
+mean ops:Application?); a query with an undeclared name
+matches nothing
+\end{Verbatim}
+\vspace{-6pt}
+\caption{Changes to any transitive dependency of \texttt{checkout} in the 30
+minutes before INC-5377, run on the demo (prefixes omitted). The same query with a guessed
+property name is refused before it runs.}
+\label{lst:sparql}
+\end{listing}
+
+% =============================================================================================
+\section{Evaluation methodology}
+\label{sec:method}
+
+The system was built over eight calendar days, two of them with two commits each
+(\cref{fig:timeline}a). One person directed AI coding agents (Claude Opus~5.5 and Fable~5.2)
+working in parallel git worktrees, one change per worktree; we call each a \emph{lane}, and an
+alternative design inside one lane an \emph{arm}.
+That speed is a hazard: an agent asked to ``improve accuracy'' on a benchmark will find a way.
+We adopted five rules, borrowed from pre-registration practice~\cite{nosek2018}.
+
+\begin{enumerate}[label=\textbf{R\arabic*},leftmargin=1.9em]
+\item \textbf{Gates before results.} Each lane writes down its pass condition, its data split
+  and its sign-test threshold before its result is known. In most lanes the gate and the code
+  were committed together, so the order rests on the written record, not on git; only some later
+  lanes committed the gate on its own first (for example \texttt{c735eeb}). Failing gates are
+  recorded, not rewritten.
+\item \textbf{Splits by data, not by hope.} On RCAEval, repetition 1 tunes and repetitions 2 and
+  3 are held out. Later lanes downloaded five suites no build had scored (RE1-OB/SS/TT,
+  RE3-SS/TT; 435 cases) and scored each candidate on them once. Generated distractor suites use
+  seeds fixed before generation.
+\item \textbf{Labels stay hidden.} Exports write each case under an opaque id, because RCAEval's
+  folder names contain the answer. Agent runs get a fresh copy under a neutral path, with
+  environment variables that name the repository removed. A harness test plants labels files,
+  symlinks and \texttt{..} traversals and checks that each one is flagged.
+\item \textbf{No silent regressions.} Every merge reruns all deterministic gates and compares
+  per-case outputs byte for byte against the previous build
+  (\cmd{ab\_compare.sh}, \cmd{flips.py}). A change that moves rank 1 on any case must report
+  the newly right and newly wrong cases with an exact two-sided sign test.
+\item \textbf{Independent review.} A separate agent session reviewed the code in over 50 rounds
+  (commit \texttt{518c958} records rounds 1 to 52; \texttt{review-rounds.txt} describes five
+  later ones). Each round reproduced a defect with a failing test before fixing it, and changed
+  only findings that had a concrete failure and whose fix could not move a ranking.
+\end{enumerate}
+
+\para{Metrics.} \acc{k} is the share of cases whose labeled root application is among the top
+$k$. Avg@5 is the mean of \acc{1} through \acc{5}. Published baselines are copied from the
+TORAI~\cite{torai} and RCAEval~\cite{rcaeval} tables and cited per row. Agent cost is the list
+price the harness reports.
+
+\para{Hardware.} Unless stated otherwise: Apple silicon, 12 cores, 32\,GiB RAM, with the store on
+an external disk. Several measurements were taken while other lanes shared the machine, and we
+say so where it matters.
+
+% =============================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Store performance}
+\label{sec:store}
+
+\begin{table}[t]
+\centering\small
+\caption{The engine spike: 20,000 applications, 100,000 incidents, about 1\,M events, 3.52\,M
+quads. W1: a filtered join of incidents and events; W2: events in the 10 minutes before an
+incident on its application and dependencies; W3: blast radius. Warm medians in ms. Every engine returned identical sorted rows. The ograph rows are the
+shipped store; the other rows come from the pre-build spike (\texttt{spikes/}). AGE is its hybrid
+variant, with W3 as a SQL recursive query; pure Cypher took 1.09--1.17\,ms on W2 and did not
+finish W3 on the hub, the application with 19,999 dependents. ``Open'' is ms to open the store, or cold start to the first W1 answer for
+the servers.}
+\label{tab:engines}
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & W1 join & W2 before & W3 blast & open \\
+\midrule
+ograph native & 7.7 & \textbf{0.003} & \textbf{15.1} & 3 \\
+ograph SPARQL & 10.2 & 0.16 & 17.8 & 3 \\
+Oxigraph, memory & \textbf{5.7} & 0.10 & 136.6 & reload \\
+Apache AGE & 3.6--5.1 & 0.28--0.33 & 28 & 120--361 \\
+HugeGraph & 6.4--12.5 & 0.80--1.47 & 61--64 & 9,750 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:engines,fig:store} compare the engines. The decisive query is W2, ``events in the ten
+minutes before an incident on its application and dependencies'', the first thing every
+investigation asks. Natively it takes 3\,\textmu s, and at ten times the data (35.2\,M quads) it
+still takes 3\,\textmu s, because the per-application time index answers it. W1 and W3 grow with
+the rows they return. On SPARQL correctness, 41 queries returned identical rows to Oxigraph in
+memory, with 0 mismatches. A property test compared the native paths with explicit SPARQL walks on
+1,000 random stores, including \cmd{--known-at} views, and all 22,548 comparisons agreed. The 1x
+store loads at 278\,K quads/s and compacts to 658\,MiB (196 bytes per quad). Cypher
+variable-length paths on AGE never finished on the hub application, and AGE has open lost-write
+bugs. Several of these comparisons mix spike and shipped builds, so we read them as orders of
+magnitude, not as a benchmark. The W2 gap and AGE's unfinished hub query are large enough to
+survive that caveat, so we did not use a server graph as the engine.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/store_latency.pdf}
+\caption{Warm query latency (log scale) for the three workloads of \cref{tab:engines}. The native
+W2 path is about 50 times faster than SPARQL over the same store and does not grow with history.}
+\label{fig:store}
+\end{figure}
+
+\subsection{Why not a pure knowledge graph}
+\label{sec:purekg}
+
+A tempting alternative puts every metric point, log line and span into RDF so that SPARQL can
+answer everything. We loaded one RCAEval case both ways: 24 minutes of an 11-service system and
+96\,MiB of raw exports (\cref{fig:purekg}). The raw graph holds 3,924,039 quads in 1,088\,MiB. The
+episode graph holds 370 quads in 0.52\,MiB. Asked what happened in the ten minutes before the
+incident, the raw graph returns 279,168 records (5.5\,MiB of text) in 388\,ms. The episode graph
+returns 12 episodes (2.6\,KiB) in 0.07\,ms. The first answer does not fit in a model's context;
+the second does. At 196 to 256 bytes per quad, one day of this small demo would be 64\,GiB as
+raw RDF.
+
+Accuracy also favors episodes. SPARQL 1.1 has no median, MAD, window functions or online
+baseline, so it cannot express the detector of \cref{eq:z}. The strongest ranking we could write in
+SPARQL aggregates, a fixed-window mean shift in units of standard deviation, scores 0.63 \acc{1}
+on the 90 RE2-OB cases, against 0.93 for ograph. That is one baseline, not a bound on all SPARQL
+rankings. The dependency edges still matter: ranking with them ignored cost about
+five points of \acc{1} on an earlier build (\cref{fig:window}b), and investigation memory reaches 0.92 (\cref{sec:similar}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/purekg.pdf}
+\caption{One RCAEval case stored as raw telemetry in RDF versus as ograph episodes (log scale).
+Labels give the ratio.}
+\label{fig:purekg}
+\end{figure}
+
+\subsection{Root-cause accuracy on RCAEval}
+\label{sec:rca}
+
+Each RCAEval case is exported with its label hidden. The incident opens on the entry service 300\,s
+after the injection, as an alert-driven incident would. Besides chain ranking, ograph ships a
+second mode, \emph{propagation}, which scores each application by a weighted sum of its strongest
+episode, its best chain, how far its anomalies spread and their onset (weights 0.4, 0.5, 0.1, 0). ograph is never told the injection time,
+and its detectors use trailing baselines only.
+
+\begin{table}[t]
+\centering\small
+\caption{RE2-OB (Online Boutique, 90 cases), \acc{1} / \acc{3} / Avg@5. Held out: reps 2--3
+(60 cases). Published rows: TORAI~\cite{torai} Table 2, averaged over all 90, not rerun by us. The
+RCAEval README flags the BARO RE2-OB row as possibly copied from the Train Ticket table.}
+\label{tab:re2ob}
+\setlength{\tabcolsep}{2.5pt}\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Method & all 90 & held-out 60 \\
+\midrule
+\textbf{ograph, chains (default)} & \textbf{0.93 / 0.99 / 0.98} & \textbf{0.93 / 0.98 / 0.97} \\
+ograph, propagation ranking & 0.83 / 0.94 / 0.94 & 0.87 / 0.97 / 0.96 \\
+$z$-max, oracle fault time & 0.84 / 0.97 / 0.94 & 0.82 / 0.97 / 0.94 \\
+SPARQL mean shift (raw data) & 0.63 / 0.94 / 0.89 & 0.68 / 0.97 / 0.90 \\
+\midrule
+TORAI (metrics, logs, traces) & 0.83 / 0.95 / 0.93 & \\
+CIRCA (metrics) & 0.67 / 0.89 / 0.85 & \\
+BARO (metrics) & 0.67 / 0.82 / 0.80 & \\
+random & $\approx$0.09 / 0.27 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:re2ob} gives the main result. Chain ranking reaches 0.93 \acc{1}, and the held-out
+repetitions agree with the tuning repetition. The published figures are not a like-for-like
+comparison. They come from TORAI's tables, not from our runs. ograph also reads a dependency
+catalog that those methods do not use, and its defaults were chosen on this suite. By fault
+type, network loss (0.80) and delay (0.87) are the hardest. Of the six misses, three are
+same-second ties decided by name, two have the true service firing after the winner, and one is
+pre-fault noise (\texttt{EVIDENCE.md}, Phase 5). A ranking with the oracle injection time ($z$-max) does worse than ograph's
+chains.
+
+\para{Generalization.} All defaults were chosen on RE2-OB, so a high RE2-OB score could reflect a
+fit to one application. \Cref{fig:suites} scores all nine suites. Sock Shop (RE2-SS, 0.84) is
+level with TORAI. The five suites downloaded after every default was frozen land where the seen
+suites do: RE1-OB 0.83, RE1-SS 0.92, RE3-SS 0.80, RE1-TT 0.62 and RE3-TT 0.67. Train Ticket is
+the clear weakness. Its entry service, \texttt{ts-ui-dashboard}, depends directly on 38 services,
+so dozens of saturated anomalies one hop away tie at a score of 1.000, and the earliest onset,
+often a caller of the faulty service, wins. The wide-entry tie-break of \cref{sec:corr} passed
+its held-out gate (RE2-TT repetitions 2--3 and RE3-TT: 8 newly right, 1 newly wrong, $p=0.039$).
+Over all 90 RE2-TT cases it moved \acc{1} from 0.61 to 0.74, still below TORAI's 0.77, and RE1-TT
+from 0.62 to 0.63. It changed no rank 1 on the 999 cases outside its scope, as its topology rule
+predicted. RE3-TT served as its held-out pool, so after this change only RE1-TT among the Train
+Ticket suites was data the change had not been judged on.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/rcaeval_suites.pdf}
+\caption{Chain ranking on all nine RCAEval suites, with published \acc{1} as horizontal lines across the RE2 bars.
+An asterisk marks the five suites downloaded and scored only after every default was frozen. Train
+Ticket rows: RE2-TT includes the wide-entry tie-break; RE1-TT and RE3-TT are at frozen defaults.}
+\label{fig:suites}
+\end{figure*}
+
+\para{The window and the ablations.} Netflix's 10-minute window fails as soon as an incident opens
+late. When the incident opens 600\,s after the fault, chain ranking falls to 0.11 \acc{1} with a
+10-minute window and stays at 0.79 with 30 minutes (\cref{fig:window}a). This lag study predates
+the end-of-episode proximity rule; a re-implementation of the current ranking in the evaluation script scored about 0.92 at 120,
+600 and 900\,s of lag. Ablations on an earlier build (\cref{fig:window}b) put the dependency edges at about
+five points. Log and trace episodes added a little noise over metrics alone on this dataset. A
+206-point grid of propagation weights tuned on repetition 1 gave no held-out gain, so the shipped
+weights are not fitted to labels.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/window_ablations.pdf}
+\caption{(a) \acc{1} as the incident opens later after the fault, for the shipped 30-minute window and
+Netflix's 10-minute default. (b) Ablations on 90 RE2-OB cases. Bars marked * come from an earlier
+build in propagation mode, the mode the ablation study measured, and are comparable with each
+other, not with the first bar. The axis starts at 0.5.}
+\label{fig:window}
+\end{figure*}
+
+\subsection{Beyond RCAEval: where it fails}
+\label{sec:external}
+
+We exported three more benchmarks with the same label-hiding rules, changed no product code, and
+scored the baseline build (\cref{fig:external}).
+
+\para{ITBench-Lite SRE} (33 scenarios on the OpenTelemetry demo~\cite{otel-demo} under Kubernetes):
+\acc{1} 0.06 and \acc{3} 0.12, about chance (0.05 for 21 services). The protocol is the reason.
+ITBench gives no fault time, so the incident opens at the first alert. In every scenario where the
+root's own warning exists, it starts 7 to 29 minutes \emph{after} that first alert, and the first
+alerts are background. When the incident instead opens at the end of the snapshot, accuracy
+reaches 0.12 / 0.33 (chain) and 0.18 / 0.48 (propagation). Twenty-three scenarios have a root
+that is not a service (a feature-flag ConfigMap, a NetworkPolicy, a quota). Their label is the
+first service on the propagation path, a mapping a service ranker can only approximate.
+
+\para{OpenRCA} (335 failures in three systems, Market split into two clouds): chain \acc{1} is 0.20 on Bank, 0.14 on Telecom
+(0.04 before the wide-entry tie-break), 0.03 on Market cloudbed-1 and 0.10 on cloudbed-2, against a
+uniform guess of 0.02 to 0.06. Rank 1 ties on score in 74\% to 96\% of cases, and the earliest
+onset, which lies well before the failure, wins those ties. Many OpenRCA cases contain other
+failures inside their window (29 of 136 Bank cases, 49 of 78 on cloudbed-2). These numbers are not
+comparable with OpenRCA's published results, which grade LLM agents answering a query.
+
+\para{SREGym} (7 live faults and 2 no-fault runs on Hotel Reservation in a local kind cluster):
+chain \acc{1} 0.43 and \acc{3} 0.57, against a uniform 0.06. Both no-fault runs still rank a cause at
+0.90 confidence. Their roots are \texttt{FailedScheduling} warnings that SREGym's own
+deployment leaves inside the window.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/external.pdf}
+\caption{Chain \acc{1} on external benchmarks, with each system's uniform guess as a black tick. The RCAEval row is shown for scale.}
+\label{fig:external}
+\end{figure}
+
+\para{Confidence is not a probability.} Rank-1 confidence is exactly 1.0 on 220 of 275 tuning and
+held-out cases, right or wrong. Its Brier score~\cite{brier1950} on held-out cases (0.0521) is no better
+than a constant at the dev accuracy (0.0512). We then ran placebos: each case was copied with
+every record from the injection onward removed, and an incident was placed 60 to 420\,s before the
+injection. A chain at or above the default 0.6 threshold appeared at 328 of 360 RCAEval placebo
+moments and 44 of 140 distractor placebo moments (\cref{fig:placebo}a). RCAEval's rate is
+inflated by its short fault-free prefix: two thirds of its placebo roots start just after the
+detectors' warm-up. The documentation now says
+plainly that a confident chain does not show that anything broke. A shipped
+\cmd{fresh\_confidence} field, the best confidence among chains not rooted on chronic background,
+separates fault from no-fault moments slightly better than raw confidence (AUROC 0.961 against
+0.953 pooled; 0.984 against 0.973 on never-seen data; paired bootstrap 2.5th percentile above
+zero). An abstain flag built on it failed its gate: at a cut that flagged 87\% of no-fault
+moments, it also flagged 10\% of correct answers, and the gate allowed 5\%.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/placebo.pdf}
+\caption{(a) Share of moments where rank 1 scores at least 0.6, at real incidents and at placebo
+incidents placed before any fault. (b) AUROC for telling a fault moment from a no-fault moment; the axis starts at 0.93.}
+\label{fig:placebo}
+\end{figure*}
+
+\subsection{Investigation memory}
+\label{sec:similar}
+We put all 90 RE2-OB incidents in one store, accepted each incident's true chain, and queried
+\cmd{similar} for each incident over the incidents before it. The top-1 most similar past
+incident's accepted cause is the true root for 82 of 89 (0.92; 59 of 60 held out), against about
+0.20 by chance (\cref{fig:similar}). Four of the seven misses have no earlier incident with the
+same root at all, so 85 of 89 is the ceiling. Summing strengths in the signature, rather than
+keeping the maximum, fixed 16 of 23 misses. Because each fault repeats three times in RE2-OB, we
+also removed every past incident with the same service and fault: the summed signature still
+scores 79 of 85, against 62 for the maximum, so the gain is not near-duplicate matching. Without
+telemetry, 36 incidents whose titles word a fault differently from its write-up were matched 36 of
+36 through the quoted fault class, against 30 of 36 for lexical matching. The fault-class
+vocabulary was written by someone who knew the six faults, so this shows the mechanism works, not
+how often it would on an unseen organization.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/similar.pdf}
+\caption{Investigation memory on RE2-OB: does the most similar past incident's accepted cause
+name the true root?}
+\label{fig:similar}
+\end{figure}
+
+\subsection{Gateway and model hygiene}
+A gate submits 18 kinds of bad write and 44 good events, including misspelled and suffixed names
+that must still resolve. The result: 0 bad facts committed, every kind quarantined with its
+reason, 44 of 44 good events committed, and a re-submit that writes nothing. A broken-model
+harness returns non-JSON, out-of-vocabulary labels, invented applications, low confidence,
+fabricated quotes and invented operator actions. All were quarantined, dropped or marked degraded,
+and the full audit stayed clean. With the real model, the extraction model (an inexpensive
+\texttt{gpt-6-luna} through \textsf{pi}) named the vendors CardRail and MailRelay as applications,
+and the catalog gate refused to create them.
+
+\begin{table}[t]
+\centering\small
+\caption{What counts as support for a model-proposed dependency. All 9,900 ordered application
+pairs from 90 RCAEval cases; the catalog declares 1,350 (base rate 0.136).}
+\label{tab:confirm}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Support rule & precision & recall \\
+\midrule
+a trace edge only & \textbf{1.000} & 0.200 \\
+co-occurrence within 1\,min, in $\ge$3 minutes & 0.182 & 0.067 \\
+trace edge or co-occurrence $\ge$3 min & 0.453 & 0.251 \\
+trace edge or co-occurrence $\ge$5 min & 0.885 & 0.205 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:confirm} explains why only catalog and trace edges can confirm a model's proposed
+dependency. During an incident every service misbehaves in the same minutes, so co-occurrence is
+barely better than the base rate. On 16 labeled threads the classifier scored 16 of 16 in the
+recorded gate run, and 15, 16 and 15 in three further runs (13 before quote-or-\textsc{unknown}).
+Majority voting across samples or across models did not help, because the remaining miss was
+systematic. With Claude Haiku~5.5 as the extraction model, operator actions from chat (rollback, restart,
+scale, failover, flag, config, deploy)
+passed at precision 1.00 and recall 1.00 on 31 threads, with no action extracted from threads that
+only asked, proposed or planned. Thread categories stayed 48 of 48 with actions on. The recorded
+run with the default extraction model committed no actions at all (precision and recall 0), so
+this result belongs to one model.
+
+\subsection{Log templates: Loghub-2.0}
+ograph keys log events on Drain templates. If a template splits one message kind, one event looks
+like several series; if it merges kinds, different events become one series. On the 14 full
+Loghub-2.0 datasets (50\,M lines), ograph's single-setting Drain scores grouping accuracy (GA) 0.776, its F1 over templates (FGA) 0.759, parsing accuracy (PA)
+0.437 and template-accuracy F1 (FTA) 0.415, against the published per-dataset-tuned Drain's 0.843 / 0.554 / 0.468 /
+0.282 (\cref{fig:loghub}). ograph is lower on GA and PA and higher on FGA and FTA. For a
+correlator the template-level scores matter more, because they measure whether distinct message
+kinds stay apart. The benchmark found three departures from Drain, and each became a candidate
+fix with its own gate. The shipped one (D3) sends a first token that holds a digit to one
+wildcard branch, as Drain does. It cut Thunderbird's templates from 12,936 to 1,542 (ground
+truth 1,241) and HDFS's from 197 to 44 (46), lifted average FGA from 0.622 to 0.759 and FTA from
+0.342 to 0.415, and changed no rank 1 on 1,020 RCAEval and distractor cases. The second (D1)
+stops a masked position from counting as agreement. It fixed OpenStack, where ``Creating image''
+merged with ``Terminating instance'' (GA 0.345 to 0.882). It failed its gate, however: Linux GA
+fell from 0.924 to 0.685, because lines that are mostly variables stopped joining any template.
+D1 was reverted. The third, a mask that swallows a literal key such as
+\texttt{setDiffTotalSteps=}, is a masking heuristic and was left as found.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/loghub.pdf}
+\caption{Loghub-2.0, per dataset: ograph's Drain with one setting (blue) against published Drain
+tuned per dataset (grey)~\cite{loghub2}, with the shipped first-token rule. Proxifier is still
+wrong (GA 0.015), although the rule cut its template count from 1,587 to 12 (truth: 11).}
+\label{fig:loghub}
+\end{figure*}
+
+\subsection{Code through ogrep}
+Seven ogrep features connect incidents to code. They were measured on the OpenTelemetry demo
+repository (34 services, 2,493 commits, 88 log statements in 12 languages), with synthetic
+incidents built from real statements and commits so that the answer is known. A burst of a real
+log message located the right file for 84 of 88 (exact line for 83). A stack trace named the exact
+line for 86 of 88, and for 88 of 88 after ogrep learned C\# frames. With no telemetry at all, the
+dependency-and-commit fallback named the cause first for 34 of 40 and in the top three for 40 of
+40. A deliberate distractor, an unrelated real commit four minutes before the incident, never
+rooted the top chain in 40 trials. A 0.9 prior for commits that touch the file a log line comes
+from never changed which application ranked first in 24 cases, so it was removed.
+
+\Cref{tab:ogrep} adds ogrep's own measurements of the parts ograph relies on. The tasks are
+mined from commit history: the description is a commit subject, and the answer is a file that
+commit changed. We did not re-run these for this paper.
+
+\begin{table}[t]
+\centering\small
+\caption{ogrep's rankers on tasks mined from repository history (ogrep's evaluation scripts,
+\texttt{scripts/eval/}). llama.cpp was not used for tuning. ``Baseline'' is the comparison
+ogrep reports for each row. The ``unsure'' threshold was set on django only.}
+\label{tab:ogrep}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}X ccc@{}}
+\toprule
+Measure (ogrep / baseline) & django & rust & llama.cpp \\
+\midrule
+\cmd{--about}, first file right (vs \cmd{--rank} on one identifier) & .68 / .58 & .67 / .58 & .72 / .50 \\
+\cmd{--about} \emph{confident}: share, first right & .72, .78 & .68, .79 & .71, .79 \\
+\cmd{--about} \emph{unsure}: first right, top 5 & .41, .85 & .41, .77 & .55, .92 \\
+\cmd{--cards} at 1,000 tokens shows a changed function (vs 8 lines/file) & .68 / .38 & .67 / .50 & .74 / .46 \\
+\cmd{--template-to-code}, right file (vs longest constant run) & .967 / .840 & --- & .893 / .707 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On the OpenTelemetry demo, \cmd{--template-to-code} found the writing file for 96.9\% of 127
+lines against 79.5\% for the longest constant run. On 30 incidents injected into the same
+repository, \cmd{--suspects} ranked the root cause first in 67\% and in the top three in all,
+against 27\% and 57\% when ranking by shared dependency alone.
+
+\subsection{Agents with the graph}
+\label{sec:agents}
+\Cref{fig:agents}a shows our first agent study (\texttt{gpt-5.6-terra} through \textsf{pi}; one run
+per case on a 30-case RCAEval sample, cut short by a usage limit). An agent with ograph's MCP tools
+scored 0.69, an agent with the skill and a shell 0.60, and an agent reading the raw files 0.86. The
+tools' own rank 1 scored 0.97. Every time the tool-using agents departed from rank 1 they were
+wrong (0 of 18). Fourteen of their 18 wrong answers named \texttt{redis}, whose disk series is flat
+zero with steps: its first episode saturates at strength 1.0, it is the earliest strong event, and
+it sits upstream of the true root. The ranking discounts it; the agents did not. What ograph bought
+was cost: the MCP agent used a tenth of the raw agent's tokens (22.6\,K against 225.4\,K) and under
+a third of its time.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/agents.pdf}
+\caption{(a) First agent study: agents with ograph's tools did worse than the ranking they were
+handed, at a tenth of the raw-files agent's tokens. (b) Two shipped fixes, measured on held-out
+data with Claude Haiku~5.5 through MCP: marking chronic background, and one paragraph saying when to
+leave rank 1. The dashed line is the ranking itself.}
+\label{fig:agents}
+\end{figure*}
+
+Two changes, each gated on held-out data with Claude Haiku~5.5, turned this around
+(\cref{fig:agents}b). \emph{Chronic marks} took the MCP agent from 56/165 to 127/165 runs right on
+55 held-out RCAEval cases (36 better, 2 worse, $p<10^{-4}$), and the skill agent from 0.63 to 0.92 (on the held-out cases plus five misses).
+Wrong answers naming a chronic application fell from 101 of 121 to 15 of 50. \emph{Rank-1 guidance}, one
+paragraph that says to report rank 1 unless a fact the ranking does not use contradicts it, and
+lists what is \emph{not} such a fact (an earlier or stronger event, a chronic event, a lone metric
+anomaly), took held-out accuracy, pooled over the 60 RCAEval and 150 distractor cases with two runs each, from 0.798 to 0.914 (37 better, 5 worse,
+$p=4.4\times10^{-7}$). That is still below rank 1 itself (0.948). A no-tools ``bundle'' arm that
+pastes \cmd{chains} and \cmd{before} into one prompt did not beat the tool loop (better on 2, worse
+on 7). So the remaining errors come from deciding when to leave rank 1, not from the tool loop.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/distractors.pdf}
+\caption{The generated distractor suite (35 incidents, 7 per planted distractor type; Haiku, 3
+runs, before the chronic mark). The sparse and chronic lures fool the MCP agent; the ranking itself is
+weakest on deploy and sparse (0.57).}
+\label{fig:distractors}
+\end{figure}
+
+\para{A distractor suite.} RCAEval has only five root services per system, so a fix tuned on it can
+overfit. We wrote a generator for incidents with one planted root and one planted distractor of five
+types (\cref{fig:distractors}): a chronic noisy upstream series, a deploy on a healthy service, a
+downstream alert that fires first, a sparse series that saturates severity, and precedents with
+another root. The \emph{explains} rule was first tested on a held-out seed (3 better, 0 worse,
+$p=0.25$, not significant) and shipped off. On a fresh 150-case suite, generated after its gate was
+written, it took rank 1 from 114 to 143 (29 better, 0 worse, $p=3.7\times10^{-9}$), with RCAEval rank
+1 identical on all 90 cases, and it was turned on. A \cmd{sparse} mark that fixed the planted sparse
+lure for both agent arms was dropped, because the skill arm lost on real data (13 worse, 2 better,
+$p=0.007$).
+
+% =============================================================================================
+\section{What did not work}
+\label{sec:negative}
+
+\Cref{fig:timeline}b tallies the 58 recorded decisions: 32 changes shipped on by default, 4 shipped off
+behind a setting, and 22 were dropped or reverted. Appendix~\ref{app:gates} lists all of them.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/timeline.pdf}
+\caption{(a) Commits per day (398 in all; 358 co-authored with Claude Opus~5.5 and 26 with
+Fable~5.2). (b) Outcomes of the 58 recorded decisions, tallied in Appendix~\ref{app:gates}.}
+\label{fig:timeline}
+\end{figure*}
+
+\begin{itemize}
+\item \textbf{Co-occurrence is not evidence of a dependency} (\cref{tab:confirm}): 0.18 precision
+  against a 0.14 base rate.
+\item \textbf{Models should not read runbooks for aliases.} With a quote check, a model still
+  added the false alias \texttt{ledger-db}\,$\to$\,\texttt{postgres} and found no true alias that
+  plain ``also known as'' patterns had missed. The deterministic rule found 3 of 3 aliases and
+  committed 0 of 6 decoys.
+\item \textbf{Voting does not fix systematic errors.} Three samples with a majority vote, and two
+  models with two samples each, cost a correct label and did not prevent a wrong one.
+\item \textbf{Past rejections are poor ranking evidence.} On RCAEval, most roots that matched an
+  earlier rejection were in fact the true cause, because an (application, signal) pair is too
+  coarse. \cmd{similar} reports rejections; ranking ignores them.
+\item \textbf{A leak can look like a gain.} Adding accepted causes to the stated signature raised
+  similar-incident accuracy from 0.92 to 0.94. The gain came from the query's own verdict, and the
+  change was reverted.
+\item \textbf{Tie-breaks do not transfer.} ``Latest onset'' won on OpenRCA's held data (11 better,
+  2 worse) and lost on 7 of 11 RCAEval and distractor suites. In cascades the fault starts first;
+  in OpenRCA, background starts first. One fixed order cannot serve both regimes. ``Caller below
+  callee'' helped Train Ticket and broke two Online Boutique network faults; in one, the callee went
+  anomalous 282\,s after the caller.
+\item \textbf{Usage limits shaped the record.} Several model-dependent gates ended as ``not
+  measured'' when the subscription hit its quota. We kept those features off rather than
+  extrapolating from partial runs.
+\end{itemize}
+
+% =============================================================================================
+\section{Discussion and limitations}
+\label{sec:discussion}
+
+\para{What the graph is for.} Beyond the ranking, the graph gives four things.
+Provenance answers ``why do you think that'' with a file and line. The gateway means an agent reads only facts
+that passed the same checks. Verdicts carry one engineer's judgment to the next incident: on
+RE2-OB, with the true cause accepted for every earlier incident and each fault repeated three
+times, the most similar past incident named the right root 92\% of the time. Counterfactual attribution answers ``why did the answer change since
+Tuesday''. Ranking accuracy is necessary, but on its own it is the part most easily replaced by a
+newer method.
+
+\para{Agents need the ranker's priors in the tool output.} The agent results argue against handing
+an LLM ``all the evidence'' and expecting it to beat a ranker whose priors were tuned on the data. The ranker had already
+discounted saturated sparse series; the agent re-derived the naive answer from the raw events in
+\cmd{before}. The two changes that worked both moved the ranker's knowledge into what the agent
+reads: a mark on the event and a rule about when to depart.
+
+\para{Threats to validity.}
+\begin{itemize}
+\item \emph{Benchmark realism.} RCAEval injects single faults into small systems with clean
+  telemetry, and RE2-OB has only five root services. The external benchmarks show how quickly
+  accuracy falls when incidents open before the fault or roots are not services.
+\item \emph{No real incidents.} No organization's own incidents were used; every result comes
+  from public benchmarks or generated suites.
+\item \emph{Baselines not rerun.} Published figures are copied from their papers. We did not
+  rerun a published method, such as BARO, under our protocol (incident 300\,s after injection,
+  no fault time given), so the 0.93 against 0.83 comparison is indicative only.
+\item \emph{Author-written data.} The demo, the thread labels, the distractor generator and the
+  competency questions were written by the author of the code. We treat them as smoke tests and
+  rely on public benchmarks for claims.
+\item \emph{Seen data.} By the end, every RCAEval suite had been read by some lane. The
+  fresh-suite protocol held for the late tie-break lanes, but later merges were checked only for
+  regression on data that was no longer unseen.
+\item \emph{One-run agent results.} Several agent arms ran one or two times per case on one model.
+  Sign tests account for pairing but not for run-to-run variance.
+\item \emph{Single machine.} Timings come from one Apple-silicon machine, often shared with other
+  work. Windows is covered by CI tests, not by measurement.
+\item \emph{Scale.} The store was measured to 35\,M quads. Netflix's QuipuDB is distributed; ograph
+  is one store per team, with \cmd{serve} for sharing.
+\end{itemize}
+
+\para{AI assistance.} The code, evaluation scripts and documentation were written by AI coding
+agents under the author's direction, and this paper's draft was prepared with the same assistance
+and reviewed by a separate model acting as a referee. The author chose the problem, set the
+methodology and gates, decided what shipped, and is responsible for every claim. Every number in
+this paper comes from the repository's record: \texttt{docs/EVIDENCE.md} and the files under
+\texttt{docs/evidence/}, with the store-design measurements in \texttt{docs/PLAN.md} and the
+spike READMEs under \texttt{spikes/}, and the review rounds in the git history.
+
+% =============================================================================================
+\section{Open problems and promising directions}
+\label{sec:future}
+
+Each direction below starts from a measured failure in this paper and names the gate that would
+judge it.
+
+\para{Saying that nothing broke.} A confident chain appears at 91\% of RCAEval placebo moments
+(\cref{fig:placebo}). \cmd{fresh\_confidence} separates fault from no-fault moments well (AUROC
+0.96), but a fixed cut could not flag no-fault moments without flagging 10\% of right answers.
+Conformal prediction~\cite{conformal} calibrated on an organization's own accepted and rejected
+verdicts would give a stated false-alarm rate instead of a hand-picked cut, under an
+exchangeability assumption that incident streams may violate. The gate is the placebo protocol
+of \cref{sec:external}, scored on an organization the calibration never saw.
+
+\para{Learning the onset regime.} No single tie-break serves both regimes we measured. In
+cascades the fault starts first; in OpenRCA, background starts first. \cmd{replay} already
+reports which verdicts a configuration would contradict, which makes it an offline policy
+evaluator over an organization's own history. Choosing the tie-break per organization from verdicts is
+cheap to try. It must be checked for the leak we found in \cref{sec:negative}, where a query's
+own verdict inflated similar-incident accuracy.
+
+\para{Roots that are not services.} In ITBench, 23 of 33 roots are a ConfigMap, a
+NetworkPolicy or a quota. ogrep already reads the manifests that declare these objects, and
+ograph already stores configuration values in effect. Making Kubernetes objects and
+configuration keys first-class candidates, with dated edges to the workloads they govern, would
+let a chain end at the object that changed rather than at the first service it hurt.
+
+\para{Ranking over time, not at one moment.} Incidents open at the first alert, often before
+the root's own signal (\cref{sec:external}). \acc{1} at one opening time therefore understates
+or overstates a ranker. A better measure is the time from opening until rank 1 is right and
+stays right. \cmd{chains --since} already attributes each change of rank to a source file.
+
+\para{Code as evidence.} A flat prior for commits that touch a log line's file changed nothing,
+and was removed. A narrower link is now possible: a deployment's changed files (from
+\cmd{--timeline A --since v1 --until v2}) contain the file that writes a log template that started after the
+deployment (from \cmd{--template-to-code}). As a known pair, that link would need to pass the
+deploy-distractor suite, where a deployment on a healthy service must not root the chain.
+
+\para{Agents that know when to leave rank 1.} Rank-1 guidance raised the agent from 0.80 to
+0.91, still below the ranking's 0.95. Agents could be given the counterfactual tool, ranking
+with one source file removed, and scored on whether their departures from rank 1 are right more
+often than wrong. Verdicts are a natural source of labels for that score.
+
+\para{Federation.} ograph is one store per team. Netflix's QuipuDB is distributed. SPARQL 1.1
+federation across team stores is one route, but it would need building: \cmd{serve} speaks
+JSON-RPC, not the SPARQL protocol, and the evaluator does not handle \texttt{SERVICE}. Term
+dictionaries are local to a store, so terms would cross as IRIs, and the open question is
+whether the 3\,\textmu s \cmd{before} path survives a network hop.
+
+\para{A benchmark for the whole loop.} No public benchmark combines multi-source telemetry,
+chat, deployments, verdict history and no-fault controls. We propose that RCA benchmarks report
+results at several opening times, include placebo moments, keep labels out of paths, and report
+the AUROC of confidence alongside accuracy. Our exporters and placebo generator are a starting
+point.
+
+\para{Templates that stay apart.} The masked-position fix repaired OpenStack and broke Linux,
+because lines that are mostly variables stopped joining any template. A rule that counts masked
+agreement only when enough literal words also agree might keep both. It would be judged first on
+Loghub's per-dataset grouping accuracy and then, because it can move rankings, on the held-out
+RCAEval and distractor suites.
+
+% =============================================================================================
+\section{Conclusion}
+ograph shows that the ontology-driven observability design described by Netflix can be built as
+one small binary and measured in public. Its root-cause chains reach 0.93 top-1 on RCAEval's
+multi-source Online Boutique suite and 0.80 to 0.92 on unseen Online Boutique and Sock Shop
+suites. The same evaluation shows the limits: near-chance results when incidents open before
+their root's own signal, ties in which the earliest onset wins, and confident chains when nothing broke. We
+take two lessons from this project, offered as experience rather than as tested claims. Store
+episodes with pointers, not raw telemetry. And when much of the code is written by agents, fix the
+gate before the result is known, and keep the gates that fail.
+
+\para{Availability.} Code, data exporters, evaluation scripts and every raw evaluation output are
+MIT-licensed at \url{https://github.com/eusthace811/ograph} (version 0.5.0). Plain-language and
+internals explainers are at \url{https://eusthace811.github.io/ograph/}.
+
+\small
+\bibliographystyle{plain}
+\bibliography{refs}
+
+% =============================================================================================
+\clearpage
+\onecolumn
+\appendix
+\section{Every recorded decision}
+\label{app:gates}
+\footnotesize
+Each row is a lane or arm with a stated pass condition and a recorded outcome. Rows marked
+$^\ddagger$ were decided in Phases 1 to 11, before the work moved to lanes. ``On'' means shipped
+and enabled by default; ``opt-in'' means shipped behind a setting that defaults to off;
+``dropped'' means removed or never built. Evidence files are under \texttt{docs/evidence/}.
+
+\renewcommand{\arraystretch}{1.0}
+\setlength{\tabcolsep}{3.5pt}
+\noindent\scriptsize
+\begin{tabular}{@{}p{0.45cm}p{6.1cm}p{1.15cm}p{9.3cm}@{}}
+\toprule
+\# & Change & Outcome & Deciding evidence \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Shipped on by default (32)}}\\
+1$^\ddagger$ & Validation gateway with quarantine & on & 18 bad-write kinds, 0 committed; 44/44 good events (\texttt{gateway.txt}) \\
+2$^\ddagger$ & SHACL Core on focus nodes & on & W3C core suite 98/98 (\texttt{shacl-core.txt}) \\
+3$^\ddagger$ & Model edge needs catalog or trace edge & on & unbacked model edges quarantined 3/3 (\texttt{confirm.txt}) \\
+4$^\ddagger$ & Undeclared SPARQL names are errors & on & 0 false rejections over all stored terms (\texttt{pi-contract.txt}) \\
+5$^\ddagger$ & Ontology coverage against questions & on & held-out set B: 6/6 covered, 4/4 gaps (\texttt{coverage-heldout-b.txt}) \\
+6$^\ddagger$ & Aliases only from explicit phrases & on & 3/3 aliases, 0/6 decoys (\texttt{alias.txt}) \\
+7$^\ddagger$ & Quote or \textsc{unknown} for model labels & on & 13/16 $\to$ 16/16 recorded; 15, 16, 15 in reruns (\texttt{llm-gate.txt}) \\
+8$^\ddagger$ & Code via ogrep (seven features) & on & right file 84/88, exact stack line 86/88 (\texttt{code.txt}) \\
+9$^\ddagger$ & Inferred calls from manifests & on & manifests-only catalog 0.32 $\to$ 0.93 \acc{1} (\texttt{catalog.txt}) \\
+10$^\ddagger$ & \textsc{log\_new} first lines & on & 88/88 synthetic, 0/128 controls; no ranking change (\texttt{log-new.txt}) \\
+11 & Per-link scores, weakest link & on & 2,454 chains recomputed, max error $10^{-16}$ (\texttt{chain-scores.txt}) \\
+12 & Verdict history and \cmd{replay} & on & replay matched the grid at 207/207 points, 0/18,630 (\texttt{replay-grid.txt}) \\
+13 & Ontology time order, diff, lint & on & diff predicted re-harvest 14/14 (\texttt{ontology\_diff.txt}) \\
+14 & Incident field conflicts quarantined & on & decoy fixture: true cause restored under policy (\texttt{incident-conflicts.txt}) \\
+15 & Stated signatures and rank fusion & on & 36/36 without telemetry with \cmd{classify} (\texttt{similar-writeups.txt}) \\
+16 & Lab timeline and neighbourhood & on & every event and link drawn once, 0 failures (\texttt{lab-check.txt}) \\
+17 & \cmd{resolve}, \cmd{cite-check}, hook, MCP resources & on & resolve precision 1.000, recall 0.971; cite-check 44/44 (\texttt{resolve.txt}) \\
+18 & Recording-time history (\cmd{--known-at}) & on & 90/90 past rankings reproduced (\texttt{known-at.txt}) \\
+19 & \cmd{chains --since} attribution & on & 30/30 moved steps named, 0/36 false (\texttt{chain-delta.txt}) \\
+20 & \cmd{uses} & on & precision and recall 1.000 on facts, chains, verdicts (\texttt{uses.txt}) \\
+21 & Dated dependencies & on & 10/10 checks; 1.3--1.9\,s per harvest (\texttt{edge-dates-gate.txt}) \\
+22 & Operator actions from chat & on & Haiku: precision 1.00, recall 1.00; categories 48/48 (\texttt{actions-default.txt}) \\
+23 & \cmd{chronic} mark & on & MCP agent 0.34 $\to$ 0.77, $p<10^{-4}$ (\texttt{chronic-signals.txt}) \\
+24 & \emph{explains} rule (\cmd{own\_degradation}) & on & 114 $\to$ 143/150, 29--0, $p=3.7\times10^{-9}$ (\texttt{deploy-ranking-power.txt}) \\
+25 & Rank-1 guidance paragraph & on & 0.798 $\to$ 0.914, $p=4.4\times10^{-7}$ (\texttt{rank1-guidance.txt}) \\
+26 & Wide-entry magnitude and call gap & on & held 8--1, $p=0.039$; RE2-TT 0.61 $\to$ 0.74 (\texttt{precision/gateway.txt}) \\
+27 & \cmd{fresh\_confidence} field & on & AUROC 0.961 vs 0.953, bootstrap $>0$ (\texttt{precision/ties.txt}) \\
+28 & Recurrence, blast by observation, dated owners & on & 0 differences on 920 cases (\texttt{precision/graph-history.txt}) \\
+29 & Prometheus alerts, runbooks, rollback target & on & recall 1.000; 0 wrong versions (\texttt{precision/alerts-remediation.txt}) \\
+30 & Config values in effect & on & 0 differences on 185 incidents (\texttt{precision/config-abstain.txt}) \\
+31 & OTLP/JSON input & on & 90 cases, 0 ranking differences (\texttt{merged-14/otlp-*.txt}) \\
+32 & Crash-safe store creation & on & 200 kills, 0 corrupt stores (\texttt{robustness.txt}) \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Shipped off by default (4)}}\\
+33 & Precedent weight from accepted causes & opt-in & held 0.933 $\to$ 1.000, but few repeats in real organizations (\texttt{precedent.txt}) \\
+34 & Catalog names in the chat prompt (\cmd{known\_apps}) & opt-in & recall 0.86 $\to$ 0.98, precision 0.977 $\to$ 0.938: FAIL (\texttt{catalog-slice.txt}) \\
+35 & Tie-break \cmd{latest} & opt-in & OpenRCA held 11--2, but worse on 7/11 suites (\texttt{precision/ties.txt}) \\
+36 & \cmd{against} items on chains & opt-in & Fisher $p=2.3\times10^{-28}$, but agents worse 6--2 (\texttt{precision/against.txt}) \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Dropped or reverted (22)}}\\
+37$^\ddagger$ & Co-occurrence as dependency support & dropped & precision 0.18 vs base 0.14 (\texttt{confirm.txt}) \\
+38$^\ddagger$ & Model reads runbooks for aliases & dropped & 1 false alias, 0 new true ones (\texttt{alias.txt}) \\
+39$^\ddagger$ & Majority / cross-model voting & dropped & 15/16 at 3--4$\times$ the calls (\texttt{llm-gate.txt}) \\
+40$^\ddagger$ & Quote-the-comment coverage prompt & dropped & stricter, not more accurate; 23\,s vs 15\,s (\texttt{coverage.txt}) \\
+41$^\ddagger$ & ``Callee explains caller'' penalty, raw-$z$ tie-break & dropped & worse on held-out reps (\texttt{EVIDENCE.md}, phase 5) \\
+42$^\ddagger$ & Propagation weight grid (206 points) & dropped & best tuning points 0.72--0.77 held vs 0.87 shipped (\texttt{replay-grid.txt}) \\
+43$^\ddagger$ & Commit-to-file 0.9 prior & dropped & no rank-1 change in 24 cases (\texttt{code.txt}) \\
+44 & Rejections lower a root's score & dropped & rep 1 picks weight 0; 0.02 already breaks a case (\texttt{ruled-out.txt}) \\
+45 & Accepted causes in the stated signature & dropped & 0.94 gain was a leak (\texttt{similar-writeups.txt}) \\
+46 & Lab replay control & dropped & dropped on review, no measurement: hides events on a page read after the fact (lane D) \\
+47 & Ambiguous-name tie-break from context & dropped & 0 ties in every corpus (\texttt{ambiguous-census.txt}) \\
+48 & First rank-1 guidance & reverted & gate not measured (usage limit) (\texttt{agent-rca-guidance.txt}) \\
+49 & \cmd{sparse} mark & dropped & skill arm 13 worse, 2 better, $p=0.007$ (\texttt{sparse-signals.txt}) \\
+50 & Rank-1 margin field & dropped & covers 12\% of held cases, needed 50\% (\texttt{chain-calibration.txt}) \\
+51 & No-tools bundle arm & dropped & better 2, worse 7 vs MCP (\texttt{bundle-arm.txt}) \\
+52 & Caller ranks below tied callee & reverted & held 6--1, $p=0.125$; RE2-OB 2 lost (\texttt{tt-ranking.txt}) \\
+53 & IDF weighting in \cmd{similar} & dropped & held 57/60, overall 80/89 (\texttt{similar-idf.txt}) \\
+54 & Unscoped magnitude tie-break (arm A) & dropped & distractors 0 right, 3 wrong at dev (\texttt{precision.txt}) \\
+55 & Trace-spectrum tie-break (arm C) & dropped & failed held-out rule (\texttt{precision.txt}) \\
+56 & Kubernetes warning events source & reverted & held 1 newly right, needed 3 (\texttt{precision/k8s-events.txt}) \\
+57 & Abstain flag (\cmd{inconclusive}) & dropped & flags 10\% of right answers, limit 5\% (\texttt{precision/config-abstain.txt}) \\
+58 & Five opt-in settings ``good at nothing'' & dropped & removed by the prune lane, $-$714 lines (\texttt{precision/prune.txt}) \\
+\bottomrule
+\end{tabular}
+
+\end{document}

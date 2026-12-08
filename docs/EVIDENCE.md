@@ -1,6 +1,6 @@
 # ograph: evidence per phase
 
-Every number here comes from a script or binary in this repository, and its raw output is in `docs/evidence/`. `scripts/eval/run_all.sh` reruns every gate. It does not regenerate the one-off studies (`rcaeval-lag.txt`, `rcaeval-grid.txt`, `agent-run.txt`), the 10x store run, or the repeated uncached model runs of `scripts/eval/repeat_gates.py`; each section names its command.
+Every number here comes from a script or binary in this repository, and its raw output is in `docs/evidence/`. The paper ([`ograph-paper.pdf`](ograph-paper.pdf)) cites these files by name. `scripts/eval/run_all.sh` reruns every gate. It does not regenerate the one-off studies (`rcaeval-lag.txt`, `rcaeval-grid.txt`, `agent-run.txt`), the 10x store run, or the repeated uncached model runs of `scripts/eval/repeat_gates.py`; each section names its command.
 
 Machine: Apple silicon with 12 cores and 32 GiB of RAM. The store is on an external disk. Measured on 2026-11-22 and 23.
 
