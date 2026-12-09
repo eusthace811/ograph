@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use ograph, please cite the paper."
+title: ograph
+authors:
+  - family-names: Suarez
+    given-names: Juan
+repository-code: "https://github.com/eusthace811/ograph"
+license: MIT
+preferred-citation:
+  type: article
+  title: "Episodes, Not Telemetry: An Open-Source Observability Knowledge Graph for Root-Cause Analysis, and Where It Fails"
+  authors:
+    - family-names: Suarez
+      given-names: Juan
+  year: 2026
+  publisher:
+    name: Zenodo
+  doi: 10.5281/zenodo.25025793
+  url: "https://doi.org/10.5281/zenodo.25025793"

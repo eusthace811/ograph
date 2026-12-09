@@ -2,7 +2,18 @@
 
 *Episodes, Not Telemetry: An Open-Source Observability Knowledge Graph for Root-Cause Analysis, and Where It Fails.*
 
-The built PDF is [`docs/ograph-paper.pdf`](../docs/ograph-paper.pdf).
+The built PDF is [`docs/ograph-paper.pdf`](../docs/ograph-paper.pdf). It is archived on Zenodo as [doi:10.5281/zenodo.25025793](https://doi.org/10.5281/zenodo.25025793); cite it as
+
+```bibtex
+@misc{suarez2026episodes,
+  author    = {Suarez, Juan},
+  title     = {Episodes, Not Telemetry: An Open-Source Observability Knowledge Graph for Root-Cause Analysis, and Where It Fails},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25025793},
+  url       = {https://doi.org/10.5281/zenodo.25025793}
+}
+```
 
 Build it with [tectonic](https://tectonic-typesetting.github.io/) or pdflatex and bibtex:
 

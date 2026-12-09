@@ -8,7 +8,7 @@ ograph builds an ontology-driven observability knowledge graph and queries it fr
 - **Questions.** It answers four investigation questions on native indexes.
 - **SPARQL and agents.** Everything else is SPARQL, available to people and to agents through pi or MCP.
 
-New here? Start with [`docs/GUIDE.md`](docs/GUIDE.md). For a plain-language tour with diagrams, read [ograph, explained](https://eusthace811.github.io/ograph/). For how it works inside, read [ograph internals](https://eusthace811.github.io/ograph/ograph-internals.html). For the design, the benchmarks and what failed, read the paper, [*Episodes, Not Telemetry: An Open-Source Observability Knowledge Graph for Root-Cause Analysis, and Where It Fails*](https://eusthace811.github.io/ograph/ograph-paper.pdf) (source in [`paper/`](paper/)). Agents use the skill in [`skills/ograph/`](skills/ograph/SKILL.md).
+New here? Start with [`docs/GUIDE.md`](docs/GUIDE.md). For a plain-language tour with diagrams, read [ograph, explained](https://eusthace811.github.io/ograph/). For how it works inside, read [ograph internals](https://eusthace811.github.io/ograph/ograph-internals.html). For the design, the benchmarks and what failed, read the paper, [*Episodes, Not Telemetry: An Open-Source Observability Knowledge Graph for Root-Cause Analysis, and Where It Fails*](https://eusthace811.github.io/ograph/ograph-paper.pdf) (DOI [10.5281/zenodo.25025793](https://doi.org/10.5281/zenodo.25025793), source in [`paper/`](paper/)). Agents use the skill in [`skills/ograph/`](skills/ograph/SKILL.md).
 
 Install a prebuilt release on Linux, macOS or Windows (Git Bash). It also installs `ogrep` 0.3+, which ograph needs on `PATH`:
 
