@@ -66,10 +66,15 @@ impl Record {
 
 /// The series directory of a window file: its path without the day directory and the file name
 /// (`signals/<kind>/<source>/<dataset>/<env>/<service>`). Each column is one series within it.
+/// An incident-triggered pull (`.../<service>/incidents/<incident-id>/<file>`) is a series of its
+/// own, so it neither continues the scheduled windows nor another incident's pull.
 pub fn series(path: &str) -> &str {
-    let mut parts = path.rsplitn(3, '/');
-    let (_, _, rest) = (parts.next(), parts.next(), parts.next());
-    rest.unwrap_or_else(|| path.rsplit_once('/').map_or("", |(d, _)| d))
+    let dir = path.rsplit_once('/').map_or("", |(d, _)| d);
+    match dir.rsplit_once('/') {
+        Some((above, _)) if above.ends_with("/incidents") || above == "incidents" => dir,
+        Some((above, _)) => above,
+        None => dir,
+    }
 }
 
 /// Runs the metric windows `todo` in series and time order, from and into `records` (which must
@@ -218,5 +223,6 @@ mod tests {
     fn a_series_is_the_directory_above_the_day() {
         assert_eq!(super::series("signals/metrics/prom/m/prod-uk/pay/2026-12-10/0900-0915.csv"), "signals/metrics/prom/m/prod-uk/pay");
         assert_eq!(super::series("w/0900.csv"), "w");
+        assert_eq!(super::series("signals/metrics/prom/prod-uk/pay/incidents/INC-7/0850-0915.csv"), "signals/metrics/prom/prod-uk/pay/incidents/INC-7");
     }
 }
