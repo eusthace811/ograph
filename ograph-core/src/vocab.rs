@@ -61,6 +61,7 @@ ns!(evt, "https://ograph.dev/evt#", {
     VALUE = "value",
     COUNT = "count",
     UNTIL = "until",
+    DETECTOR_VERSION = "detectorVersion",
     NEWS_ITEM = "NewsItem",
     MENTIONS = "mentions",
     COMMIT = "Commit",

@@ -114,9 +114,9 @@ impl Generation {
         Self::parse(&text).map_err(|e| e.context(path.display().to_string()))
     }
 
-    /// Every path the generation changed or deleted.
+    /// Every path the generation changed, deleted or gave a window.
     pub fn touched(&self) -> impl Iterator<Item = &str> {
-        self.changed.iter().map(String::as_str).chain(self.deleted.iter().map(|d| d.path.as_str()))
+        self.changed.iter().map(String::as_str).chain(self.deleted.iter().map(|d| d.path.as_str())).chain(self.windows.iter().map(|w| w.path.as_str()))
     }
 }
 
@@ -141,7 +141,7 @@ mod tests {
         assert_eq!(g.deleted[0].reason, Reason::Expired);
         assert_eq!(g.windows[0].window_to - g.windows[0].window_from, 15 * 60_000);
         assert_eq!(g.coverage[0].completeness, Completeness::Complete);
-        assert_eq!(g.touched().count(), 2);
+        assert_eq!(g.touched().count(), 3);
     }
 
     #[test]

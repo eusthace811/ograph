@@ -15,7 +15,7 @@ use crate::term;
 use crate::vocab::{self, RDF_TYPE, corr, evt, inc, rca};
 use oxrdf::NamedNode;
 use serde::Deserialize;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Deserialize, Default)]
@@ -377,15 +377,37 @@ impl Workspace {
         let mut out = Vec::new();
         let mut catalog = None;
         let mut apps = Vec::new();
+        let mut windows = self.window_records(scope, &ran)?;
+        let mut stored: Vec<(String, String)> = Vec::new();
+        let mut window_batches = Vec::new();
+        if let Scope::Generation(g) = scope {
+            let metric_dirs: Vec<String> = ran.iter().filter(|s| matches!(s, Source::Metrics { .. })).map(|s| self.source_dir(s)).collect();
+            let todo: Vec<&generation::Window> = g.windows.iter().filter(|w| metric_dirs.iter().any(|d| generation::under(&w.path, d))).collect();
+            let (batches, changed) = enrich::windows::harvest_metrics(&self.root, &self.config.detect, &todo, &mut windows);
+            window_batches = batches;
+            let log_dirs: Vec<String> = ran.iter().filter(|s| matches!(s, Source::Logs { .. })).map(|s| self.source_dir(s)).collect();
+            for w in g.windows.iter().filter(|w| log_dirs.iter().any(|d| generation::under(&w.path, d))) {
+                windows.insert(w.path.clone(), enrich::windows::log_record(w));
+            }
+            let logs: BTreeSet<&str> = g.windows.iter().map(|w| w.path.as_str()).filter(|p| log_dirs.iter().any(|d| generation::under(p, d))).collect();
+            for (p, r) in &windows {
+                if changed.contains(p) || logs.contains(p.as_str()) {
+                    stored.push((p.clone(), serde_json::to_string(r)?));
+                }
+            }
+        }
         // The sources that name applications commit first, so the enrichers after them read the
         // catalog this harvest leaves, and one harvest asks the model what two would.
         for naming in [true, false] {
             if !naming {
                 apps = gateway::applications(&self.store.snapshot()?)?;
             }
-            let ctx = Ctx { root: &self.root, detect: &self.config.detect, llm: llm.as_ref(), ontology: &self.ontology, code: &code, merge: &self.config.incidents.merge, apps: &apps };
+            let ctx = Ctx { root: &self.root, detect: &self.config.detect, llm: llm.as_ref(), ontology: &self.ontology, code: &code, merge: &self.config.incidents.merge, apps: &apps, windows: &windows };
             let layer: Vec<&Source> = ran.iter().copied().filter(|s| gateway::NAMING_SOURCES.contains(&s.name()) == naming).collect();
             let mut batches = self.enrich(&layer, &graphs, &ctx, scope)?;
+            if !naming {
+                batches.append(&mut window_batches);
+            }
             if let Scope::Generation(g) = scope {
                 for b in &mut batches {
                     let differ: Vec<String> = b.hashes.iter().filter_map(|(p, h)| g.sha256.get(p).filter(|&s| s != h).map(|s| format!("{p}: its bytes have sha256 {h}, not the {s} generation {} states", g.generation))).collect();
@@ -426,7 +448,7 @@ impl Workspace {
             Scope::Generation(g) => Some(g),
             _ => None,
         };
-        self.scrub(generation)?;
+        self.scrub(generation, &stored)?;
         if let Scope::Generation(g) = scope {
             crate::status::restamp(self, g)?;
         }
@@ -467,6 +489,30 @@ impl Workspace {
         Ok(self.store.pause(&format!("paused by {by} at {}", term::format_millis(now_ms())))?)
     }
 
+    /// The window records a harvest needs. A full or `--only` harvest reads them all, so it emits
+    /// a window file from its record; a generation reads those of the series its windows belong
+    /// to and of the files it changed.
+    fn window_records(&self, scope: Scope<'_>, ran: &[&Source]) -> anyhow::Result<BTreeMap<String, enrich::windows::Record>> {
+        let mut out = BTreeMap::new();
+        if !ran.iter().any(|s| matches!(s, Source::Metrics { .. } | Source::Logs { .. })) {
+            return Ok(out);
+        }
+        let snap = self.store.snapshot()?;
+        let prefixes: Vec<(String, bool)> = match scope {
+            Scope::Generation(g) => g.windows.iter().map(|w| (format!("{}/", enrich::windows::series(&w.path)), false)).chain(g.changed.iter().map(|p| (p.clone(), true))).collect(),
+            _ => vec![(String::new(), false)],
+        };
+        for (prefix, exact) in prefixes {
+            for text in snap.windows(&prefix)? {
+                let r: enrich::windows::Record = serde_json::from_str(&text)?;
+                if !exact || r.path == prefix {
+                    out.insert(r.path.clone(), r);
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// A source's path relative to the workspace root, as generation paths are written.
     pub(crate) fn source_dir(&self, s: &Source) -> String {
         enrich::rel(&self.root, &self.root.join(s.path())).split('/').filter(|p| *p != ".").collect::<Vec<_>>().join("/")
@@ -488,6 +534,7 @@ impl Workspace {
         let mut clear = Vec::new();
         let mut marks = Vec::new();
         let mut purge = Purge::default();
+        let mut purged_windows = Vec::new();
         for src in layer {
             let dir = self.source_dir(src);
             let deleted: Vec<&generation::Deletion> = g.deleted.iter().filter(|d| generation::under(&d.path, &dir)).collect();
@@ -511,6 +558,7 @@ impl Workspace {
                         if d.reason == Reason::Purged {
                             purge.note(&snap, &b.graph(), true)?;
                             purge.note(&snap, &b.quarantine_graph(), true)?;
+                            purged_windows.push(d.path.clone());
                         }
                         clear.push(gid);
                         clear.extend(snap.iri(b.quarantine_graph().as_str())?);
@@ -528,6 +576,9 @@ impl Workspace {
         self.store.transact(|tx| {
             for g in clear {
                 tx.clear_graph(g)?;
+            }
+            for p in &purged_windows {
+                tx.remove_window(p)?;
             }
             let status = tx.intern(&NamedNode::new_unchecked(vocab::harv::STATUS).into())?;
             let reason = tx.intern(&NamedNode::new_unchecked(vocab::harv::REASON).into())?;
@@ -548,9 +599,12 @@ impl Workspace {
     /// no graph uses any more from `.ograph/cache/llm.jsonl`. It runs after correlation, whose
     /// removals also reach the history, and in the transaction that records the generation and
     /// its coverage rows.
-    fn scrub(&self, generation: Option<&Generation>) -> anyhow::Result<()> {
+    fn scrub(&self, generation: Option<&Generation>, windows: &[(String, String)]) -> anyhow::Result<()> {
         let record = |tx: &mut crate::store::Tx<'_>| -> crate::store::Result<()> {
             let Some(g) = generation else { return Ok(()) };
+            for (path, r) in windows {
+                tx.set_window(path, r)?;
+            }
             for row in crate::observed::rows(g) {
                 tx.set_coverage(&row.key(), &serde_json::to_string(&row).expect("a coverage row serializes"))?;
             }
@@ -605,7 +659,9 @@ impl Workspace {
                 && per_file(src)
             {
                 let dir = self.source_dir(src);
-                let files = g.changed.iter().filter(|p| generation::under(p, &dir)).map(|p| self.root.join(p)).collect();
+                // A metric window's batch comes from its record, computed before this layer.
+                let windowed = |p: &String| matches!(src, Source::Metrics { .. }) && g.windows.iter().any(|w| &w.path == p);
+                let files = g.changed.iter().filter(|p| generation::under(p, &dir) && !windowed(p)).map(|p| self.root.join(p)).collect();
                 batches.extend(enrich::harvest_files(src, ctx, files, &[]));
                 continue;
             }

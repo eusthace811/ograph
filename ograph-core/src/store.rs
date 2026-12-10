@@ -60,6 +60,9 @@ const HISTORY: TableDefinition<[Id; 5], i64> = TableDefinition::new("history");
 const HISTORY_SINCE: &str = "history_since";
 /// What ofetch observed of each service: a coverage row as JSON, keyed `env\0service\0dataset`.
 const COVERAGE: TableDefinition<&str, &str> = TableDefinition::new("coverage");
+/// Each metric window file ofetch published, by path: its interval and the detector state at
+/// its start and end, as JSON (see `enrich::windows`).
+const WINDOWS: TableDefinition<&str, &str> = TableDefinition::new("windows");
 const TIME: TableDefinition<[Id; 2], ()> = TableDefinition::new("time");
 const APP_TIME: TableDefinition<[Id; 3], ()> = TableDefinition::new("app_time");
 const UNION: [TableDefinition<[Id; 3], u32>; 3] =
@@ -284,6 +287,7 @@ pub struct Tx<'t> {
     hash2id: Table<'t, u128, Id>,
     meta: Table<'t, &'static str, u64>,
     coverage: Table<'t, &'static str, &'static str>,
+    windows: Table<'t, &'static str, &'static str>,
     graphs: Table<'t, Id, u64>,
     born: Table<'t, Id, i64>,
     added: Table<'t, [Id; 4], i64>,
@@ -311,6 +315,7 @@ impl<'t> Tx<'t> {
             hash2id: txn.open_table(HASH2ID)?,
             meta,
             coverage: txn.open_table(COVERAGE)?,
+            windows: txn.open_table(WINDOWS)?,
             graphs: txn.open_table(GRAPHS)?,
             born: txn.open_table(BORN)?,
             added: txn.open_table(ADDED)?,
@@ -450,6 +455,17 @@ impl<'t> Tx<'t> {
             !forget
         })?;
         Ok(gone)
+    }
+
+    /// Sets the record of the window file `path`, replacing the one before.
+    pub fn set_window(&mut self, path: &str, record: &str) -> Result<()> {
+        self.windows.insert(path, record)?;
+        Ok(())
+    }
+
+    pub fn remove_window(&mut self, path: &str) -> Result<()> {
+        self.windows.remove(path)?;
+        Ok(())
     }
 
     /// Sets the coverage row under `key`, replacing the one before.
@@ -640,6 +656,7 @@ pub struct Snapshot {
     known_at_ms: Option<i64>,
     meta: ReadOnlyTable<&'static str, u64>,
     coverage: ReadOnlyTable<&'static str, &'static str>,
+    windows: ReadOnlyTable<&'static str, &'static str>,
     born: ReadOnlyTable<Id, i64>,
     added: ReadOnlyTable<[Id; 4], i64>,
     history: ReadOnlyTable<[Id; 5], i64>,
@@ -709,6 +726,7 @@ impl Snapshot {
             known_at_ms: None,
             meta: txn.open_table(META)?,
             coverage: txn.open_table(COVERAGE)?,
+            windows: txn.open_table(WINDOWS)?,
             born: txn.open_table(BORN)?,
             added: txn.open_table(ADDED)?,
             history: txn.open_table(HISTORY)?,
@@ -727,6 +745,19 @@ impl Snapshot {
     /// several views can differ from one state of the store and from nothing else.
     pub fn now(&self) -> Result<Self> {
         Self::on(self.txn.clone())
+    }
+
+    /// The records of the window files whose paths start with `prefix`, as JSON, in path order.
+    pub fn windows(&self, prefix: &str) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        for r in self.windows.range(prefix..)? {
+            let (k, v) = r?;
+            if !k.value().starts_with(prefix) {
+                break;
+            }
+            out.push(v.value().to_owned());
+        }
+        Ok(out)
     }
 
     /// Every coverage row, as JSON, in key order.

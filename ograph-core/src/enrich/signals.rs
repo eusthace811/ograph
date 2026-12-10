@@ -33,12 +33,13 @@ pub fn strength(z: f64) -> f64 {
     (((z.abs().max(1.0)).ln() - 5f64.ln()).max(0.0) / (200f64.ln() - 5f64.ln())).min(1.0)
 }
 
-struct Episode {
-    start_ms: i64,
-    end_ms: i64,
-    peak: f64,
-    first_row: usize,
-    len: usize,
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Episode {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub peak: f64,
+    pub first_row: usize,
+    pub len: usize,
 }
 
 const MIN_BASELINE_POINTS: i64 = 12;
@@ -50,77 +51,110 @@ fn median(v: &mut [f64]) -> f64 {
     if n % 2 == 1 { mid } else { (below.iter().copied().max_by(f64::total_cmp).unwrap() + mid) / 2.0 }
 }
 
-/// Robust z-score episodes over one series of `(ms, value, row)`. One-sided (increases) unless
-/// `two_sided`.
-fn episodes(series: &[(i64, f64, usize)], d: &Detect, two_sided: bool) -> Vec<Episode> {
-    let mut out = Vec::new();
-    let mut base: Option<(f64, f64)> = None;
-    let mut last_base_at: Option<i64> = None;
-    let mut cur: Option<Episode> = None;
-    let mut misses = 0;
-    let mut lo = 0;
-    let gap_ms = 10_000;
-    // A coarsely sampled series widens its window until the baseline holds enough points.
+/// The trailing window a point's baseline is drawn from: `metric_baseline_s`, widened for a
+/// coarsely sampled series until it holds enough points.
+pub fn baseline_window_ms(series: &[(i64, f64, usize)], d: &Detect) -> i64 {
     let mut steps: Vec<f64> = series.windows(2).take(256).map(|w| (w[1].0 - w[0].0) as f64).filter(|s| *s > 0.0).collect();
     let step = if steps.is_empty() { 0 } else { median(&mut steps) as i64 };
-    let window_ms = (d.metric_baseline_s * 1000).max(MIN_BASELINE_POINTS * step + gap_ms);
-    for (i, &(t, v, row)) in series.iter().enumerate() {
-        if !v.is_finite() {
-            continue;
-        }
-        if cur.is_none() && last_base_at.is_none_or(|b| t - b >= 10_000) {
-            while lo < i && series[lo].0 < t - window_ms {
-                lo += 1;
+    (d.metric_baseline_s * 1000).max(MIN_BASELINE_POINTS * step + BASELINE_GAP_MS)
+}
+
+/// Points this close before a point stay out of its baseline.
+const BASELINE_GAP_MS: i64 = 10_000;
+
+/// The robust z-score detector of one series between points: the baseline it judges by, when
+/// that was drawn, and the episode under way. Everything else it needs is the points of the
+/// trailing baseline window, so it can stop at the end of one file and go on in the next.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Detector {
+    base: Option<(f64, f64)>,
+    last_base_at: Option<i64>,
+    pub cur: Option<Episode>,
+    misses: usize,
+}
+
+impl Detector {
+    /// Judges the points of `series` at or after `from_ms`; earlier points serve only as
+    /// baseline. Returns the episodes that ended. One-sided (increases) unless `two_sided`.
+    pub fn run(&mut self, series: &[(i64, f64, usize)], d: &Detect, two_sided: bool, window_ms: i64, from_ms: i64) -> Vec<Episode> {
+        let mut out = Vec::new();
+        let mut lo = 0;
+        for (i, &(t, v, row)) in series.iter().enumerate() {
+            if !v.is_finite() || t < from_ms {
+                continue;
             }
-            let mut hist: Vec<f64> = series[lo..i].iter().filter(|x| x.0 < t - gap_ms && x.1.is_finite()).map(|x| x.1).collect();
-            if hist.len() >= MIN_BASELINE_POINTS as usize && t - series[lo].0 >= d.metric_min_history_s * 1000 {
-                let m = median(&mut hist);
-                let mut dev: Vec<f64> = hist.iter().map(|x| (x - m).abs()).collect();
-                let mad = median(&mut dev);
-                let (lo_v, hi_v) = hist.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
-                // Sparse series (mostly zero with spikes) have a MAD of 0; the baseline's own
-                // range keeps one routine spike from scoring like an outage.
-                base = Some((m, (1.4826 * mad).max(0.01 * m.abs()).max((hi_v - lo_v) / 6.0).max(1e-6)));
-                last_base_at = Some(t);
+            if self.cur.is_none() && self.last_base_at.is_none_or(|b| t - b >= 10_000) {
+                while lo < i && series[lo].0 < t - window_ms {
+                    lo += 1;
+                }
+                let mut hist: Vec<f64> = series[lo..i].iter().filter(|x| x.0 < t - BASELINE_GAP_MS && x.1.is_finite()).map(|x| x.1).collect();
+                if hist.len() >= MIN_BASELINE_POINTS as usize && t - series[lo].0 >= d.metric_min_history_s * 1000 {
+                    let m = median(&mut hist);
+                    let mut dev: Vec<f64> = hist.iter().map(|x| (x - m).abs()).collect();
+                    let mad = median(&mut dev);
+                    let (lo_v, hi_v) = hist.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+                    // Sparse series (mostly zero with spikes) have a MAD of 0; the baseline's own
+                    // range keeps one routine spike from scoring like an outage.
+                    self.base = Some((m, (1.4826 * mad).max(0.01 * m.abs()).max((hi_v - lo_v) / 6.0).max(1e-6)));
+                    self.last_base_at = Some(t);
+                }
             }
-        }
-        let Some((m, scale)) = base else { continue };
-        let z = (v - m) / scale;
-        let z = if two_sided { z.abs() } else { z };
-        if z >= d.metric_z {
-            misses = 0;
-            match &mut cur {
-                Some(e) => {
-                    e.len += 1;
-                    e.end_ms = t;
-                    if z > e.peak {
-                        e.peak = z;
+            let Some((m, scale)) = self.base else { continue };
+            let z = (v - m) / scale;
+            let z = if two_sided { z.abs() } else { z };
+            if z >= d.metric_z {
+                self.misses = 0;
+                match &mut self.cur {
+                    Some(e) => {
+                        e.len += 1;
+                        e.end_ms = t;
+                        if z > e.peak {
+                            e.peak = z;
+                        }
                     }
+                    None => self.cur = Some(Episode { start_ms: t, end_ms: t, peak: z, first_row: row, len: 1 }),
                 }
-                None => cur = Some(Episode { start_ms: t, end_ms: t, peak: z, first_row: row, len: 1 }),
-            }
-        } else if let Some(e) = &cur {
-            misses += 1;
-            if misses > 2 {
-                if e.len >= d.metric_min_run {
-                    out.push(cur.take().unwrap());
-                } else {
-                    cur = None;
+            } else if let Some(e) = &self.cur {
+                self.misses += 1;
+                if self.misses > 2 {
+                    if e.len >= d.metric_min_run {
+                        out.push(self.cur.take().unwrap());
+                    } else {
+                        self.cur = None;
+                    }
+                    self.last_base_at = None;
                 }
-                last_base_at = None;
             }
         }
+        out
     }
-    if let Some(e) = cur.filter(|e| e.len >= d.metric_min_run) {
-        out.push(e);
+
+    /// The episode under way, if it has run long enough to count.
+    pub fn open(&self, d: &Detect) -> Option<&Episode> {
+        self.cur.as_ref().filter(|e| e.len >= d.metric_min_run)
     }
+}
+
+/// Robust z-score episodes over one series of `(ms, value, row)`, the last one possibly still
+/// under way at its end.
+fn episodes(series: &[(i64, f64, usize)], d: &Detect, two_sided: bool) -> Vec<Episode> {
+    let mut det = Detector::default();
+    let mut out = det.run(series, d, two_sided, baseline_window_ms(series, d), i64::MIN);
+    out.extend(det.open(d).cloned());
     out
 }
 
-/// CSV with a `time` column and one `<service>_<metric>` column per series.
-pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
-    let mut b = Batch::new("metrics", key, "robust-z-v1");
-    let text = super::read_text(path)?;
+/// A metrics CSV: its header, which column is the time, each column's points as `(ms, value,
+/// row)`, and how many rows it read and how many had no time ograph can read.
+pub struct Csv<'a> {
+    pub header: Vec<&'a str>,
+    pub tcol: usize,
+    pub cols: Vec<Vec<(i64, f64, usize)>>,
+    pub rows: usize,
+    pub skipped: usize,
+}
+
+pub fn read_csv(text: &str) -> anyhow::Result<Csv<'_>> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().ok_or_else(|| anyhow::anyhow!("empty CSV"))?.split(',').collect();
     let tcol = header.iter().position(|h| matches!(h.trim(), "time" | "timestamp" | "ts")).ok_or_else(|| anyhow::anyhow!("no time column"))?;
@@ -145,27 +179,57 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
             }
         }
     }
-    b.skipped(skipped, rows, "rows", &format!("no time ograph can read in column {}", header[tcol].trim()));
+    for col in &mut cols {
+        col.sort_by_key(|x| x.0);
+    }
+    Ok(Csv { header, tcol, cols, rows, skipped })
+}
+
+/// The extractor of metric episodes.
+pub const METRIC_EXTRACTOR: &str = "robust-z-v1";
+
+/// What a metric episode was detected with: the detector and a hash of the settings that move
+/// its episodes, so a change to either is visible on every episode it changes.
+pub fn detector_version(d: &Detect) -> String {
+    let settings = format!("{}|{}|{}|{}|{:?}", d.metric_z, d.metric_baseline_s, d.metric_min_run, d.metric_min_history_s, d.two_sided);
+    format!("{METRIC_EXTRACTOR}/{}", &crate::llm::hash(&settings)[..8])
+}
+
+/// Faults raise resource use, latency and errors; a drop there is a symptom of less traffic.
+/// Only throughput-like series count in both directions.
+pub fn two_sided(metric: &str, d: &Detect) -> bool {
+    d.two_sided.iter().any(|k| metric.contains(k.as_str()))
+}
+
+/// One metric episode of column `name` as an event, with its record in the file `key`.
+pub fn metric_event(b: &mut Batch, key: &str, name: &str, e: &Episode, version: &str) {
+    let Some((svc, metric)) = name.split_once('_') else { return };
     let m = Extraction::Rule { extractor: "robust-z".into() };
-    for (c, series) in cols.iter_mut().enumerate() {
-        if c == tcol || series.len() < 40 {
+    let ev = b.record(format!("{key}:{}", e.first_row));
+    let s = known("ev", &format!("metric/{}/{}/{}", slug(svc), slug(metric), e.start_ms));
+    let st = strength(e.peak);
+    let details = [(evt::UNTIL, dt(e.end_ms)), (evt::METRIC, lit(metric)), (evt::DETECTOR_VERSION, lit(version))];
+    event(b, &s, Event { class: evt::METRIC_ANOMALY, on: svc, at: e.start_ms, signal: "METRIC_ANOMALY", severity: severity(st), value: Some(e.peak) }, details, &ev, &m);
+}
+
+/// CSV with a `time` column and one `<service>_<metric>` column per series.
+pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
+    let mut b = Batch::new("metrics", key, METRIC_EXTRACTOR);
+    let text = super::read_text(path)?;
+    let mut csv = read_csv(&text)?;
+    b.skipped(csv.skipped, csv.rows, "rows", &format!("no time ograph can read in column {}", csv.header[csv.tcol].trim()));
+    let version = detector_version(d);
+    for (c, series) in csv.cols.iter_mut().enumerate() {
+        if c == csv.tcol || series.len() < 40 {
             continue;
         }
-        series.sort_by_key(|x| x.0);
-        let name = header[c].trim();
+        let name = csv.header[c].trim();
         if is_counter(name, series, d) {
             *series = deltas(series);
         }
-        let Some((svc, metric)) = name.split_once('_') else { continue };
-        // Faults raise resource use, latency and errors; a drop there is a symptom of less
-        // traffic. Only throughput-like series count in both directions.
-        let two_sided = d.two_sided.iter().any(|k| metric.contains(k.as_str()));
-        for e in episodes(series, d, two_sided) {
-            let ev = b.record(format!("{key}:{}", e.first_row));
-            let s = known("ev", &format!("metric/{}/{}/{}", slug(svc), slug(metric), e.start_ms));
-            let st = strength(e.peak);
-            let details = [(evt::UNTIL, dt(e.end_ms)), (evt::METRIC, lit(metric))];
-            event(&mut b, &s, Event { class: evt::METRIC_ANOMALY, on: svc, at: e.start_ms, signal: "METRIC_ANOMALY", severity: severity(st), value: Some(e.peak) }, details, &ev, &m);
+        let Some((_, metric)) = name.split_once('_') else { continue };
+        for e in episodes(series, d, two_sided(metric, d)) {
+            metric_event(&mut b, key, name, &e, &version);
         }
     }
     Ok(b)
@@ -177,7 +241,7 @@ pub fn metrics(path: &Path, key: &str, d: &Detect) -> anyhow::Result<Batch> {
 /// faster than it is scraped repeats most points. The name is required because a gauge can
 /// also rise at nearly every step, and as deltas a lasting jump in it is one point, not an
 /// episode.
-fn is_counter(name: &str, series: &[(i64, f64, usize)], d: &Detect) -> bool {
+pub fn is_counter(name: &str, series: &[(i64, f64, usize)], d: &Detect) -> bool {
     let name = name.to_ascii_lowercase();
     if !["_total", "_count", "_sum", "_bucket"].iter().any(|s| name.ends_with(s)) {
         return false;
@@ -193,7 +257,7 @@ fn is_counter(name: &str, series: &[(i64, f64, usize)], d: &Detect) -> bool {
 
 /// A counter's increase at each point after the first; a fall is a reset, so the increase is
 /// the value itself.
-fn deltas(series: &[(i64, f64, usize)]) -> Vec<(i64, f64, usize)> {
+pub fn deltas(series: &[(i64, f64, usize)]) -> Vec<(i64, f64, usize)> {
     let finite: Vec<&(i64, f64, usize)> = series.iter().filter(|x| x.1.is_finite()).collect();
     finite.windows(2).map(|w| (w[1].0, if w[1].1 >= w[0].1 { w[1].1 - w[0].1 } else { w[1].1 }, w[1].2)).collect()
 }
@@ -205,8 +269,9 @@ fn error_like() -> &'static regex::Regex {
 
 /// JSON lines `{"ts", "service", "message", "level"?}` or plain text with leading timestamps
 /// (the service is then the file stem). With a `code` source, each burst also gets the line of
-/// code that writes its template.
-pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec<Burst>)> {
+/// code that writes its template. With `window`, a window file's authoritative interval, only
+/// the events that start inside it are kept; earlier lines count only toward the trailing rates.
+pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>, window: Option<(i64, i64)>) -> anyhow::Result<(Batch, Vec<Burst>)> {
     let d = ctx.detect;
     let locate = !ctx.code.is_empty();
     let mut b = Batch::new("logs", key, "drain-burst-v1");
@@ -277,6 +342,9 @@ pub fn logs(path: &Path, key: &str, ctx: &Ctx<'_>) -> anyhow::Result<(Batch, Vec
             let example = examples.get(idx).filter(|x| !x.trim().is_empty());
             // One LOG_ERROR event of a kind at `first`, and a burst to locate in the code.
             let mut emit = |(prefix, signal, m): (&str, &'static str, &Extraction), severity: &'static str, value: Option<f64>, count: usize, first: i64| {
+                if window.is_some_and(|(from, to)| !(from..to).contains(&first)) {
+                    return;
+                }
                 let ev = b.record(format!("{key}@{first}"));
                 let s = known("ev", &format!("{prefix}/{}/{}/{first}", slug(&svc), &hex::encode(crate::gateway::sha2_hash(first_line))[..12]));
                 let e = Event { class: evt::LOG_ERROR, on: &svc, at: first, signal, severity, value };
@@ -697,11 +765,11 @@ mod tests {
         assert_eq!(metrics(&dir.join("m.csv"), "m.csv", &Detect::default()).unwrap().left_out, ["m.csv: 1 of 2 rows left out: no time ograph can read in column time"]);
         let ontology = crate::ontology::Ontology::load_default().unwrap();
         let merge = super::super::records::Merge::default();
-        let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[] };
+        let ctx = Ctx { root: &dir, detect: &Detect::default(), llm: None, ontology: &ontology, code: &[], merge: &merge, apps: &[], windows: &Default::default() };
         std::fs::write(dir.join("unread.log"), "20/11/2026 10:00 ERROR pool exhausted\n20/11/2026 10:01 ERROR pool exhausted\n").unwrap();
-        assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx).unwrap().0.left_out, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
+        assert_eq!(logs(&dir.join("unread.log"), "unread.log", &ctx, None).unwrap().0.left_out, ["unread.log: 2 of 2 lines left out: none starts with a time ograph can read, or is JSON with ts, timestamp or time"]);
         std::fs::write(dir.join("frames.log"), "2026-11-20T10:00:00Z ERROR pool exhausted\n    at Pool.get(pool.rs:10)\n").unwrap();
-        assert!(logs(&dir.join("frames.log"), "frames.log", &ctx).unwrap().0.left_out.is_empty());
+        assert!(logs(&dir.join("frames.log"), "frames.log", &ctx, None).unwrap().0.left_out.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

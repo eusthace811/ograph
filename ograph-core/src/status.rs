@@ -94,8 +94,10 @@ pub fn restamp(ws: &Workspace, g: &crate::generation::Generation) -> anyhow::Res
     let touched: BTreeSet<&str> = g.touched().collect();
     let mut files: BTreeMap<String, String> = lines.map(|l| (stamped(l).0.to_owned(), l.to_owned())).filter(|(f, _)| !touched.contains(f.as_str())).collect();
     let dirs: Vec<String> = ws.config.sources.iter().map(|s| ws.source_dir(s)).collect();
-    for f in g.changed.iter().filter(|f| dirs.iter().any(|d| crate::generation::under(f, d))) {
-        if let Ok(m) = std::fs::metadata(ws.root.join(f))
+    let deleted: BTreeSet<&str> = g.deleted.iter().map(|d| d.path.as_str()).collect();
+    for f in touched.iter().filter(|f| !deleted.contains(*f) && dirs.iter().any(|d| crate::generation::under(f, d))) {
+        let f = f.to_string();
+        if let Ok(m) = std::fs::metadata(ws.root.join(&f))
             && let Some(ms) = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         {
             files.insert(f.clone(), marker_line(&(f.clone(), (ms.as_millis() as i64, m.len()))));

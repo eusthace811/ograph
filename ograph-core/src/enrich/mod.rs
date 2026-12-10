@@ -14,6 +14,7 @@ pub mod ogrep;
 pub mod otlp;
 pub mod records;
 pub mod signals;
+pub mod windows;
 
 use crate::model::{Batch, EntityRef, EvidenceRef, Extraction, Object, lit, obj};
 use crate::vocab::{RDF_TYPE, evt, ops};
@@ -180,6 +181,9 @@ pub struct Ctx<'a> {
     pub merge: &'a records::Merge,
     /// The catalog's applications as the naming sources of this harvest left them.
     pub apps: &'a [crate::gateway::KnownApp],
+    /// The window files ofetch published, by path: a metric window is emitted from its record,
+    /// and a log window keeps only the bursts that start inside it.
+    pub windows: &'a std::collections::BTreeMap<String, windows::Record>,
 }
 
 /// The files a source's enricher reads: for a catalog, the operations files ogrep reads; for
@@ -296,11 +300,14 @@ pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unread
             Source::Alerts { .. } => records::alerts(&file, &key),
             Source::K8sEvents { .. } => kube::harvest(&file, &key, ctx),
             Source::News { .. } => records::news(&file, &key),
-            Source::Logs { .. } => signals::logs(&file, &key, ctx).map(|(b, fired)| {
+            Source::Logs { .. } => signals::logs(&file, &key, ctx, ctx.windows.get(&key).map(|w| (w.window_from, w.window_to))).map(|(b, fired)| {
                 bursts.push((out.len(), fired));
                 b
             }),
-            Source::Metrics { .. } => signals::metrics(&file, &key, ctx.detect),
+            Source::Metrics { .. } => match ctx.windows.get(&key) {
+                Some(w) => Ok(windows::batch(ctx.root, w)),
+                None => signals::metrics(&file, &key, ctx.detect),
+            },
             Source::Traces { .. } => signals::traces(&file, &key, ctx.detect),
             Source::Discussions { actions, known_apps, .. } => discussions::harvest(&file, &key, ctx, *actions, *known_apps),
         };
@@ -316,7 +323,7 @@ pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unread
     signals::locate_bursts(&mut out, ctx, &bursts);
     // A workspace whose ontology copy predates one of these terms would quarantine every fact
     // that uses it.
-    let unknown: Vec<&str> = [crate::vocab::evt::RUNBOOK, crate::vocab::evt::CONFIG_VALUE, crate::vocab::evt::PREVIOUS_VALUE].into_iter().filter(|p| ctx.ontology.property(p).is_none()).collect();
+    let unknown: Vec<&str> = [crate::vocab::evt::RUNBOOK, crate::vocab::evt::CONFIG_VALUE, crate::vocab::evt::PREVIOUS_VALUE, crate::vocab::evt::DETECTOR_VERSION].into_iter().filter(|p| ctx.ontology.property(p).is_none()).collect();
     if !unknown.is_empty() {
         for b in &mut out {
             b.facts.retain(|f| !unknown.contains(&f.predicate.as_str()));

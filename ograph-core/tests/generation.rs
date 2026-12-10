@@ -366,3 +366,137 @@ fn the_incident_graph_keeps_the_hash_of_every_file_it_read() {
     let expect: Vec<String> = [one, two].iter().map(|p| format!("{p}@sha256:{}", ograph_core::enrich::sha256_file(&root.join(p)).unwrap())).collect();
     assert_eq!(hashes, expect);
 }
+
+const MIN: i64 = 60_000;
+/// 2026-12-10T08:00:00Z.
+const T0: i64 = 1_796_889_600_000;
+
+/// A latency series of `pay` every 15 s from T0 for 70 minutes: noise around 100, an anomaly
+/// inside one window, one that crosses the boundary at T0 + 40 min and peaks after it, and one
+/// that crosses the boundary at T0 + 55 min.
+fn latency(t: i64) -> f64 {
+    let i = (t - T0) / 15_000;
+    let m = (t - T0) as f64 / MIN as f64;
+    let noise = 100.0 + ((i * 37 + 11) % 17) as f64 * 0.3;
+    match m {
+        m if (28.0..30.0).contains(&m) => 300.0,
+        m if (37.0..44.0).contains(&m) => 250.0 + (m - 37.0) * 20.0,
+        m if (53.0..57.0).contains(&m) => 400.0,
+        _ => noise,
+    }
+}
+
+fn csv(from: i64, to: i64) -> String {
+    let rows: Vec<String> = (0..).map(|k| from + k * 15_000).take_while(|t| *t < to).map(|t| format!("{},{}", ograph_core::term::format_millis(t), latency(t))).collect();
+    format!("time,pay_latency\n{}\n", rows.join("\n"))
+}
+
+/// The windows [T0 + 10 + 15k, T0 + 25 + 15k) minutes, each with 10 minutes of context.
+fn window(k: i64) -> (String, String, String) {
+    let (from, to) = (T0 + (10 + 15 * k) * MIN, T0 + (25 + 15 * k) * MIN);
+    let hhmm = |t: i64| ograph_core::term::format_millis(t)[11..16].replace(':', "");
+    let path = format!("signals/metrics/prom/metrics-prom/prod-uk/pay/2026-12-10/{}-{}.csv", hhmm(from), hhmm(to));
+    let f = ograph_core::term::format_millis;
+    let meta = format!(r#"{{"path":"{path}","context_from":"{}","window_from":"{}","window_to":"{}","complete_through":"{}","revision":1}}"#, f(from - 10 * MIN), f(from), f(to), f(to));
+    (path, csv(from - 10 * MIN, to), meta)
+}
+
+/// Every metric episode with every field but its record, which names its file.
+fn episodes(root: &Path) -> Vec<Vec<String>> {
+    let ws = Workspace::open(root).unwrap();
+    let q = "PREFIX evt: <https://ograph.dev/evt#> SELECT ?e ?on ?at ?until ?v ?sev ?sig ?metric ?dv WHERE { ?e a evt:MetricAnomaly ; evt:on ?on ; evt:at ?at ; evt:until ?until ; evt:value ?v ; evt:severity ?sev ; evt:signal ?sig ; evt:metric ?metric ; evt:detectorVersion ?dv } ORDER BY ?at";
+    ograph_core::sparql::solutions(&ws.store.snapshot().unwrap(), q).unwrap().into_iter().map(|row| row.iter().map(|t| t.as_ref().map(ToString::to_string).unwrap_or_default()).collect()).collect()
+}
+
+fn windowed(name: &str, generations: &[&[i64]]) -> (PathBuf, Vec<Vec<ograph_core::gateway::Outcome>>) {
+    let files: Vec<(String, String, String)> = (0..4).map(window).collect();
+    let root = workspace(name, "[[source]]\nkind = \"metrics\"\npath = \"signals/metrics\"\n", &[]);
+    harvest(&root);
+    let mut outs = Vec::new();
+    for (n, ks) in generations.iter().enumerate() {
+        let mine: Vec<&(String, String, String)> = ks.iter().map(|&k| &files[k as usize]).collect();
+        write(&root, &mine.iter().map(|(p, body, _)| (p.as_str(), body.as_str())).collect::<Vec<_>>());
+        let changed: Vec<String> = mine.iter().map(|(p, ..)| format!("{p:?}")).collect();
+        let metas: Vec<&str> = mine.iter().map(|(.., m)| m.as_str()).collect();
+        outs.push(harvest_generation(&root, &format!(r#"{{"generation":{},"changed":[{}],"windows":[{}]}}"#, n + 1, changed.join(","), metas.join(","))).unwrap());
+    }
+    (root, outs)
+}
+
+#[test]
+fn windows_with_context_give_the_episodes_of_one_continuous_stream_field_for_field() {
+    let continuous = workspace("continuous", "[[source]]\nkind = \"metrics\"\npath = \"metrics\"\n", &[("metrics/pay.csv", &csv(T0, T0 + 70 * MIN))]);
+    harvest(&continuous);
+    let want = episodes(&continuous);
+    let at = |row: &Vec<String>, k: usize| ograph_core::workspace::when_ms(row[k].split('"').nth(1).unwrap()).unwrap();
+    assert_eq!(want.len(), 3, "{want:#?}");
+    assert!(want.iter().any(|e| at(e, 2) < T0 + 40 * MIN && at(e, 3) >= T0 + 40 * MIN), "an episode crosses a window boundary: {want:#?}");
+    assert!(want[0][8].contains("robust-z-v1/"), "{:?}", want[0]);
+
+    let (one_by_one, _) = windowed("one-by-one", &[&[0], &[1], &[2], &[3]]);
+    assert_eq!(episodes(&one_by_one), want, "one window per generation");
+    let (together, _) = windowed("together", &[&[0, 1, 2, 3]]);
+    assert_eq!(episodes(&together), want, "every window in one generation");
+
+    // The window that holds the start of the crossing episode arrives last.
+    let (late, outs) = windowed("late", &[&[0], &[2, 3], &[1]]);
+    let notes: Vec<&String> = outs[1].iter().flat_map(|o| &o.degraded).collect();
+    assert!(notes.iter().any(|n| n.contains("gap: no window of signals/metrics/prom/metrics-prom/prod-uk/pay covers 2026-12-10T08:25:00Z to 2026-12-10T08:40:00Z")), "{notes:?}");
+    assert_eq!(episodes(&late), want, "the missing window, once it arrives, is computed with the windows after it");
+    let last: Vec<&String> = outs[2].iter().flat_map(|o| &o.degraded).collect();
+    assert!(last.is_empty(), "no gap is left: {last:?}");
+    harvest(&late);
+    assert_eq!(episodes(&late), want, "a full harvest emits each window from its record");
+}
+
+#[test]
+fn a_missing_middle_window_is_a_gap_nothing_is_carried_across() {
+    let (root, _) = windowed("gap", &[&[0], &[1], &[3]]);
+    let got = episodes(&root);
+    let span = |e: &Vec<String>| (e[2][1..21].to_owned(), e[3][1..21].to_owned());
+    let spans: Vec<(String, String)> = got.iter().map(span).collect();
+    let want = [("2026-12-10T08:28:00Z", "2026-12-10T08:29:45Z"), ("2026-12-10T08:37:00Z", "2026-12-10T08:39:45Z"), ("2026-12-10T08:55:00Z", "2026-12-10T08:56:45Z")];
+    // The episode under way when W2 is missing ends where W1 does, and W4 starts afresh: the
+    // anomaly that began at 08:53 inside the gap is seen from W4's first point.
+    assert_eq!(spans, want.map(|(a, b)| (a.to_owned(), b.to_owned())), "{got:#?}");
+    let ws = Workspace::open(&root).unwrap();
+    let reasons = ograph_core::sparql::solutions(&ws.store.snapshot().unwrap(), "PREFIX harv: <https://ograph.dev/harv#> SELECT ?r WHERE { ?g harv:reason ?r }").unwrap();
+    assert!(reasons.iter().any(|r| r[0].as_ref().unwrap().to_string().contains("gap: no window")), "{reasons:?}");
+}
+
+#[test]
+fn a_log_window_keeps_only_the_events_that_start_inside_it() {
+    let f = ograph_core::term::format_millis;
+    let mut lines = Vec::new();
+    for s in (0..25 * 60).step_by(5) {
+        lines.push(format!(r#"{{"ts":"{}","service":"pay","level":"info","message":"served request {s}"}}"#, f(T0 + s * 1000)));
+    }
+    for (minute, what) in [(6, "card vault timeout"), (17, "ledger write refused")] {
+        for k in 0..30 {
+            lines.push(format!(r#"{{"ts":"{}","service":"pay","level":"error","message":"{what} after {k} ms"}}"#, f(T0 + minute * MIN + k * 1000)));
+        }
+    }
+    lines.sort();
+    let body = lines.join("\n") + "\n";
+    let path = "signals/logs/loki/logs-loki/prod-uk/pay/2026-12-10/0810-0825.jsonl";
+    let at = |root: &Path| -> Vec<String> {
+        let ws = Workspace::open(root).unwrap();
+        let q = "PREFIX evt: <https://ograph.dev/evt#> SELECT ?at WHERE { ?e a evt:LogError ; evt:at ?at } ORDER BY ?at";
+        ograph_core::sparql::solutions(&ws.store.snapshot().unwrap(), q).unwrap().into_iter().map(|r| r[0].as_ref().unwrap().to_string()[1..21].to_owned()).collect()
+    };
+    let config = "[[source]]\nkind = \"logs\"\npath = \"signals/logs\"\n";
+    let whole = workspace("log-whole", config, &[(path, &body)]);
+    harvest(&whole);
+    let all = at(&whole);
+    assert!(all.iter().any(|t| t.as_str() < "2026-12-10T08:10:00Z") && all.iter().any(|t| t.as_str() >= "2026-12-10T08:10:00Z"), "{all:?}");
+
+    let root = workspace("log-window", config, &[]);
+    harvest(&root);
+    write(&root, &[(path, &body)]);
+    let meta = format!(r#"{{"path":"{path}","context_from":"{}","window_from":"{}","window_to":"{}","complete_through":"{}","revision":1}}"#, f(T0), f(T0 + 10 * MIN), f(T0 + 25 * MIN), f(T0 + 25 * MIN));
+    harvest_generation(&root, &format!(r#"{{"generation":1,"changed":["{path}"],"windows":[{meta}]}}"#)).unwrap();
+    let inside: Vec<String> = all.iter().filter(|t| t.as_str() >= "2026-12-10T08:10:00Z").cloned().collect();
+    assert_eq!(at(&root), inside);
+    harvest(&root);
+    assert_eq!(at(&root), inside, "a full harvest keeps the window's interval");
+}
