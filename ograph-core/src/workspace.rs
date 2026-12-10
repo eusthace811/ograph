@@ -385,7 +385,13 @@ impl Workspace {
             }
             let ctx = Ctx { root: &self.root, detect: &self.config.detect, llm: llm.as_ref(), ontology: &self.ontology, code: &code, merge: &self.config.incidents.merge, apps: &apps };
             let layer: Vec<&Source> = ran.iter().copied().filter(|s| gateway::NAMING_SOURCES.contains(&s.name()) == naming).collect();
-            let batches = self.enrich(&layer, &graphs, &ctx, scope)?;
+            let mut batches = self.enrich(&layer, &graphs, &ctx, scope)?;
+            if let Scope::Generation(g) = scope {
+                for b in &mut batches {
+                    let differ: Vec<String> = b.hashes.iter().filter_map(|(p, h)| g.sha256.get(p).filter(|&s| s != h).map(|s| format!("{p}: its bytes have sha256 {h}, not the {s} generation {} states", g.generation))).collect();
+                    b.left_out.extend(differ);
+                }
+            }
             kept.extend(batches.iter().flat_map(|b| [b.graph(), b.quarantine_graph()]));
             kept_below.extend(batches.iter().filter(|b| b.failed()).flat_map(|b| [b.graph(), b.quarantine_graph()].map(|g| format!("{}/", g.as_str()))));
             // Input graphs whose files are gone are pruned before any batch or correlation reads

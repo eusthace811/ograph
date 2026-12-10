@@ -309,3 +309,60 @@ fn a_purge_removes_the_facts_their_history_and_the_model_answers_of_the_purged_f
     let history = ograph_core::sparql::solutions(&ws.known_at(&ograph_core::term::format_millis(t)).unwrap().0, "SELECT ?s WHERE { ?s ?p \"pay name not resolved\" }").unwrap();
     assert!(history.is_empty(), "{history:?}");
 }
+
+/// The `harv:sha256` values `why` shows on the graphs of the deployment event's source record,
+/// in the store now or as known at `t`.
+fn cited_hashes(root: &Path, t: Option<i64>) -> Vec<String> {
+    let ws = Workspace::open(root).unwrap();
+    let snap = match t {
+        Some(t) => ws.known_at(&ograph_core::term::format_millis(t)).unwrap().0,
+        None => ws.store.snapshot().unwrap(),
+    };
+    let rows = ograph_core::sparql::solutions(&snap, "PREFIX evt: <https://ograph.dev/evt#> SELECT ?e WHERE { ?e evt:version ?v }").unwrap();
+    let Some(oxrdf::Term::NamedNode(e)) = &rows[0][0] else { panic!("{rows:?}") };
+    let why = serde_json::to_value(ograph_core::query::why(&snap, e.as_str(), None, 4).unwrap()).unwrap();
+    let fact = why["facts"].as_array().unwrap().iter().find(|f| f["predicate"].as_str().unwrap().ends_with("sourceRecord")).unwrap().clone();
+    fact["graphs"][0]["sha256"].as_array().map(|a| a.iter().map(|h| h.as_str().unwrap().to_owned()).collect()).unwrap_or_default()
+}
+
+#[test]
+fn an_old_citation_resolves_to_the_hash_of_the_bytes_it_was_read_from() {
+    let a = "records/deployments/a.json";
+    let root = workspace("sha256", DEPLOYMENTS, &[(a, &deploy("1.0.0"))]);
+    harvest(&root);
+    let h1 = ograph_core::enrich::sha256_file(&root.join(a)).unwrap();
+    harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{a}"], "sha256": {{"{a}": "{h1}"}}}}"#)).unwrap();
+    assert_eq!(cited_hashes(&root, None), [format!("{a}@sha256:{h1}")]);
+    let uses = ograph_core::query::uses(&Workspace::open(&root).unwrap().store.snapshot().unwrap(), &ograph_core::ontology::Ontology::load_default().unwrap(), &Default::default(), a).unwrap();
+    assert_eq!(uses.sha256, [format!("{a}@sha256:{h1}")]);
+    // The file is pinned at h1, then changes upstream and is synced again.
+    let t = instant();
+    write(&root, &[(a, &deploy("1.0.1"))]);
+    let h2 = ograph_core::enrich::sha256_file(&root.join(a)).unwrap();
+    harvest_generation(&root, &format!(r#"{{"generation": 2, "changed": ["{a}"], "sha256": {{"{a}": "{h2}"}}}}"#)).unwrap();
+    assert_eq!(cited_hashes(&root, None), [format!("{a}@sha256:{h2}")]);
+    assert_eq!(cited_hashes(&root, Some(t)), [format!("{a}@sha256:{h1}")], "the citation as known when it was made names the pinned bytes");
+    harvest(&root);
+    assert_eq!(cited_hashes(&root, None), [format!("{a}@sha256:{h2}")], "a full harvest keeps the hash of the bytes it read");
+}
+
+#[test]
+fn a_hash_the_generation_states_that_the_bytes_do_not_have_degrades_the_batch() {
+    let a = "records/deployments/a.json";
+    let root = workspace("sha256-differs", DEPLOYMENTS, &[(a, &deploy("1.0.0"))]);
+    harvest(&root);
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{a}"], "sha256": {{"{a}": "00"}}}}"#)).unwrap();
+    let notes: Vec<&String> = out.iter().flat_map(|o| &o.degraded).collect();
+    assert!(notes.iter().any(|n| n.contains("not the 00 generation 1 states")), "{notes:?}");
+    assert_eq!(values(&root, VERSIONS), ["1.0.0"]);
+}
+
+#[test]
+fn the_incident_graph_keeps_the_hash_of_every_file_it_read() {
+    let (one, two) = ("records/incidents/one.json", "records/incidents/two.json");
+    let root = workspace("sha256-incidents", INCIDENTS, &[(one, &incident("INC-1", "a", "2026-12-10T09:00:00Z")), (two, &incident("INC-2", "b", "2026-12-10T10:00:00Z"))]);
+    harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{one}"]}}"#)).unwrap();
+    let hashes = values(&root, "PREFIX harv: <https://ograph.dev/harv#> SELECT ?h WHERE { ?g harv:sha256 ?h }");
+    let expect: Vec<String> = [one, two].iter().map(|p| format!("{p}@sha256:{}", ograph_core::enrich::sha256_file(&root.join(p)).unwrap())).collect();
+    assert_eq!(hashes, expect);
+}

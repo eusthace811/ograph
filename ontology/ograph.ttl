@@ -133,6 +133,7 @@ harv:source a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:strin
 harv:at a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:dateTime ; rdfs:comment "When the harvest last changed it." .
 harv:extractor a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "The rule or model that extracted a fact." .
 harv:status a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "Whether a harvest completed or was degraded, or whether its file left the sources with its facts kept." .
+harv:sha256 a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "A file the harvest read and the sha256 of its bytes, as PATH@sha256:HEX, so a citation of one of its records can be matched to a pinned copy." .
 harv:modelKey a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "The cache key of a model answer the harvest used, so a purge can drop the answer." .
 harv:reason a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "Why a fact was quarantined." .
 harv:file a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "A file a harvest read, relative to the workspace." .

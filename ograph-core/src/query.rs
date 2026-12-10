@@ -1071,6 +1071,17 @@ pub struct GraphInfo {
     pub extractor: Option<String>,
     pub harvested_at: Option<String>,
     pub status: Option<String>,
+    /// The files the harvest read with the sha256 of their bytes, as `PATH@sha256:HEX`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sha256: Vec<String>,
+}
+
+/// The `harv:sha256` values of the harvest graph `g`, sorted.
+fn file_hashes(s: &Snapshot, g: Id) -> Vec<String> {
+    let Some(p) = s.iri(harv::SHA256).ok().flatten() else { return vec![] };
+    let mut out: Vec<String> = s.quads([Some(g), Some(p), None], GraphSel::Named(g)).filter_map(|q| literal(s, q.ok()?[2])).collect();
+    out.sort();
+    out
 }
 
 fn graph_info(s: &Snapshot, g: Id, cache: &mut FxHashMap<Id, GraphInfo>) -> GraphInfo {
@@ -1078,7 +1089,8 @@ fn graph_info(s: &Snapshot, g: Id, cache: &mut FxHashMap<Id, GraphInfo>) -> Grap
         return i.clone();
     }
     let get = |p: &str| s.iri(p).ok().flatten().and_then(|pid| s.quads([Some(g), Some(pid), None], GraphSel::Named(g)).next()?.ok()).and_then(|q| literal(s, q[2]));
-    let info = GraphInfo { graph: vocab::compact(&literal(s, g).unwrap_or_default()), source: get(harv::SOURCE), extractor: get(harv::EXTRACTOR), harvested_at: get(harv::AT), status: get(harv::STATUS) };
+    let sha256 = file_hashes(s, g);
+    let info = GraphInfo { graph: vocab::compact(&literal(s, g).unwrap_or_default()), source: get(harv::SOURCE), extractor: get(harv::EXTRACTOR), harvested_at: get(harv::AT), status: get(harv::STATUS), sha256 };
     cache.insert(g, info.clone());
     info
 }
@@ -1310,6 +1322,9 @@ pub struct Uses {
     pub source: String,
     /// The harvest graphs that hold its facts.
     pub graphs: Vec<String>,
+    /// The sha256 of each of its files as the harvest read them, as `PATH@sha256:HEX`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sha256: Vec<String>,
     /// The naming source (`catalog`, `ownership` or `docs`) it feeds. Every other file's
     /// application names are checked against it, so without it facts elsewhere can change too.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1433,7 +1448,7 @@ pub fn uses(s: &Snapshot, ont: &crate::ontology::Ontology, st: &Settings, target
     };
     let (harvest, quarantine) = (format!("{}harvest/", vocab::GRAPH), format!("{}/", vocab::QUARANTINE));
     let (file_p, rec_p) = (s.iri(harv::FILE)?, s.iri(evt::SOURCE_RECORD)?);
-    let mut out = Uses { source: if target.is_empty() { ".".to_owned() } else { target.to_owned() }, graphs: vec![], naming: None, facts: vec![], events: vec![], shared: vec![], chains: vec![], verdicts: vec![], quarantined: vec![], warnings: vec![] };
+    let mut out = Uses { source: if target.is_empty() { ".".to_owned() } else { target.to_owned() }, graphs: vec![], sha256: vec![], naming: None, facts: vec![], events: vec![], shared: vec![], chains: vec![], verdicts: vec![], quarantined: vec![], warnings: vec![] };
     // Graphs keyed by the file, graphs of several files that read it, and every input graph.
     let (mut own, mut spanning, mut input) = (Vec::new(), Vec::new(), FxHashSet::default());
     let mut quarantines: Vec<(Id, bool)> = Vec::new();
@@ -1470,7 +1485,9 @@ pub fn uses(s: &Snapshot, ont: &crate::ontology::Ontology, st: &Settings, target
             out.naming = Some(source.to_owned());
         }
         out.graphs.push(vocab::compact(&iri));
+        out.sha256.extend(file_hashes(s, g).into_iter().filter(|h| h.rsplit_once("@sha256:").is_some_and(|(p, _)| within(p, key))));
     }
+    out.sha256.sort();
     for &(g, _) in &graphs {
         let Some(rest) = literal(s, g).and_then(|iri| iri.strip_prefix(&quarantine).map(str::to_owned)) else { continue };
         let own = rest.split_once('/').is_some_and(|(_, p)| within(p, &enc));

@@ -716,6 +716,9 @@ pub fn submit_with(store: &Store, ont: &Ontology, batch: &Batch, now_ms: i64, ca
     for f in &batch.files {
         triples.push(h(harv::FILE, s(f)));
     }
+    for (path, hex) in &batch.hashes {
+        triples.push(h(harv::SHA256, s(&format!("{path}@sha256:{hex}"))));
+    }
     for k in &batch.model_keys {
         triples.push(h(harv::MODEL_KEY, s(k)));
     }

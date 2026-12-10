@@ -628,8 +628,18 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             print(json, &p, |p| {
                 println!("{}", p.node);
                 for f in &p.facts {
-                    let g: Vec<String> = f.graphs.iter().map(|g| format!("{} [{} via {} at {}]", g.graph, g.source.as_deref().unwrap_or("?"), g.extractor.as_deref().unwrap_or("?"), g.harvested_at.as_deref().unwrap_or("?"))).collect();
+                    let g: Vec<String> = f.graphs.iter().map(|g| {
+                        let status = g.status.as_deref().filter(|s| *s != "complete").map(|s| format!(", {s}")).unwrap_or_default();
+                        format!("{} [{} via {} at {}{status}]", g.graph, g.source.as_deref().unwrap_or("?"), g.extractor.as_deref().unwrap_or("?"), g.harvested_at.as_deref().unwrap_or("?"))
+                    }).collect();
                     println!("  {} {}\n      from {}", f.predicate, f.object, g.join(", "));
+                    // The bytes a cited record was read from, to match against a pinned copy.
+                    if f.predicate.ends_with("sourceRecord") {
+                        let file = f.object.trim_matches('"').split('#').next().unwrap_or_default();
+                        for h in f.graphs.iter().flat_map(|g| &g.sha256).filter(|h| h.rsplit_once("@sha256:").is_some_and(|(p, _)| p == file)) {
+                            println!("      read as {h}");
+                        }
+                    }
                     if let Some((m, h, c)) = &f.model {
                         println!("      proposed by model {m} (prompt {h}, confidence {c})");
                     }
@@ -673,6 +683,9 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 }
                 for g in &u.graphs {
                     println!("  in {g}: {} facts", u.facts.iter().filter(|f| &f.graph == g).count());
+                }
+                for h in &u.sha256 {
+                    println!("  read as {h}");
                 }
                 if !u.shared.is_empty() {
                     println!("  also stated by other files, so they stay: {}", u.shared.join(", "));

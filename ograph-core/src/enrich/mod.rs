@@ -310,6 +310,7 @@ pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unread
             b
         });
         b.model_keys = ctx.llm.map(|l| l.take_used()).unwrap_or_default();
+        b.hashes.extend(sha256_file(&file).map(|h| (key, h)));
         out.push(b);
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
@@ -361,9 +362,18 @@ pub fn incidents(paths: &[(&Path, bool)], held: &[String], ctx: &Ctx<'_>) -> Bat
         l.take_used();
     }
     let mut b = records::incidents(&files.iter().map(|(key, f, c)| (f.clone(), key.clone(), *c)).collect::<Vec<_>>(), degraded, ctx);
-    b.files = files.into_iter().map(|(key, ..)| key).collect();
+    b.files = files.iter().map(|(key, ..)| key.clone()).collect();
     b.model_keys = ctx.llm.map(|l| l.take_used()).unwrap_or_default();
+    b.hashes = files.iter().filter_map(|(key, f, _)| Some((key.clone(), sha256_file(f).ok()?))).collect();
     b
+}
+
+/// The sha256 of a file's bytes, in hex.
+pub fn sha256_file(path: &Path) -> std::io::Result<String> {
+    use sha2::Digest;
+    let mut h = sha2::Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut h)?;
+    Ok(hex::encode(h.finalize()))
 }
 
 /// Seconds, milliseconds, microseconds or nanoseconds since the epoch (number or numeric string), or RFC 3339 / ISO 8601

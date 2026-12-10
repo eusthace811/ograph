@@ -87,11 +87,13 @@ pub struct Batch {
     pub withheld: Vec<(ProposedFact, String)>,
     /// The cache keys of the model answers the batch used, kept as `harv:modelKey`.
     pub model_keys: Vec<String>,
+    /// Each file read and the sha256 of its bytes in hex, kept as `harv:sha256`.
+    pub hashes: Vec<(String, String)>,
 }
 
 impl Batch {
     pub fn new(source: &str, key: &str, extractor: &str) -> Self {
-        Self { source: source.into(), key: key.into(), extractor: extractor.into(), facts: vec![], records: Default::default(), degraded: vec![], left_out: vec![], files: vec![], withheld: vec![], model_keys: vec![] }
+        Self { source: source.into(), key: key.into(), extractor: extractor.into(), facts: vec![], records: Default::default(), degraded: vec![], left_out: vec![], files: vec![], withheld: vec![], model_keys: vec![], hashes: vec![] }
     }
 
     pub fn graph(&self) -> NamedNode {
