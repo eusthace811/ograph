@@ -500,3 +500,20 @@ fn a_log_window_keeps_only_the_events_that_start_inside_it() {
     harvest(&root);
     assert_eq!(at(&root), inside, "a full harvest keeps the window's interval");
 }
+
+#[test]
+fn purging_the_last_incident_empties_the_store_of_it_though_the_directory_is_left_empty() {
+    let one = "records/incidents/pd/one.json";
+    let root = workspace("purge-last", INCIDENTS, &[(one, &incident("INC-1", "pay name not resolved", "2026-12-10T09:00:00Z"))]);
+    harvest(&root);
+    assert_eq!(values(&root, TITLES), ["pay name not resolved"]);
+    std::fs::remove_file(root.join(one)).unwrap();
+    harvest_generation(&root, &format!(r#"{{"generation": 1, "deleted": [{{"path": "{one}", "reason": "purged"}}]}}"#)).unwrap();
+    assert!(values(&root, TITLES).is_empty(), "the generation explains the empty directory");
+    // Without a generation, an emptied directory is still treated as an unmounted share.
+    let other = workspace("empty-share", INCIDENTS, &[(one, &incident("INC-1", "pay name not resolved", "2026-12-10T09:00:00Z"))]);
+    harvest(&other);
+    std::fs::remove_file(other.join(one)).unwrap();
+    harvest(&other);
+    assert_eq!(values(&other, TITLES), ["pay name not resolved"]);
+}

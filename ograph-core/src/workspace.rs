@@ -651,7 +651,13 @@ impl Workspace {
         for src in ran {
             if let Source::Incidents { .. } = src {
                 if !std::mem::replace(&mut incidents_done, true) {
-                    batches.push(enrich::incidents(&incidents, &self.incident_files()?, ctx));
+                    // Files the generation deleted explain their own absence: an incident
+                    // directory it emptied is not an unmounted share.
+                    let mut held = self.incident_files()?;
+                    if let Scope::Generation(g) = scope {
+                        held.retain(|f| !g.deleted.iter().any(|d| &d.path == f));
+                    }
+                    batches.push(enrich::incidents(&incidents, &held, ctx));
                 }
                 continue;
             }
