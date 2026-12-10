@@ -132,7 +132,8 @@ harv:LlmFact a owl:Class ; rdfs:subClassOf og:Thing ; rdfs:comment "Provenance o
 harv:source a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "The source a harvest read." .
 harv:at a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:dateTime ; rdfs:comment "When the harvest last changed it." .
 harv:extractor a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "The rule or model that extracted a fact." .
-harv:status a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "Whether a harvest completed or was degraded." .
+harv:status a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "Whether a harvest completed or was degraded, or whether its file left the sources with its facts kept." .
+harv:modelKey a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "The cache key of a model answer the harvest used, so a purge can drop the answer." .
 harv:reason a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "Why a fact was quarantined." .
 harv:file a owl:DatatypeProperty ; rdfs:domain harv:Harvest ; rdfs:range xsd:string ; rdfs:comment "A file a harvest read, relative to the workspace." .
 harv:fact a owl:DatatypeProperty ; rdfs:domain og:Thing ; rdfs:range xsd:string ; rdfs:comment "The fact (subject, predicate, object) that provenance or a quarantine refers to." .
@@ -179,7 +180,9 @@ evt:severity og:vocabulary
 inc:status og:vocabulary [ og:value "open" ], [ og:value "mitigated" ], [ og:value "resolved" ] .
 ops:tier og:vocabulary [ og:value "critical" ], [ og:value "high" ], [ og:value "medium" ], [ og:value "low" ] .
 rca:state og:vocabulary [ og:value "accepted" ], [ og:value "rejected" ] .
-harv:status og:vocabulary [ og:value "complete" ], [ og:value "degraded" ] .
+harv:status og:vocabulary [ og:value "complete" ], [ og:value "degraded" ],
+  [ og:value "expired" ; rdfs:comment "Retention removed the file; its facts stay, and its records are no longer available." ],
+  [ og:value "tombstoned" ; rdfs:comment "The object left the source upstream; its facts stay under the gone = tombstone policy." ] .
 
 disc:category og:vocabulary
   [ og:value "DEPLOYMENT" ; rdfs:comment "A code rollout or rollback of our own service caused or fixed it." ],

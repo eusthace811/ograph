@@ -200,3 +200,112 @@ fn a_backup_restores_what_the_store_held_and_runs_while_writes_are_paused() {
     assert_eq!(values(&restore, VERSIONS), ["1.0.0"]);
     assert_eq!(status(&restore).generation, Some(9));
 }
+
+/// The values `query` selects in the store as known at `t`.
+fn values_known_at(root: &Path, t: i64, query: &str) -> Vec<String> {
+    let ws = Workspace::open(root).unwrap();
+    let (snap, _) = ws.known_at(&ograph_core::term::format_millis(t)).unwrap();
+    let mut out: Vec<String> = ograph_core::sparql::solutions(&snap, query).unwrap().into_iter().map(|row| match &row[0] {
+        Some(oxrdf::Term::Literal(l)) => l.value().to_owned(),
+        other => format!("{other:?}"),
+    }).collect();
+    out.sort();
+    out
+}
+
+/// A time strictly between what was recorded before the call and what is recorded after it.
+fn instant() -> i64 {
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let t = ograph_core::workspace::now_ms();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    t
+}
+
+fn delete(root: &Path, generation: u64, path: &str, reason: &str) {
+    std::fs::remove_file(root.join(path)).unwrap();
+    harvest_generation(root, &format!(r#"{{"generation": {generation}, "deleted": [{{"path": "{path}", "reason": "{reason}"}}]}}"#)).unwrap();
+}
+
+/// The status `why` shows for the graphs that state the version of the deployment event.
+fn deployment_status(root: &Path) -> Vec<String> {
+    let ws = Workspace::open(root).unwrap();
+    let snap = ws.store.snapshot().unwrap();
+    let rows = ograph_core::sparql::solutions(&snap, "PREFIX evt: <https://ograph.dev/evt#> SELECT ?e WHERE { ?e evt:version ?v }").unwrap();
+    let Some(oxrdf::Term::NamedNode(e)) = &rows[0][0] else { panic!("{rows:?}") };
+    let why = serde_json::to_value(ograph_core::query::why(&snap, e.as_str(), None, 4).unwrap()).unwrap();
+    let fact = why["facts"].as_array().unwrap().iter().find(|f| f["predicate"].as_str().unwrap().ends_with("sourceRecord")).unwrap().clone();
+    fact["graphs"].as_array().unwrap().iter().map(|g| g["status"].as_str().unwrap_or_default().to_owned()).collect()
+}
+
+#[test]
+fn an_expired_file_keeps_its_episodes_marked_unavailable_and_a_full_harvest_keeps_them() {
+    let a = "records/deployments/a.json";
+    let root = workspace("expired", DEPLOYMENTS, &[(a, &deploy("1.0.0"))]);
+    harvest(&root);
+    assert_eq!(deployment_status(&root), ["complete"]);
+    delete(&root, 1, a, "expired");
+    assert_eq!(values(&root, VERSIONS), ["1.0.0"]);
+    assert_eq!(deployment_status(&root), ["expired"]);
+    harvest(&root);
+    assert_eq!(values(&root, VERSIONS), ["1.0.0"], "a full harvest does not prune an expired file's graph");
+    write(&root, &[(a, &deploy("1.0.1"))]);
+    harvest_generation(&root, &format!(r#"{{"generation": 2, "changed": ["{a}"]}}"#)).unwrap();
+    assert_eq!((values(&root, VERSIONS), deployment_status(&root)), (vec!["1.0.1".to_owned()], vec!["complete".to_owned()]), "a file fetched again is harvested as usual");
+}
+
+#[test]
+fn gone_and_corrected_retract_and_the_history_keeps_what_they_retracted() {
+    for reason in ["gone", "corrected"] {
+        let a = "records/deployments/a.json";
+        let root = workspace(&format!("retract-{reason}"), DEPLOYMENTS, &[(a, &deploy("1.0.0")), ("records/deployments/b.json", &deploy("2.0.0"))]);
+        harvest(&root);
+        let t = instant();
+        delete(&root, 1, a, reason);
+        assert_eq!(values(&root, VERSIONS), ["2.0.0"], "{reason}");
+        assert_eq!(values_known_at(&root, t, VERSIONS), ["1.0.0", "2.0.0"], "{reason}");
+    }
+}
+
+#[test]
+fn under_the_tombstone_policy_a_gone_file_keeps_its_facts() {
+    let a = "records/deployments/a.json";
+    let root = workspace("tombstone", &format!("{DEPLOYMENTS}[generations]\ngone = \"tombstone\"\n"), &[(a, &deploy("1.0.0"))]);
+    harvest(&root);
+    delete(&root, 1, a, "gone");
+    assert_eq!(values(&root, VERSIONS), ["1.0.0"]);
+    assert_eq!(deployment_status(&root), ["tombstoned"]);
+}
+
+#[test]
+fn a_purge_removes_the_facts_their_history_and_the_model_answers_of_the_purged_files_only() {
+    let (one, two) = ("records/incidents/pd/one.json", "records/incidents/pd/two.json");
+    let d = "records/deployments/a.json";
+    let root = workspace(
+        "purge",
+        &format!("{DEPLOYMENTS}[[source]]\nkind = \"incidents\"\npath = \"records/incidents\"\nclassify = true\n"),
+        &[(one, &incident("INC-1", "pay name not resolved", "2026-12-10T09:00:00Z")), (two, &incident("INC-2", "pay disk full", "2026-12-10T10:00:00Z")), (d, &deploy("1.0.0"))],
+    );
+    let model = r#"cat >/dev/null; echo '{"fault_class":"UNKNOWN","quote":"","confidence":0.5}'"#;
+    let config = std::fs::read_to_string(root.join(".ograph/config.toml")).unwrap();
+    std::fs::write(root.join(".ograph/config.toml"), format!("{config}[llm.extract]\ncommand = [\"sh\", \"-c\", {model:?}]\nmodel = \"stand-in\"\n")).unwrap();
+    harvest(&root);
+    let cache = || std::fs::read_to_string(root.join(".ograph/cache/llm.jsonl")).unwrap().lines().count();
+    assert_eq!(cache(), 2);
+    // A second version of the deployment, so its graph has history before the purge.
+    write(&root, &[(d, &deploy("1.0.1"))]);
+    harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{d}"]}}"#)).unwrap();
+    let t = instant();
+    assert_eq!(values_known_at(&root, t, VERSIONS), ["1.0.1"]);
+    std::fs::remove_file(root.join(one)).unwrap();
+    std::fs::remove_file(root.join(d)).unwrap();
+    harvest_generation(&root, &format!(r#"{{"generation": 2, "deleted": [{{"path": "{one}", "reason": "purged"}}, {{"path": "{d}", "reason": "purged"}}]}}"#)).unwrap();
+    assert_eq!(values(&root, TITLES), ["pay disk full"]);
+    assert!(values(&root, VERSIONS).is_empty());
+    assert_eq!(values_known_at(&root, t, TITLES), ["pay disk full"], "the history no longer holds the purged incident");
+    assert!(values_known_at(&root, t, VERSIONS).is_empty(), "nor the purged deployment, in either version");
+    let ws = Workspace::open(&root).unwrap();
+    assert_eq!(cache(), 1, "the purged title's model answer is gone, the other one stays");
+    assert!(!root.join(".ograph/purge.pending").exists());
+    let history = ograph_core::sparql::solutions(&ws.known_at(&ograph_core::term::format_millis(t)).unwrap().0, "SELECT ?s WHERE { ?s ?p \"pay name not resolved\" }").unwrap();
+    assert!(history.is_empty(), "{history:?}");
+}

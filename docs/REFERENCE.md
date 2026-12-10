@@ -86,6 +86,16 @@ ofetch publishes its files in numbered generations and writes each one to `.ofet
 
 - **Paths** are relative to the workspace root. A path that is absolute or has a `.` or `..` part is an error, and so is a deletion `reason` other than `expired`, `gone`, `corrected` or `purged`.
 - **Only the named batches run.** A per-file source harvests only the changed files below its path. The graphs of the deleted files below it are retired. Incidents keep their one batch: when any changed or deleted path is below an incident source, the whole batch runs again over every incident file, with no time filter, since it replaces the whole `incidents/all` graph. A catalog or code source runs whole when a path is below it. Correlation runs for every incident, as after `--only`.
+- **A deletion does what its reason says.** A file that disappears outside a generation is still pruned by the next full harvest, as before.
+
+  | `reason` | Facts | History | Model answers |
+  |---|---|---|---|
+  | `expired` | Kept. The file's harvest gets `harv:status "expired"` and a `harv:reason`, so `why` shows its records as no longer available | Kept | Kept |
+  | `gone` | Removed, or with `[generations] gone = "tombstone"` kept, with `harv:status "tombstoned"` | Kept | Kept |
+  | `corrected` | Removed, as when a file changes | Kept | Kept |
+  | `purged` | Removed | The file's graphs lose their history, and every graph loses the history rows about a node no graph states once the harvest is done, such as the purged file's events in old chains | The answers in `.ograph/cache/llm.jsonl` that the file's harvests used and no other graph uses go |
+
+  A full harvest does not prune an `expired` or `tombstoned` graph for its file being gone; a later generation that changes the file again harvests it as usual. Each harvest lists the cache keys of the model answers it used as `harv:modelKey`, which is how a purge finds them. An incident file is purged by running the incident batch again without it, and what only it stated is then forgotten. A purge first writes what it will forget to `.ograph/purge.pending`, so a crash before the end of the harvest is finished by the next harvest. Terms stay in the store's dictionary, unreachable from any fact, and freed pages hold old bytes until `ograph compact`. Verdicts are kept.
 - **The generation is recorded last.** After every batch has committed, the number goes into the store's `meta` table, and `status --json` reports it as `generation`. A crash before that leaves the generation unrecorded, and harvesting it again converges, since each batch replaces its graph. A generation lower than the recorded one is refused; the recorded one again is harvested again.
 - **`status` stays quiet about what a generation harvested.** The generation updates the entries of the files it read and deleted in `.ograph/harvested`, so only edits no generation named are reported as changed.
 
@@ -138,6 +148,9 @@ evidence_in_store = false   # at least one piece of evidence must name a node in
 
 [incidents]                 # optional; how a field stated by several records is chosen
 merge = { at = "earliest", severity = "max" }  # default = "last" for every field
+
+[generations]               # optional; how `harvest --generation` treats deleted files
+gone = "retract"            # a "gone" deletion removes the file's facts; "tombstone" keeps them, marked tombstoned
 
 [llm.extract]               # optional; without it, discussions get regex facts only
 command = ["pi", "-p", "--no-tools", "--no-session", "--no-extensions", "--no-skills",

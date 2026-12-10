@@ -5,7 +5,8 @@ use crate::correlate::{self, Settings};
 use anyhow::Context;
 use crate::enrich::{self, Ctx, Detect, Source};
 use crate::gateway::{self, Outcome};
-use crate::generation::{self, Generation};
+use crate::generation::{self, Generation, Reason};
+use rustc_hash::FxHashSet;
 use crate::llm::{Llm, LlmConfig};
 use crate::model::{Batch, EntityRef, Extraction, known, lit, obj, slug};
 use crate::ontology::Ontology;
@@ -26,6 +27,7 @@ pub struct Config {
     pub correlation: Settings,
     pub verdict: VerdictPolicy,
     pub incidents: IncidentsSection,
+    pub generations: GenerationsSection,
     pub llm: Option<LlmSection>,
     /// How many days of removed facts `ograph compact` keeps for `--known-at` and `changes`.
     pub history_days: Option<u32>,
@@ -71,6 +73,24 @@ impl VerdictPolicy {
 #[serde(default, deny_unknown_fields)]
 pub struct IncidentsSection {
     pub merge: enrich::records::Merge,
+}
+
+/// How a generation harvest treats deleted files (see [`Reason`]).
+#[derive(Debug, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct GenerationsSection {
+    pub gone: GonePolicy,
+}
+
+/// What a `gone` deletion does to the file's facts.
+#[derive(Debug, Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GonePolicy {
+    /// Remove them; the history keeps them, as for a corrected file.
+    #[default]
+    Retract,
+    /// Keep them, with the harvest marked `tombstoned`.
+    Tombstone,
 }
 
 #[derive(Debug, Deserialize)]
@@ -393,11 +413,15 @@ impl Workspace {
             let lines: Vec<String> = std::iter::once(started.to_string()).chain(read.iter().map(crate::status::marker_line)).collect();
             std::fs::write(self.dir.join(HARVESTED), lines.join("\n") + "\n")?;
         }
+        // The last write of the harvest: a generation is recorded only once every batch it feeds
+        // has committed. A crash before it leaves the generation unrecorded, and harvesting it
+        // again converges, since each batch replaces its graph.
+        let generation = match scope {
+            Scope::Generation(g) => Some(g.generation),
+            _ => None,
+        };
+        self.scrub(generation)?;
         if let Scope::Generation(g) = scope {
-            // The last write of the harvest: a generation is recorded only once every batch it
-            // feeds has committed. A crash before it leaves the generation unrecorded, and
-            // harvesting it again converges, since each batch replaces its graph.
-            self.store.transact(|tx| tx.set_meta(GENERATION, g.generation))?;
             crate::status::restamp(self, g)?;
         }
         Ok(out)
@@ -442,23 +466,111 @@ impl Workspace {
         enrich::rel(&self.root, &self.root.join(s.path())).split('/').filter(|p| *p != ".").collect::<Vec<_>>().join("/")
     }
 
-    /// Clears the graphs of the per-file sources in `layer` whose files the generation deleted.
+    /// Applies the generation's deletions below the sources of `layer`, by their reason:
+    ///
+    /// - `expired`: the facts stay; the harvest is marked `expired`, so its records read as no
+    ///   longer available.
+    /// - `gone`: retracted, or under `gone = "tombstone"` kept and marked `tombstoned`.
+    /// - `corrected`: retracted; the history keeps them.
+    /// - `purged`: retracted, and the graph, the nodes only it stated and its model answers are
+    ///   noted in `.ograph/purge.pending` before anything is removed, for [`Workspace::scrub`].
+    ///
+    /// A source harvested as one batch (incidents) runs again whole, which drops what only the
+    /// deleted files stated; for a purge, its nodes and model answers are noted the same way.
     fn retire(&self, layer: &[&Source], g: &Generation) -> anyhow::Result<()> {
         let snap = self.store.snapshot()?;
-        let mut stale = Vec::new();
-        for src in layer.iter().filter(|s| per_file(s)) {
+        let mut clear = Vec::new();
+        let mut marks = Vec::new();
+        let mut purge = Purge::default();
+        for src in layer {
             let dir = self.source_dir(src);
-            for d in g.deleted.iter().filter(|d| generation::under(&d.path, &dir)) {
+            let deleted: Vec<&generation::Deletion> = g.deleted.iter().filter(|d| generation::under(&d.path, &dir)).collect();
+            if !per_file(src) {
+                if matches!(src, Source::Incidents { .. }) && deleted.iter().any(|d| d.reason == Reason::Purged) {
+                    purge.note(&snap, &Batch::new("incidents", "all", "").graph(), false)?;
+                }
+                continue;
+            }
+            for d in deleted {
                 let b = Batch::new(src.name(), &d.path, "");
-                for graph in [b.graph(), b.quarantine_graph()] {
-                    stale.extend(snap.iri(graph.as_str())?);
+                let Some(gid) = snap.iri(b.graph().as_str())? else { continue };
+                let kept = match d.reason {
+                    Reason::Expired => Some(("expired", format!("expired at generation {}: retention removed {}, so its records are no longer available", g.generation, d.path))),
+                    Reason::Gone if self.config.generations.gone == GonePolicy::Tombstone => Some(("tombstoned", format!("gone at generation {}: the object of {} no longer exists upstream", g.generation, d.path))),
+                    _ => None,
+                };
+                match kept {
+                    Some((status, reason)) => marks.push((gid, status, reason)),
+                    None => {
+                        if d.reason == Reason::Purged {
+                            purge.note(&snap, &b.graph(), true)?;
+                            purge.note(&snap, &b.quarantine_graph(), true)?;
+                        }
+                        clear.push(gid);
+                        clear.extend(snap.iri(b.quarantine_graph().as_str())?);
+                    }
                 }
             }
         }
         drop(snap);
-        if !stale.is_empty() {
-            self.store.transact(|tx| stale.into_iter().try_for_each(|g| tx.clear_graph(g).map(drop)))?;
+        if !purge.is_empty() {
+            purge.save(&self.dir)?;
         }
+        if clear.is_empty() && marks.is_empty() {
+            return Ok(());
+        }
+        self.store.transact(|tx| {
+            for g in clear {
+                tx.clear_graph(g)?;
+            }
+            let status = tx.intern(&NamedNode::new_unchecked(vocab::harv::STATUS).into())?;
+            let reason = tx.intern(&NamedNode::new_unchecked(vocab::harv::REASON).into())?;
+            for (g, value, why) in marks {
+                let old: Vec<[u64; 4]> = tx.graph_quads(g)?.into_iter().filter(|q| q[0] == g && q[1] == status).collect();
+                tx.remove(old)?;
+                let value = tx.intern(&oxrdf::Literal::new_simple_literal(value).into())?;
+                let why = tx.intern(&oxrdf::Literal::new_simple_literal(why).into())?;
+                tx.insert(vec![[g, status, value, g], [g, reason, why, g]])?;
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Finishes the purges noted in `.ograph/purge.pending`: forgets the history of the purged
+    /// graphs and every history row about a node only they stated, and drops the model answers
+    /// no graph uses any more from `.ograph/cache/llm.jsonl`. It runs after correlation, whose
+    /// removals also reach the history, and in the transaction that records `generation`.
+    fn scrub(&self, generation: Option<u64>) -> anyhow::Result<()> {
+        let Some(purge) = Purge::load(&self.dir)? else {
+            if let Some(n) = generation {
+                self.store.transact(|tx| tx.set_meta(GENERATION, n))?;
+            }
+            return Ok(());
+        };
+        let snap = self.store.snapshot()?;
+        let ids = |iris: &[String]| -> anyhow::Result<FxHashSet<u64>> { Ok(iris.iter().map(|i| snap.iri(i)).collect::<Result<Vec<_>, _>>()?.into_iter().flatten().collect()) };
+        let graphs = ids(&purge.graphs)?;
+        let mut nodes = ids(&purge.nodes)?;
+        nodes.retain(|&n| snap.quads([Some(n), None, None], crate::store::GraphSel::Union).next().is_none());
+        let mut keys: HashSet<String> = purge.keys.into_iter().collect();
+        if let Some(p) = snap.iri(vocab::harv::MODEL_KEY)? {
+            for q in snap.quads([None, Some(p), None], crate::store::GraphSel::Union) {
+                if let Some(k) = correlate::literal(&snap, q?[2]) {
+                    keys.remove(&k);
+                }
+            }
+        }
+        drop(snap);
+        self.store.transact(|tx| {
+            tx.forget(&graphs, &nodes)?;
+            if let Some(n) = generation {
+                tx.set_meta(GENERATION, n)?;
+            }
+            Ok(())
+        })?;
+        crate::llm::drop_cached(&self.dir.join("cache").join("llm.jsonl"), &keys)?;
+        std::fs::remove_file(self.dir.join(PURGE_PENDING))?;
         Ok(())
     }
 
@@ -545,12 +657,21 @@ impl Workspace {
             .flat_map(|s| [format!("{}harvest/{}/", vocab::GRAPH, slug(s)), format!("{}/{}/", vocab::QUARANTINE, slug(s))])
             .collect();
         let snap = self.store.snapshot()?;
+        let status = snap.iri(vocab::harv::STATUS)?;
+        // The graph of a harvest, or of the harvest a quarantine graph belongs to, whose file left
+        // on purpose (expired, tombstoned).
+        let left_on_purpose = |n: &NamedNode| -> anyhow::Result<bool> {
+            let harvest = n.as_str().replacen(vocab::QUARANTINE, &format!("{}harvest", vocab::GRAPH), 1);
+            let (Some(status), Some(h)) = (status, snap.iri(&harvest)?) else { return Ok(false) };
+            Ok(snap.object(h, status)?.and_then(|v| correlate::literal(&snap, v)).is_some_and(|v| KEPT_STATUSES.contains(&v.as_str())))
+        };
         let mut stale = Vec::new();
         for (g, _) in snap.graphs()? {
             if let oxrdf::Term::NamedNode(n) = snap.term(g)?
                 && prefixes.iter().any(|p| n.as_str().starts_with(p.as_str()))
                 && !kept.contains(&n)
                 && !kept_below.iter().any(|p| n.as_str().starts_with(p.as_str()))
+                && !left_on_purpose(&n)?
             {
                 stale.push(g);
             }
@@ -750,6 +871,77 @@ fn copy_dir(from: &Path, to: &Path) -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+/// `.ograph/` file of the purges a harvest has begun and not finished: what to forget once
+/// correlation has run, kept so a crash in between does not lose it.
+const PURGE_PENDING: &str = "purge.pending";
+
+/// What a purge removes beyond the graphs it clears, by IRI, since ids are not stable in a file.
+#[derive(Default, serde::Serialize, Deserialize)]
+struct Purge {
+    /// Graphs whose history goes.
+    graphs: Vec<String>,
+    /// Nodes whose history goes, if no graph states them once the harvest is done.
+    nodes: Vec<String>,
+    /// Model answers that go, if no graph lists them once the harvest is done.
+    keys: Vec<String>,
+}
+
+impl Purge {
+    fn is_empty(&self) -> bool {
+        self.graphs.is_empty() && self.nodes.is_empty() && self.keys.is_empty()
+    }
+
+    /// Notes the subjects and model answers of `graph`, and with `whole` the graph itself.
+    fn note(&mut self, snap: &crate::store::Snapshot, graph: &NamedNode, whole: bool) -> anyhow::Result<()> {
+        let Some(g) = snap.iri(graph.as_str())? else { return Ok(()) };
+        if whole {
+            self.graphs.push(graph.as_str().to_owned());
+        }
+        let key = snap.iri(vocab::harv::MODEL_KEY)?;
+        for q in snap.quads([None; 3], crate::store::GraphSel::Named(g)) {
+            let [s, p, o, _] = q?;
+            if let oxrdf::Term::NamedNode(n) = snap.term(s)? {
+                self.nodes.push(n.into_string());
+            }
+            if Some(p) == key
+                && let Some(k) = correlate::literal(snap, o)
+            {
+                self.keys.push(k);
+            }
+        }
+        Ok(())
+    }
+
+    /// Adds to the pending purge on disk, durably.
+    fn save(mut self, dir: &Path) -> anyhow::Result<()> {
+        if let Some(earlier) = Self::load(dir)? {
+            self.graphs.extend(earlier.graphs);
+            self.nodes.extend(earlier.nodes);
+            self.keys.extend(earlier.keys);
+        }
+        for v in [&mut self.graphs, &mut self.nodes, &mut self.keys] {
+            v.sort();
+            v.dedup();
+        }
+        let tmp = dir.join(format!("{PURGE_PENDING}.new"));
+        std::fs::write(&tmp, serde_json::to_string(&self)?)?;
+        std::fs::File::open(&tmp)?.sync_all()?;
+        std::fs::rename(&tmp, dir.join(PURGE_PENDING))?;
+        Ok(())
+    }
+
+    fn load(dir: &Path) -> anyhow::Result<Option<Self>> {
+        match std::fs::read_to_string(dir.join(PURGE_PENDING)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            r => Ok(Some(serde_json::from_str(&r?)?)),
+        }
+    }
+}
+
+/// The statuses of a harvest whose file left the sources with its facts kept on purpose. Full
+/// harvests do not prune such a graph for its file being gone.
+const KEPT_STATUSES: [&str; 2] = ["expired", "tombstoned"];
 
 /// What a harvest reruns.
 #[derive(Clone, Copy)]

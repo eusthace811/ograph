@@ -716,6 +716,9 @@ pub fn submit_with(store: &Store, ont: &Ontology, batch: &Batch, now_ms: i64, ca
     for f in &batch.files {
         triples.push(h(harv::FILE, s(f)));
     }
+    for k in &batch.model_keys {
+        triples.push(h(harv::MODEL_KEY, s(k)));
+    }
     // Per-fact provenance for model-proposed facts: model, prompt hash and confidence.
     for (t, i) in &accepted {
         let Some(ProposedFact { method: Extraction::Llm { model, prompt_hash, confidence }, evidence, .. }) = batch.facts.get(*i) else { continue };

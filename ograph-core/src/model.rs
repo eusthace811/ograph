@@ -85,11 +85,13 @@ pub struct Batch {
     /// Facts the enricher itself refuses, with the reason: the gateway quarantines them
     /// unchecked, so the refusal is on record.
     pub withheld: Vec<(ProposedFact, String)>,
+    /// The cache keys of the model answers the batch used, kept as `harv:modelKey`.
+    pub model_keys: Vec<String>,
 }
 
 impl Batch {
     pub fn new(source: &str, key: &str, extractor: &str) -> Self {
-        Self { source: source.into(), key: key.into(), extractor: extractor.into(), facts: vec![], records: Default::default(), degraded: vec![], left_out: vec![], files: vec![], withheld: vec![] }
+        Self { source: source.into(), key: key.into(), extractor: extractor.into(), facts: vec![], records: Default::default(), degraded: vec![], left_out: vec![], files: vec![], withheld: vec![], model_keys: vec![] }
     }
 
     pub fn graph(&self) -> NamedNode {

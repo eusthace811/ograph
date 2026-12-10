@@ -136,6 +136,7 @@ ns!(harv, "https://ograph.dev/harv#", {
     FACT = "fact",
     STATUS = "status",
     FILE = "file",
+    MODEL_KEY = "modelKey",
 });
 
 pub const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";

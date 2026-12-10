@@ -433,6 +433,21 @@ impl<'t> Tx<'t> {
         Ok(fresh.len())
     }
 
+    /// Forgets every history row of the graphs `graphs`, and every one whose subject or object
+    /// is in `nodes`. Returns how many went.
+    pub fn forget(&mut self, graphs: &FxHashSet<Id>, nodes: &FxHashSet<Id>) -> Result<u64> {
+        if graphs.is_empty() && nodes.is_empty() {
+            return Ok(0);
+        }
+        let mut gone = 0;
+        self.history.retain(|[g, s, _, o, _], _| {
+            let forget = graphs.contains(&g) || nodes.contains(&s) || nodes.contains(&o);
+            gone += u64::from(forget);
+            !forget
+        })?;
+        Ok(gone)
+    }
+
     /// Sets a counter in the store's `meta` table, in this transaction.
     pub fn set_meta(&mut self, key: &str, value: u64) -> Result<()> {
         self.meta.insert(key, value)?;

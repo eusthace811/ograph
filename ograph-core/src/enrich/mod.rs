@@ -278,6 +278,9 @@ pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unread
     let mut bursts = Vec::new();
     for file in files {
         let key = rel(ctx.root, &file);
+        if let Some(l) = ctx.llm {
+            l.take_used();
+        }
         let result = match source {
             Source::Catalog { .. } | Source::Code { .. } | Source::Incidents { .. } => unreachable!("harvested as one batch"),
             Source::Errors { .. } => errors::harvest(&file, &key, ctx),
@@ -301,11 +304,13 @@ pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unread
             Source::Traces { .. } => signals::traces(&file, &key, ctx.detect),
             Source::Discussions { actions, known_apps, .. } => discussions::harvest(&file, &key, ctx, *actions, *known_apps),
         };
-        out.push(result.unwrap_or_else(|e| {
+        let mut b = result.unwrap_or_else(|e| {
             let mut b = Batch::new(source.name(), &key, "failed");
             b.degraded.push(format!("{key}: {e:#}"));
             b
-        }));
+        });
+        b.model_keys = ctx.llm.map(|l| l.take_used()).unwrap_or_default();
+        out.push(b);
     }
     signals::locate_bursts(&mut out, ctx, &bursts);
     // A workspace whose ontology copy predates one of these terms would quarantine every fact
@@ -352,8 +357,12 @@ pub fn incidents(paths: &[(&Path, bool)], held: &[String], ctx: &Ctx<'_>) -> Bat
     // A file under two sources is classified when either asks.
     files.sort_by(|x, y| (&x.0, y.2).cmp(&(&y.0, x.2)));
     files.dedup_by(|x, y| x.0 == y.0);
+    if let Some(l) = ctx.llm {
+        l.take_used();
+    }
     let mut b = records::incidents(&files.iter().map(|(key, f, c)| (f.clone(), key.clone(), *c)).collect::<Vec<_>>(), degraded, ctx);
     b.files = files.into_iter().map(|(key, ..)| key).collect();
+    b.model_keys = ctx.llm.map(|l| l.take_used()).unwrap_or_default();
     b
 }
 

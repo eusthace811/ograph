@@ -35,6 +35,8 @@ pub struct Llm {
     pub config: LlmConfig,
     cache_path: PathBuf,
     cache: Mutex<HashMap<String, String>>,
+    /// The cache keys of the answers given since [`Llm::take_used`] last ran.
+    used: Mutex<Vec<String>>,
 }
 
 #[derive(serde::Serialize, Deserialize)]
@@ -45,6 +47,33 @@ struct Entry {
 
 pub fn hash(s: &str) -> String {
     hex::encode(crate::gateway::sha2_hash(s))[..16].to_owned()
+}
+
+/// Removes the cached answers whose keys are in `keys` from the cache file at `path`, so a
+/// purged input's answer is asked again rather than kept. The file is rewritten whole and
+/// renamed in. Returns how many lines went.
+pub fn drop_cached(path: &std::path::Path, keys: &std::collections::HashSet<String>) -> anyhow::Result<usize> {
+    let Ok(text) = std::fs::read_to_string(path) else { return Ok(0) };
+    let mut gone = 0;
+    let kept: Vec<&str> = text
+        .lines()
+        .filter(|l| {
+            let drop = serde_json::from_str::<Entry>(l).is_ok_and(|e| keys.contains(&e.key));
+            gone += usize::from(drop);
+            !drop
+        })
+        .collect();
+    if gone > 0 {
+        let tmp = path.with_extension("jsonl.new");
+        let mut body = kept.join("\n");
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        std::fs::write(&tmp, body)?;
+        std::fs::File::open(&tmp)?.sync_all()?;
+        std::fs::rename(&tmp, path)?;
+    }
+    Ok(gone)
 }
 
 impl Llm {
@@ -59,7 +88,7 @@ impl Llm {
                 }
             }
         }
-        Self { config, cache_path, cache: Mutex::new(cache) }
+        Self { config, cache_path, cache: Mutex::new(cache), used: Mutex::new(Vec::new()) }
     }
 
     fn key(&self, prompt: &str, input: &str) -> String {
@@ -74,6 +103,7 @@ impl Llm {
     pub fn ask(&self, prompt: &str, input: &str) -> anyhow::Result<String> {
         let key = self.key(prompt, input);
         if let Some(a) = self.cached(&key) {
+            self.used.lock().unwrap().push(key);
             return Ok(a);
         }
         // One retry: a timeout is usually the transport, not the question.
@@ -87,7 +117,8 @@ impl Llm {
             std::fs::create_dir_all(dir)?;
         }
         let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&self.cache_path)?;
-        writeln!(f, "{}", serde_json::to_string(&Entry { key, answer: answer.clone() })?)?;
+        writeln!(f, "{}", serde_json::to_string(&Entry { key: key.clone(), answer: answer.clone() })?)?;
+        self.used.lock().unwrap().push(key);
         Ok(answer)
     }
 
@@ -174,6 +205,14 @@ impl Llm {
     }
 
     /// Runs `ask` over many inputs with `parallel` workers, keeping input order.
+    /// The cache keys of the answers given since the last call, sorted, each once.
+    pub fn take_used(&self) -> Vec<String> {
+        let mut keys = std::mem::take(&mut *self.used.lock().unwrap());
+        keys.sort();
+        keys.dedup();
+        keys
+    }
+
     pub fn ask_all(&self, prompt: &str, inputs: &[String]) -> Vec<anyhow::Result<String>> {
         crate::ordered_map(inputs, self.config.parallel, |input| self.ask(prompt, input))
     }
