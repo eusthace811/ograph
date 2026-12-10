@@ -129,9 +129,50 @@ impl Store {
 
     /// An exclusive lock across processes and threads, released when the file is dropped. A
     /// harvest or verdict holds it from its snapshot to its commit, so it never commits facts
-    /// checked against a snapshot another writer has since changed.
+    /// checked against a snapshot another writer has since changed. While writes are paused
+    /// ([`Store::pause`]) it is refused.
     pub fn write_lock(&self) -> std::io::Result<std::fs::File> {
+        let lock = write_lock_at(&self.path)?;
+        if let Ok(why) = std::fs::read_to_string(self.paused_path()) {
+            return Err(std::io::Error::other(format!("writes to {} are paused ({}); `ograph resume` ends the pause", self.path.display(), why.trim())));
+        }
+        Ok(lock)
+    }
+
+    /// The write lock whether or not writes are paused, for a reader that needs no writer to
+    /// run, such as a backup.
+    pub fn quiet_lock(&self) -> std::io::Result<std::fs::File> {
         write_lock_at(&self.path)
+    }
+
+    fn paused_path(&self) -> PathBuf {
+        self.path.with_extension("paused")
+    }
+
+    /// Pauses every writer, in this process and any other, until [`Store::resume`]: the pause
+    /// is a file beside the store that [`Store::write_lock`] checks, so it outlasts the process
+    /// that asked for it. It is written under the write lock, so when it returns no write is in
+    /// flight. Pausing again keeps the first reason.
+    pub fn pause(&self, why: &str) -> std::io::Result<()> {
+        let _lock = write_lock_at(&self.path)?;
+        let path = self.paused_path();
+        if !path.exists() {
+            std::fs::write(&path, why)?;
+        }
+        Ok(())
+    }
+
+    /// Ends a pause; resuming when nothing is paused does nothing.
+    pub fn resume(&self) -> std::io::Result<()> {
+        match std::fs::remove_file(self.paused_path()) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    /// Why writes are paused, if they are.
+    pub fn paused(&self) -> Option<String> {
+        std::fs::read_to_string(self.paused_path()).ok().map(|s| s.trim().to_owned())
     }
 
     /// Every commit is durable: redb refuses non-durable commits on a file shared between

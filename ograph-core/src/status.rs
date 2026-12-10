@@ -22,6 +22,8 @@ pub struct Status {
     pub unjudged: Vec<String>,
     /// The last ofetch generation harvested, if any was.
     pub generation: Option<u64>,
+    /// Who paused writes and when, while they are paused.
+    pub paused: Option<String>,
 }
 
 impl Status {
@@ -75,7 +77,7 @@ pub fn status(ws: &Workspace) -> anyhow::Result<Status> {
         changed.extend(present.iter().filter(|f| !read.contains_key(*f)).map(|f| f.to_string()));
     }
     let snap = ws.store.snapshot()?;
-    Ok(Status { harvested_at: harvested.map(crate::term::format_millis), changed: changed.into_iter().collect(), unjudged: unjudged(&snap)?, generation: snap.meta(crate::workspace::GENERATION)? })
+    Ok(Status { harvested_at: harvested.map(crate::term::format_millis), changed: changed.into_iter().collect(), unjudged: unjudged(&snap)?, generation: snap.meta(crate::workspace::GENERATION)?, paused: ws.store.paused() })
 }
 
 /// Brings the marker of the last full harvest up to date with the files a generation harvest

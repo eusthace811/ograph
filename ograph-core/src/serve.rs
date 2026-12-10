@@ -221,6 +221,18 @@ pub fn call(ws: &Workspace, method: &str, p: &Value) -> anyhow::Result<Value> {
                 }
             }
         }
+        "pause" => {
+            ws.pause(p.get("by").and_then(Value::as_str).unwrap_or("rpc"))?;
+            json!({"paused": ws.store.paused()})
+        }
+        "resume" => {
+            ws.store.resume()?;
+            json!({"paused": null})
+        }
+        "backup" => {
+            drop(snap);
+            serde_json::to_value(ws.backup(&ws.root.join(arg(p, "dest")?))?)?
+        }
         "resolve" => {
             let m: Vec<String> = p.get("mentions").and_then(Value::as_array).ok_or_else(|| anyhow::anyhow!("missing parameter mentions"))?.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect();
             serde_json::to_value(query::resolve(&snap, &m)?)?

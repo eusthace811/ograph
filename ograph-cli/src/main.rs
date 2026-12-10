@@ -202,6 +202,16 @@ enum Cmd {
     Stats,
     /// Drop history older than history_days, then rewrite the store file without free pages
     Compact,
+    /// Copy .ograph/ to DEST, a new directory, with the store copied while no writer runs
+    Backup { dest: PathBuf },
+    /// Pause every writer of the store (harvests, verdicts, compact) until `ograph resume`
+    Pause {
+        /// Who paused, recorded with the pause
+        #[arg(long, default_value = "cli")]
+        by: String,
+    },
+    /// End a pause
+    Resume,
     /// Keep the store open and answer JSON-RPC over TCP (also MCP over stdio with --mcp)
     Serve {
         #[arg(long, default_value = "127.0.0.1:0")]
@@ -943,6 +953,21 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             print(json, &serde_json::json!({"bytes_before": before, "bytes_after": after, "history_rows_pruned": pruned, "history_days": days}), |_| {
                 println!("{:.1} MiB -> {:.1} MiB; dropped {pruned} history rows older than {days} days", before as f64 / 1048576.0, after as f64 / 1048576.0)
             });
+            Ok(true)
+        }
+        Cmd::Backup { dest } => {
+            let b = ws.backup(&dest)?;
+            print(json, &b, |b| println!("backed up {} graphs ({:.1} MiB store, generation {}) to {}", b.graphs, b.store_bytes as f64 / 1048576.0, b.generation.map_or("none".into(), |g| g.to_string()), b.dest.display()));
+            Ok(true)
+        }
+        Cmd::Pause { by } => {
+            ws.pause(&by)?;
+            print(json, &serde_json::json!({"paused": ws.store.paused()}), |_| println!("writes paused; `ograph resume` ends the pause"));
+            Ok(true)
+        }
+        Cmd::Resume => {
+            ws.store.resume()?;
+            print(json, &serde_json::json!({"paused": null}), |_| println!("writes resumed"));
             Ok(true)
         }
         Cmd::Serve { addr, mcp, no_poll } => {

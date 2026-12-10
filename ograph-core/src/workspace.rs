@@ -403,6 +403,40 @@ impl Workspace {
         Ok(out)
     }
 
+    /// Copies `.ograph/` to `dest`, a directory that must not exist yet, with the store copied
+    /// while no writer runs: the backup holds the write lock, paused or not, from before the
+    /// copy until the copy has been opened and found to hold what the store held. The copy is
+    /// built beside `dest` and renamed in, so `dest` is a whole backup or absent.
+    pub fn backup(&self, dest: &Path) -> anyhow::Result<Backup> {
+        anyhow::ensure!(!dest.exists(), "{} exists; a backup goes to a new directory", dest.display());
+        let mut partial = dest.as_os_str().to_owned();
+        partial.push(".partial");
+        let partial = PathBuf::from(partial);
+        if partial.exists() {
+            std::fs::remove_dir_all(&partial).with_context(|| partial.display().to_string())?;
+        }
+        let _lock = self.store.quiet_lock()?;
+        let snap = self.store.snapshot()?;
+        let (graphs, triples, generation) = (snap.graphs()?.len(), snap.union_len()?, snap.meta(GENERATION)?);
+        drop(snap);
+        copy_dir(&self.dir, &partial)?;
+        let copy = partial.join("store.redb");
+        {
+            let store = Store::open(&copy)?;
+            let s = store.snapshot()?;
+            anyhow::ensure!(s.graphs()?.len() == graphs && s.union_len()? == triples, "the copy of {} does not hold what the store holds", self.store.path().display());
+        }
+        let _ = std::fs::remove_file(partial.join("store.lock"));
+        let bytes = std::fs::metadata(&copy)?.len();
+        std::fs::rename(&partial, dest)?;
+        Ok(Backup { dest: dest.to_owned(), store_bytes: bytes, graphs, generation })
+    }
+
+    /// Pauses every writer of the store, recording who paused and when ([`Store::pause`]).
+    pub fn pause(&self, by: &str) -> anyhow::Result<()> {
+        Ok(self.store.pause(&format!("paused by {by} at {}", term::format_millis(now_ms())))?)
+    }
+
     /// A source's path relative to the workspace root, as generation paths are written.
     pub(crate) fn source_dir(&self, s: &Source) -> String {
         enrich::rel(&self.root, &self.root.join(s.path())).split('/').filter(|p| *p != ".").collect::<Vec<_>>().join("/")
@@ -683,6 +717,38 @@ fn prunable_sources(graphs: &[NamedNode]) -> Vec<String> {
         }
     }
     names.into_iter().collect()
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct Backup {
+    pub dest: PathBuf,
+    pub store_bytes: u64,
+    pub graphs: usize,
+    /// The last ofetch generation the backed-up store harvested.
+    pub generation: Option<u64>,
+}
+
+/// `.ograph/` files a backup leaves out: the lock, the pause, the address of a running server
+/// and a store being created.
+const NOT_BACKED_UP: &[&str] = &["store.lock", "store.paused", "serve.json", "store.redb.new"];
+
+fn copy_dir(from: &Path, to: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let name = e.file_name();
+        if NOT_BACKED_UP.iter().any(|n| name == *n) {
+            continue;
+        }
+        let (src, dst) = (e.path(), to.join(&name));
+        if e.file_type()?.is_dir() {
+            copy_dir(&src, &dst)?;
+        } else {
+            std::fs::copy(&src, &dst).with_context(|| src.display().to_string())?;
+            std::fs::File::open(&dst)?.sync_all()?;
+        }
+    }
+    Ok(())
 }
 
 /// What a harvest reruns.

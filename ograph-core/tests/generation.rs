@@ -146,3 +146,57 @@ fn the_serve_harvest_method_takes_a_generation_file() {
     assert_eq!(values(&root, VERSIONS), ["1.2.0"]);
     assert_eq!(status(&root).generation, Some(7));
 }
+
+#[test]
+fn a_pause_refuses_every_writer_until_resume_and_outlasts_the_workspace_that_asked() {
+    let a = "records/deployments/a.json";
+    let root = workspace("pause", DEPLOYMENTS, &[(a, &deploy("1.0.0"))]);
+    harvest(&root);
+    Workspace::open(&root).unwrap().pause("ofetch checkpoint").unwrap();
+    let ws = Workspace::open(&root).unwrap();
+    let e = ws.harvest(None, |_, _| {}).unwrap_err();
+    assert!(format!("{e:#}").contains("paused by ofetch checkpoint"), "{e:#}");
+    assert!(ws.harvest_generation(&Generation::parse(&format!(r#"{{"generation": 1, "changed": ["{a}"]}}"#)).unwrap(), |_, _| {}).is_err());
+    assert!(status(&root).paused.is_some_and(|p| p.starts_with("paused by ofetch checkpoint at ")));
+    ws.store.resume().unwrap();
+    ws.harvest(None, |_, _| {}).unwrap();
+    assert_eq!(status(&root).paused, None);
+}
+
+#[test]
+fn a_pause_returns_only_once_the_write_in_flight_has_committed() {
+    let root = workspace("pause-waits", DEPLOYMENTS, &[("records/deployments/a.json", &deploy("1.0.0"))]);
+    let ws = Workspace::open(&root).unwrap();
+    let writing = ws.store.write_lock().unwrap();
+    let released = std::sync::Mutex::new(None);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            *released.lock().unwrap() = Some(std::time::Instant::now());
+            drop(writing);
+        });
+        ws.pause("test").unwrap();
+        let paused = std::time::Instant::now();
+        assert!(released.lock().unwrap().is_some_and(|r| r <= paused), "the pause returned while a writer held the lock");
+    });
+    ws.store.resume().unwrap();
+}
+
+#[test]
+fn a_backup_restores_what_the_store_held_and_runs_while_writes_are_paused() {
+    let a = "records/deployments/a.json";
+    let root = workspace("backup", DEPLOYMENTS, &[(a, &deploy("1.0.0"))]);
+    harvest(&root);
+    harvest_generation(&root, &format!(r#"{{"generation": 9, "changed": ["{a}"]}}"#)).unwrap();
+    let ws = Workspace::open(&root).unwrap();
+    ws.pause("checkpoint").unwrap();
+    let restore = root.with_extension("restore");
+    let _ = std::fs::remove_dir_all(&restore);
+    let b = ws.backup(&restore.join(".ograph")).unwrap();
+    assert_eq!(b.generation, Some(9));
+    assert!(ws.backup(&restore.join(".ograph")).is_err(), "a backup never overwrites");
+    ws.store.resume().unwrap();
+    assert!(!restore.join(".ograph/store.paused").exists() && !restore.join(".ograph/store.lock").exists());
+    assert_eq!(values(&restore, VERSIONS), ["1.0.0"]);
+    assert_eq!(status(&restore).generation, Some(9));
+}
