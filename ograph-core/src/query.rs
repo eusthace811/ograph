@@ -2212,6 +2212,9 @@ pub struct Chains {
     pub suspects: Vec<Suspect>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shift: Option<RankShift>,
+    /// With coverage from ofetch: whether it is enough to trust the ranking.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<crate::observed::Evidence>,
 }
 
 /// At most this many mentions per `resolve` call, so an agent names what it needs, not a list.

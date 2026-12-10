@@ -58,6 +58,8 @@ const BORN: TableDefinition<Id, i64> = TableDefinition::new("born");
 const ADDED: TableDefinition<[Id; 4], i64> = TableDefinition::new("added");
 const HISTORY: TableDefinition<[Id; 5], i64> = TableDefinition::new("history");
 const HISTORY_SINCE: &str = "history_since";
+/// What ofetch observed of each service: a coverage row as JSON, keyed `env\0service\0dataset`.
+const COVERAGE: TableDefinition<&str, &str> = TableDefinition::new("coverage");
 const TIME: TableDefinition<[Id; 2], ()> = TableDefinition::new("time");
 const APP_TIME: TableDefinition<[Id; 3], ()> = TableDefinition::new("app_time");
 const UNION: [TableDefinition<[Id; 3], u32>; 3] =
@@ -281,6 +283,7 @@ pub struct Tx<'t> {
     id2term: Table<'t, Id, &'static [u8]>,
     hash2id: Table<'t, u128, Id>,
     meta: Table<'t, &'static str, u64>,
+    coverage: Table<'t, &'static str, &'static str>,
     graphs: Table<'t, Id, u64>,
     born: Table<'t, Id, i64>,
     added: Table<'t, [Id; 4], i64>,
@@ -307,6 +310,7 @@ impl<'t> Tx<'t> {
             id2term: txn.open_table(ID2TERM)?,
             hash2id: txn.open_table(HASH2ID)?,
             meta,
+            coverage: txn.open_table(COVERAGE)?,
             graphs: txn.open_table(GRAPHS)?,
             born: txn.open_table(BORN)?,
             added: txn.open_table(ADDED)?,
@@ -446,6 +450,12 @@ impl<'t> Tx<'t> {
             !forget
         })?;
         Ok(gone)
+    }
+
+    /// Sets the coverage row under `key`, replacing the one before.
+    pub fn set_coverage(&mut self, key: &str, row: &str) -> Result<()> {
+        self.coverage.insert(key, row)?;
+        Ok(())
     }
 
     /// Sets a counter in the store's `meta` table, in this transaction.
@@ -629,6 +639,7 @@ pub struct Snapshot {
     as_of: Option<Box<AsOf>>,
     known_at_ms: Option<i64>,
     meta: ReadOnlyTable<&'static str, u64>,
+    coverage: ReadOnlyTable<&'static str, &'static str>,
     born: ReadOnlyTable<Id, i64>,
     added: ReadOnlyTable<[Id; 4], i64>,
     history: ReadOnlyTable<[Id; 5], i64>,
@@ -697,6 +708,7 @@ impl Snapshot {
             as_of: None,
             known_at_ms: None,
             meta: txn.open_table(META)?,
+            coverage: txn.open_table(COVERAGE)?,
             born: txn.open_table(BORN)?,
             added: txn.open_table(ADDED)?,
             history: txn.open_table(HISTORY)?,
@@ -715,6 +727,11 @@ impl Snapshot {
     /// several views can differ from one state of the store and from nothing else.
     pub fn now(&self) -> Result<Self> {
         Self::on(self.txn.clone())
+    }
+
+    /// Every coverage row, as JSON, in key order.
+    pub fn coverage(&self) -> Result<Vec<String>> {
+        self.coverage.iter()?.map(|r| Ok(r?.1.value().to_owned())).collect()
     }
 
     /// A counter from the store's `meta` table, such as the last generation harvested.

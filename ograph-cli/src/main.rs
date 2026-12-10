@@ -517,8 +517,13 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 print_withheld(&a.withheld);
             };
             warn(&degraded);
-            print(json, &query::Chains { analysis: a, suspects, shift }, |c| {
+            let evidence = ograph_core::observed::of_chains(&snap, &a)?;
+            print(json, &query::Chains { analysis: a, suspects, shift, evidence }, |c| {
                 human(&c.analysis);
+                if let Some(e) = c.evidence.as_ref().filter(|e| e.investigation_status == ograph_core::observed::INSUFFICIENT) {
+                    let short: Vec<String> = e.coverage.iter().flat_map(|s| s.kinds.iter().filter(|(k, v)| ograph_core::observed::SIGNALS.contains(&k.as_str()) && v.completeness != ograph_core::generation::Completeness::Complete).map(move |(k, v)| format!("{} {k} {}", s.service, serde_json::to_value(v.completeness).unwrap().as_str().unwrap_or("?")))).collect();
+                    println!("insufficient evidence: the coverage behind this ranking is not complete ({}); a quiet service may be one nobody observed", short.join(", "));
+                }
                 if !c.suspects.is_empty() {
                     println!("no application ranked from telemetry; these come from the dependency graph and recent commits, not from telemetry:");
                     print_suspects(&c.suspects);

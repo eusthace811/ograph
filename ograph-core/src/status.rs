@@ -24,6 +24,9 @@ pub struct Status {
     pub generation: Option<u64>,
     /// Who paused writes and when, while they are paused.
     pub paused: Option<String>,
+    /// What ofetch observed of each service, per signal kind, from the generations harvested.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub coverage: Vec<crate::observed::ServiceCoverage>,
 }
 
 impl Status {
@@ -77,7 +80,7 @@ pub fn status(ws: &Workspace) -> anyhow::Result<Status> {
         changed.extend(present.iter().filter(|f| !read.contains_key(*f)).map(|f| f.to_string()));
     }
     let snap = ws.store.snapshot()?;
-    Ok(Status { harvested_at: harvested.map(crate::term::format_millis), changed: changed.into_iter().collect(), unjudged: unjudged(&snap)?, generation: snap.meta(crate::workspace::GENERATION)?, paused: ws.store.paused() })
+    Ok(Status { harvested_at: harvested.map(crate::term::format_millis), changed: changed.into_iter().collect(), unjudged: unjudged(&snap)?, generation: snap.meta(crate::workspace::GENERATION)?, paused: ws.store.paused(), coverage: crate::observed::by_service(&crate::observed::stored(&snap)?) })
 }
 
 /// Brings the marker of the last full harvest up to date with the files a generation harvest

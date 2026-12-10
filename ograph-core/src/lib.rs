@@ -18,6 +18,7 @@ pub mod lab;
 pub mod cite;
 pub mod status;
 pub mod generation;
+pub mod observed;
 
 /// `f` of every item, in input order, on up to `threads` threads that each take the next item.
 pub(crate) fn ordered_map<T: Sync, R: Send>(items: &[T], threads: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {

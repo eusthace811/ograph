@@ -423,7 +423,7 @@ impl Workspace {
         // has committed. A crash before it leaves the generation unrecorded, and harvesting it
         // again converges, since each batch replaces its graph.
         let generation = match scope {
-            Scope::Generation(g) => Some(g.generation),
+            Scope::Generation(g) => Some(g),
             _ => None,
         };
         self.scrub(generation)?;
@@ -546,11 +546,19 @@ impl Workspace {
     /// Finishes the purges noted in `.ograph/purge.pending`: forgets the history of the purged
     /// graphs and every history row about a node only they stated, and drops the model answers
     /// no graph uses any more from `.ograph/cache/llm.jsonl`. It runs after correlation, whose
-    /// removals also reach the history, and in the transaction that records `generation`.
-    fn scrub(&self, generation: Option<u64>) -> anyhow::Result<()> {
+    /// removals also reach the history, and in the transaction that records the generation and
+    /// its coverage rows.
+    fn scrub(&self, generation: Option<&Generation>) -> anyhow::Result<()> {
+        let record = |tx: &mut crate::store::Tx<'_>| -> crate::store::Result<()> {
+            let Some(g) = generation else { return Ok(()) };
+            for row in crate::observed::rows(g) {
+                tx.set_coverage(&row.key(), &serde_json::to_string(&row).expect("a coverage row serializes"))?;
+            }
+            tx.set_meta(GENERATION, g.generation)
+        };
         let Some(purge) = Purge::load(&self.dir)? else {
-            if let Some(n) = generation {
-                self.store.transact(|tx| tx.set_meta(GENERATION, n))?;
+            if generation.is_some() {
+                self.store.transact(record)?;
             }
             return Ok(());
         };
@@ -570,10 +578,7 @@ impl Workspace {
         drop(snap);
         self.store.transact(|tx| {
             tx.forget(&graphs, &nodes)?;
-            if let Some(n) = generation {
-                tx.set_meta(GENERATION, n)?;
-            }
-            Ok(())
+            record(tx)
         })?;
         crate::llm::drop_cached(&self.dir.join("cache").join("llm.jsonl"), &keys)?;
         std::fs::remove_file(self.dir.join(PURGE_PENDING))?;
@@ -1210,6 +1215,33 @@ pub(crate) mod tests {
         let t = super::now_ms();
         std::thread::sleep(std::time::Duration::from_millis(3));
         t
+    }
+
+    #[test]
+    fn chains_say_the_evidence_is_insufficient_while_a_candidates_signal_coverage_is_not_complete() {
+        let root = fixture("coverage", &[("alerts", "alerts.json", &format!("[{}]", alert("payments-api", "ErrorRate", T - 300)))]);
+        harvest(&root, None);
+        let chains = || crate::serve::call(&Workspace::open(&root).unwrap(), "chains", &serde_json::json!({"incident": "INC-1"})).unwrap();
+        let c = chains();
+        assert_eq!(c["apps"][0]["app"], "payments-api");
+        assert!(c.get("investigation_status").is_none() && c.get("coverage").is_none(), "no coverage from ofetch, no verdict on it: {c}");
+        let generation = |n: u64, rows: &[(&str, &str)]| {
+            let rows: Vec<String> = rows.iter().map(|(svc, c)| format!(r#"{{"dataset":"metrics-prom","service":"{svc}","env":"prod-uk","completeness":"{c}","finality":"final","records":10}}"#)).collect();
+            let g = crate::generation::Generation::parse(&format!(r#"{{"generation":{n},"coverage":[{}]}}"#, rows.join(","))).unwrap();
+            Workspace::open(&root).unwrap().harvest_generation(&g, |_, _| {}).unwrap();
+        };
+        generation(1, &[("checkout", "complete"), ("payments-api", "partial")]);
+        let c = chains();
+        assert_eq!(c["investigation_status"], "insufficient_evidence");
+        assert_eq!(c["coverage"][1]["service"], "payments-api");
+        assert_eq!(c["coverage"][1]["metrics"]["completeness"], "partial");
+        assert_eq!(c["coverage"][0]["investigation_status"], "sufficient", "the incident's own service is covered");
+        generation(2, &[("payments-api", "unknown")]);
+        assert_eq!(chains()["investigation_status"], "insufficient_evidence");
+        generation(3, &[("payments-api", "complete")]);
+        assert_eq!(chains()["investigation_status"], "sufficient");
+        let status = serde_json::to_value(crate::status::status(&Workspace::open(&root).unwrap()).unwrap()).unwrap();
+        assert_eq!(status["coverage"][1], serde_json::json!({"service": "payments-api", "env": "prod-uk", "metrics": {"completeness": "complete", "finality": "final", "records": 10, "datasets": ["metrics-prom"]}}));
     }
 
     #[test]
