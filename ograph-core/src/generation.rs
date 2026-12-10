@@ -63,10 +63,15 @@ pub struct Window {
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct Coverage {
     pub dataset: String,
+    /// Empty for record datasets (incidents, deployments), which ofetch does not split by service.
+    #[serde(default)]
     pub service: String,
     pub env: String,
     pub completeness: Completeness,
     pub finality: Finality,
+    /// The interval the row speaks for, `[from, to]`. A row without one speaks for all time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested: Option<(String, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upstream_watermark: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -136,6 +141,8 @@ mod tests {
 
     #[test]
     fn a_generation_reads_the_shape_ofetch_writes() {
+        let records = Generation::parse(r#"{"generation":1,"sync_ids":["s-1"],"changed":["records/incidents/pd/prod/2026/12/INC-1.json"],"deleted":[],"windows":[],"coverage":[{"dataset":"incidents","env":"prod","fetch_status":"success","completeness":"complete","finality":"final","records":1}]}"#).unwrap();
+        assert_eq!(records.coverage[0].service, "");
         let g = Generation::parse(r#"{"generation":412,"sync_ids":["s-000981"],"changed":["records/deployments/argo/prod-uk/2026/12/d-123.json"],"deleted":[{"path":"signals/logs/splunk/prod-uk/payments-api/2026-11-26/0900-0915.jsonl","reason":"expired"}],"windows":[{"path":"signals/metrics/prom/prod-uk/payments-api/2026-12-10/0900-0915.csv","context_from":"2026-12-10T08:50:00Z","window_from":"2026-12-10T09:00:00Z","window_to":"2026-12-10T09:15:00Z","complete_through":"2026-12-10T09:15:00Z","revision":1}],"coverage":[{"dataset":"metrics-prom","service":"payments-api","env":"prod-uk","completeness":"complete","finality":"final","upstream_watermark":"2026-12-10T09:15:00Z"}]}"#).unwrap();
         assert_eq!(g.generation, 412);
         assert_eq!(g.deleted[0].reason, Reason::Expired);

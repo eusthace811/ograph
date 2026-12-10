@@ -517,7 +517,7 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                 print_withheld(&a.withheld);
             };
             warn(&degraded);
-            let evidence = ograph_core::observed::of_chains(&snap, &a)?;
+            let evidence = ograph_core::observed::of_chains(&snap, &a, st.window_s)?;
             print(json, &query::Chains { analysis: a, suspects, shift, evidence }, |c| {
                 human(&c.analysis);
                 if let Some(e) = c.evidence.as_ref().filter(|e| e.investigation_status == ograph_core::observed::INSUFFICIENT) {

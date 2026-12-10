@@ -20,9 +20,37 @@ pub struct Row {
 }
 
 impl Row {
+    /// One row per interval, so a later window does not overwrite what an earlier one covered.
     pub fn key(&self) -> String {
-        format!("{}\0{}\0{}", self.coverage.env, self.coverage.service, self.coverage.dataset)
+        let from = self.coverage.requested.as_ref().map_or("", |r| r.0.as_str());
+        format!("{}\0{}\0{}\0{from}", self.coverage.env, self.coverage.service, self.coverage.dataset)
     }
+
+    /// The part of its interval the row observed completely: all of it when `complete`, up to the
+    /// upstream watermark when `partial`, nothing when `unknown`. `None` for a row with no interval.
+    fn observed(&self) -> Option<(i64, (i64, i64))> {
+        let (from, to) = self.coverage.requested.as_ref()?;
+        let (from, to) = (crate::term::instant_millis(from)?, crate::term::instant_millis(to)?);
+        let through = match self.coverage.completeness {
+            Completeness::Complete => to,
+            Completeness::Partial => self.coverage.upstream_watermark.as_deref().and_then(crate::term::instant_millis).map_or(from, |w| w.clamp(from, to)),
+            Completeness::Unknown => from,
+        };
+        Some((from, (from, through)))
+    }
+}
+
+/// Whether the complete parts of `spans` cover `[from, to)` with no gap.
+fn covers(mut spans: Vec<(i64, i64)>, (from, to): (i64, i64)) -> bool {
+    spans.sort();
+    let mut reached = from;
+    for (a, b) in spans {
+        if a > reached {
+            break;
+        }
+        reached = reached.max(b);
+    }
+    reached >= to
 }
 
 /// The rows of a generation, each with its kind: the `<kind>` of a path
@@ -126,6 +154,10 @@ pub struct Evidence {
     pub coverage: Vec<ServiceCoverage>,
 }
 
+/// Delivery lag taken as normal: signals up to this long before the incident may still be on
+/// their way. ofetch's default `grace` before it closes a window.
+pub const LAG_MS: i64 = 120_000;
+
 pub const INSUFFICIENT: &str = "insufficient_evidence";
 pub const SUFFICIENT: &str = "sufficient";
 
@@ -133,12 +165,49 @@ pub const SUFFICIENT: &str = "sufficient";
 /// candidates). `None` when the store holds no coverage, as in a workspace ofetch does not feed.
 /// It is insufficient when any of them has a signal kind (one any service has coverage for)
 /// that is `partial` or `unknown`, or that it has no coverage for.
-pub fn evidence(rows: &[Row], services: &[&str]) -> Option<Evidence> {
+///
+/// With a `span`, the investigation's time, only the rows whose interval meets it count, and a
+/// kind is `complete` only when the complete parts of those rows cover all of it: a window that is
+/// still partial after the incident does not make the incident's evidence insufficient, and a gap
+/// inside the span does.
+pub fn evidence(rows: &[Row], services: &[&str], span: Option<(i64, i64)>) -> Option<Evidence> {
     if rows.is_empty() {
         return None;
     }
     let observed: Vec<&str> = SIGNALS.into_iter().filter(|k| rows.iter().any(|r| r.kind == *k)).collect();
-    let all = by_service(rows);
+    let relevant: Vec<Row> = match span {
+        None => rows.to_vec(),
+        Some((from, to)) => rows
+            .iter()
+            .filter(|r| r.observed().is_none_or(|_| {
+                let (a, b) = r.coverage.requested.as_ref().and_then(|(a, b)| Some((crate::term::instant_millis(a)?, crate::term::instant_millis(b)?))).unwrap_or((from, to));
+                a < to && b > from
+            }))
+            .cloned()
+            .map(|mut r| {
+                // Judged below over the span as a whole; the row itself only adds its counts.
+                if r.observed().is_some() {
+                    r.coverage.completeness = Completeness::Complete;
+                }
+                r
+            })
+            .collect(),
+    };
+    let mut all = by_service(&relevant);
+    if let Some(span) = span {
+        for c in &mut all {
+            for (kind, k) in c.kinds.iter_mut() {
+                let timed: Vec<(i64, i64)> = rows
+                    .iter()
+                    .filter(|r| r.kind == *kind && r.coverage.service == c.service && r.coverage.env == c.env)
+                    .filter_map(|r| r.observed().map(|(_, s)| s))
+                    .collect();
+                if !timed.is_empty() && !covers(timed, span) {
+                    k.completeness = Completeness::Partial;
+                }
+            }
+        }
+    }
     let mut coverage: Vec<ServiceCoverage> = Vec::new();
     for s in services {
         if coverage.iter().any(|c| c.service.eq_ignore_ascii_case(s)) {
@@ -157,10 +226,14 @@ pub fn evidence(rows: &[Row], services: &[&str]) -> Option<Evidence> {
 }
 
 /// [`evidence`] for a `chains` answer: its incident's application, then its ranked applications.
-pub fn of_chains(snap: &crate::store::Snapshot, a: &crate::correlate::Analysis) -> anyhow::Result<Option<Evidence>> {
+/// The span judged is the one `chains` reads: `window_s` before the incident, up to it. Every
+/// service ofetch observes is judged, not only the ranked ones: a service whose signals are
+/// missing yields no anomaly, so it drops out of the ranking exactly when its absence matters.
+pub fn of_chains(snap: &crate::store::Snapshot, a: &crate::correlate::Analysis, window_s: i64) -> anyhow::Result<Option<Evidence>> {
     let rows = stored(snap)?;
-    let services: Vec<&str> = std::iter::once(a.app.as_str()).chain(a.apps.iter().map(|r| r.app.as_str())).collect();
-    Ok(evidence(&rows, &services))
+    let watched: std::collections::BTreeSet<&str> = rows.iter().filter(|r| SIGNALS.contains(&r.kind.as_str()) && !r.coverage.service.is_empty()).map(|r| r.coverage.service.as_str()).collect();
+    let services: Vec<&str> = std::iter::once(a.app.as_str()).chain(a.apps.iter().map(|r| r.app.as_str())).chain(watched).collect();
+    Ok(evidence(&rows, &services, Some((a.at_ms - window_s * 1000, a.at_ms - LAG_MS))))
 }
 
 #[cfg(test)]
@@ -189,17 +262,39 @@ mod tests {
     fn evidence_is_insufficient_when_a_signal_kind_is_partial_unknown_or_missing() {
         let g = |rows: &[String]| Generation::parse(&format!(r#"{{"generation":1,"coverage":[{}]}}"#, rows.join(","))).unwrap();
         let complete = rows(&g(&[row("metrics-prom", "pay", "complete", Some(5)), row("logs-splunk", "pay", "complete", Some(0)), row("logs-splunk", "ledger", "complete", None)]));
-        assert_eq!(evidence(&complete, &["pay"]).unwrap().investigation_status, SUFFICIENT);
-        let e = evidence(&complete, &["pay", "ledger"]).unwrap();
+        assert_eq!(evidence(&complete, &["pay"], None).unwrap().investigation_status, SUFFICIENT);
+        let e = evidence(&complete, &["pay", "ledger"], None).unwrap();
         assert_eq!(e.investigation_status, INSUFFICIENT, "ledger has no metrics coverage");
         assert_eq!(e.coverage[1].kinds["metrics"].completeness, Completeness::Unknown);
         let partial = rows(&g(&[row("metrics-prom", "pay", "complete", Some(5)), row("metrics-other", "pay", "partial", Some(2))]));
-        let e = evidence(&partial, &["pay"]).unwrap();
+        let e = evidence(&partial, &["pay"], None).unwrap();
         assert_eq!((e.investigation_status, e.coverage[0].kinds["metrics"].records), (INSUFFICIENT, Some(7)));
-        assert!(evidence(&[], &["pay"]).is_none());
-        let json = serde_json::to_value(&evidence(&complete, &["pay"]).unwrap().coverage[0]).unwrap();
+        assert!(evidence(&[], &["pay"], None).is_none());
+        let json = serde_json::to_value(&evidence(&complete, &["pay"], None).unwrap().coverage[0]).unwrap();
         assert_eq!(json["metrics"]["completeness"], "complete");
         assert_eq!(json["logs"]["records"], 0);
         assert_eq!(json["investigation_status"], "sufficient");
+    }
+
+    #[test]
+    fn only_the_windows_over_the_incident_decide_and_a_gap_inside_it_is_partial() {
+        let w = |from: &str, to: &str, completeness: &str, watermark: &str| format!(r#"{{"dataset":"metrics","service":"pay","env":"prod-uk","completeness":"{completeness}","finality":"final","requested":["2026-12-10T{from}:00Z","2026-12-10T{to}:00Z"],"upstream_watermark":"2026-12-10T{watermark}:00Z"}}"#);
+        let g = |ws: &[String]| rows(&Generation::parse(&format!(r#"{{"generation":1,"coverage":[{}]}}"#, ws.join(","))).unwrap());
+        let ms = |hm: &str| crate::term::instant_millis(&format!("2026-12-10T{hm}:00Z")).unwrap();
+        let incident = Some((ms("08:30"), ms("09:00")));
+        let status = |r: &[Row]| evidence(r, &["pay"], incident).unwrap().investigation_status;
+        let before = [w("08:15", "08:30", "complete", "08:30"), w("08:30", "08:45", "complete", "08:45"), w("08:45", "09:00", "complete", "09:00")];
+        let later_partial = g(&[before.to_vec(), vec![w("09:00", "09:15", "partial", "09:07")]].concat());
+        assert_eq!(status(&later_partial), SUFFICIENT, "a partial window after the incident does not count");
+        assert_eq!(evidence(&later_partial, &["pay"], None).unwrap().investigation_status, INSUFFICIENT, "without a span every row counts");
+        let gap = g(&[before[0].clone(), before[2].clone()]);
+        assert_eq!(status(&gap), INSUFFICIENT, "08:30 to 08:45 has no window");
+        let cut = g(&[before[0].clone(), before[1].clone(), w("08:45", "09:00", "partial", "08:52")]);
+        assert_eq!(status(&cut), INSUFFICIENT, "the last window stops at 08:52");
+        let provisional = g(&[w("08:20", "09:05", "partial", "09:01")]);
+        assert_eq!(status(&provisional), SUFFICIENT, "a pull whose watermark passes the incident covers it");
+        assert_eq!(g(&before).len(), 3, "each window keeps its own row");
+        let keys: std::collections::BTreeSet<String> = g(&before).iter().map(Row::key).collect();
+        assert_eq!(keys.len(), 3);
     }
 }

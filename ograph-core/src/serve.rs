@@ -176,7 +176,7 @@ pub fn call(ws: &Workspace, method: &str, p: &Value) -> anyhow::Result<Value> {
             let mut a = query::chains(&snap, &ids, query::lookup(&snap, arg(p, "incident")?)?, &st, &mut Default::default())?;
             let (suspects, _) = ws.fallback_suspects(&snap, &a, arg(p, "incident")?, &st);
             a.keep(5);
-            let evidence = crate::observed::of_chains(&snap, &a)?;
+            let evidence = crate::observed::of_chains(&snap, &a, st.window_s)?;
             serde_json::to_value(query::Chains { analysis: a, suspects, shift: None, evidence })?
         }
         "suspects" => serde_json::to_value(ws.suspects(&snap, arg(p, "target")?, p.get("since").and_then(Value::as_str), &ws.config.correlation)?.0)?,
