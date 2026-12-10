@@ -5,6 +5,7 @@ use crate::correlate::{self, Settings};
 use anyhow::Context;
 use crate::enrich::{self, Ctx, Detect, Source};
 use crate::gateway::{self, Outcome};
+use crate::generation::{self, Generation};
 use crate::llm::{Llm, LlmConfig};
 use crate::model::{Batch, EntityRef, Extraction, known, lit, obj, slug};
 use crate::ontology::Ontology;
@@ -148,6 +149,9 @@ pub fn find(start: &Path) -> Option<PathBuf> {
 /// first line, then the files it read, one per line relative to the workspace root, each with its
 /// modification time in Unix ms and its size, tab-separated, as they were when it began.
 pub const HARVESTED: &str = "harvested";
+
+/// The store's `meta` key for the last ofetch generation harvested.
+pub const GENERATION: &str = "generation";
 
 pub use crate::store::now_ms;
 
@@ -294,29 +298,57 @@ impl Workspace {
 
     /// Runs every source in layer order, then correlation for every incident. Each source file
     /// is one batch through the gateway.
-    pub fn harvest(&self, only: Option<&str>, mut progress: impl FnMut(&Outcome, f64)) -> anyhow::Result<Vec<Outcome>> {
+    pub fn harvest(&self, only: Option<&str>, progress: impl FnMut(&Outcome, f64)) -> anyhow::Result<Vec<Outcome>> {
+        self.harvest_scoped(only.map_or(Scope::All, Scope::Only), progress)
+    }
+
+    /// Reruns only the batches the paths of an ofetch generation feed, then correlation, and
+    /// records the generation as harvested. A generation older than the recorded one is refused;
+    /// the same one again is harvested again, which changes nothing.
+    pub fn harvest_generation(&self, g: &Generation, progress: impl FnMut(&Outcome, f64)) -> anyhow::Result<Vec<Outcome>> {
+        self.harvest_scoped(Scope::Generation(g), progress)
+    }
+
+    fn harvest_scoped(&self, scope: Scope<'_>, mut progress: impl FnMut(&Outcome, f64)) -> anyhow::Result<Vec<Outcome>> {
         let _write = self.store.write_lock()?;
+        if let Scope::Generation(g) = scope
+            && let Some(done) = self.store.snapshot()?.meta(GENERATION)?
+        {
+            anyhow::ensure!(g.generation >= done, "generation {} is older than generation {done}, which this store has harvested", g.generation);
+        }
         let started = now_ms();
-        let read = only.is_none().then(|| crate::status::inputs(self));
+        let read = matches!(scope, Scope::All).then(|| crate::status::inputs(self));
         let llm = self.llm();
         let code = self.code_repos();
         let mut sources = self.config.sources.clone();
         sources.sort();
-        let ran: Vec<&Source> = sources.iter().filter(|s| only.is_none_or(|o| o == s.name() || o == kind(s))).collect();
-        if let Some(o) = only.filter(|o| *o != "correlation" && ran.is_empty()) {
+        let ran: Vec<&Source> = sources
+            .iter()
+            .filter(|s| match scope {
+                Scope::All => true,
+                Scope::Only(o) => o == s.name() || o == kind(s),
+                Scope::Generation(g) => g.touched().any(|p| generation::under(p, &self.source_dir(s))),
+            })
+            .collect();
+        if let Scope::Only(o) = scope
+            && o != "correlation"
+            && ran.is_empty()
+        {
             let mut names: Vec<&str> = sources.iter().map(kind).collect();
             names.dedup();
             anyhow::bail!("no source of kind {o:?} is configured; configured kinds: {}, correlation", names.join(", "));
         }
         let graphs = self.graph_names()?;
-        // A full harvest owns every harvest graph but the verdicts; `--only` owns its kind's.
-        let mut names: Vec<String> = match only {
-            None => prunable_sources(&graphs),
-            Some(_) => ran.iter().map(|s| s.name().to_owned()).collect(),
+        // A full harvest owns every harvest graph but the verdicts; `--only` owns its kind's; a
+        // generation owns the graphs of the paths it deletes, and retires them itself.
+        let mut names: Vec<String> = match scope {
+            Scope::All => prunable_sources(&graphs),
+            Scope::Only(_) => ran.iter().map(|s| s.name().to_owned()).collect(),
+            Scope::Generation(_) => vec![],
         };
         // Any input can move a chain (events, incidents, the dependency scope), and correlation
         // is cheap, so every harvest re-correlates.
-        if only.is_some() {
+        if !matches!(scope, Scope::All) {
             names.push("correlation".to_owned());
         }
         let (chains, inputs): (Vec<String>, Vec<String>) = names.into_iter().partition(|n| n == "correlation");
@@ -333,7 +365,7 @@ impl Workspace {
             }
             let ctx = Ctx { root: &self.root, detect: &self.config.detect, llm: llm.as_ref(), ontology: &self.ontology, code: &code, merge: &self.config.incidents.merge, apps: &apps };
             let layer: Vec<&Source> = ran.iter().copied().filter(|s| gateway::NAMING_SOURCES.contains(&s.name()) == naming).collect();
-            let batches = self.enrich(&layer, &graphs, &ctx)?;
+            let batches = self.enrich(&layer, &graphs, &ctx, scope)?;
             kept.extend(batches.iter().flat_map(|b| [b.graph(), b.quarantine_graph()]));
             kept_below.extend(batches.iter().filter(|b| b.failed()).flat_map(|b| [b.graph(), b.quarantine_graph()].map(|g| format!("{}/", g.as_str()))));
             // Input graphs whose files are gone are pruned before any batch or correlation reads
@@ -341,6 +373,9 @@ impl Workspace {
             // two would.
             let owned: Vec<String> = inputs.iter().filter(|n| gateway::NAMING_SOURCES.contains(&n.as_str()) == naming).cloned().collect();
             self.prune(&owned, &kept, &kept_below)?;
+            if let Scope::Generation(g) = scope {
+                self.retire(&layer, g)?;
+            }
             for batch in batches {
                 let t = std::time::Instant::now();
                 let o = gateway::submit_with(&self.store, &self.ontology, &batch, now_ms(), &mut catalog)?;
@@ -358,13 +393,46 @@ impl Workspace {
             let lines: Vec<String> = std::iter::once(started.to_string()).chain(read.iter().map(crate::status::marker_line)).collect();
             std::fs::write(self.dir.join(HARVESTED), lines.join("\n") + "\n")?;
         }
+        if let Scope::Generation(g) = scope {
+            // The last write of the harvest: a generation is recorded only once every batch it
+            // feeds has committed. A crash before it leaves the generation unrecorded, and
+            // harvesting it again converges, since each batch replaces its graph.
+            self.store.transact(|tx| tx.set_meta(GENERATION, g.generation))?;
+            crate::status::restamp(self, g)?;
+        }
         Ok(out)
+    }
+
+    /// A source's path relative to the workspace root, as generation paths are written.
+    pub(crate) fn source_dir(&self, s: &Source) -> String {
+        enrich::rel(&self.root, &self.root.join(s.path())).split('/').filter(|p| *p != ".").collect::<Vec<_>>().join("/")
+    }
+
+    /// Clears the graphs of the per-file sources in `layer` whose files the generation deleted.
+    fn retire(&self, layer: &[&Source], g: &Generation) -> anyhow::Result<()> {
+        let snap = self.store.snapshot()?;
+        let mut stale = Vec::new();
+        for src in layer.iter().filter(|s| per_file(s)) {
+            let dir = self.source_dir(src);
+            for d in g.deleted.iter().filter(|d| generation::under(&d.path, &dir)) {
+                let b = Batch::new(src.name(), &d.path, "");
+                for graph in [b.graph(), b.quarantine_graph()] {
+                    stale.extend(snap.iri(graph.as_str())?);
+                }
+            }
+        }
+        drop(snap);
+        if !stale.is_empty() {
+            self.store.transact(|tx| stale.into_iter().try_for_each(|g| tx.clear_graph(g).map(drop)))?;
+        }
+        Ok(())
     }
 
     /// The batches of `ran`. A source whose path cannot be listed (a mistyped path, an unmounted
     /// disk), or a directory that lists no files while the store holds graphs under it (an empty
-    /// mount point), reports one failed batch and keeps every graph under its path.
-    fn enrich(&self, ran: &[&Source], graphs: &[NamedNode], ctx: &Ctx<'_>) -> anyhow::Result<Vec<Batch>> {
+    /// mount point), reports one failed batch and keeps every graph under its path. For a
+    /// generation, a per-file source reads only the files the generation changed.
+    fn enrich(&self, ran: &[&Source], graphs: &[NamedNode], ctx: &Ctx<'_>, scope: Scope<'_>) -> anyhow::Result<Vec<Batch>> {
         let mut batches = Vec::new();
         // Every incident source is one batch, so an incident's fields merge across all of them.
         let incidents: Vec<(&Path, bool)> = ran.iter().filter_map(|s| match s { Source::Incidents { path, classify } => Some((path.as_path(), *classify)), _ => None }).collect();
@@ -374,6 +442,14 @@ impl Workspace {
                 if !std::mem::replace(&mut incidents_done, true) {
                     batches.push(enrich::incidents(&incidents, &self.incident_files()?, ctx));
                 }
+                continue;
+            }
+            if let Scope::Generation(g) = scope
+                && per_file(src)
+            {
+                let dir = self.source_dir(src);
+                let files = g.changed.iter().filter(|p| generation::under(p, &dir)).map(|p| self.root.join(p)).collect();
+                batches.extend(enrich::harvest_files(src, ctx, files, &[]));
                 continue;
             }
             let p = self.root.join(src.path());
@@ -607,6 +683,22 @@ fn prunable_sources(graphs: &[NamedNode]) -> Vec<String> {
         }
     }
     names.into_iter().collect()
+}
+
+/// What a harvest reruns.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    /// Every source; graphs whose files are gone are pruned.
+    All,
+    /// One source kind, or `correlation`.
+    Only(&'a str),
+    /// The batches an ofetch generation's paths feed.
+    Generation(&'a Generation),
+}
+
+/// Whether each of the source's files is a batch of its own, keyed by the file's path.
+fn per_file(s: &Source) -> bool {
+    !matches!(s, Source::Catalog { .. } | Source::Code { .. } | Source::Incidents { .. })
 }
 
 /// A source's kind as `config.toml` names it, which `--only` accepts besides its graph name.

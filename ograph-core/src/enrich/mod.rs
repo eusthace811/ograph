@@ -261,6 +261,12 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
         _ => {}
     }
     let (files, unreadable) = walk(ctx.root, source.path());
+    harvest_files(source, ctx, files, &unreadable)
+}
+
+/// [`harvest`] of `files` of a per-file source, and a failed batch for each directory in
+/// `unreadable`.
+pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unreadable: &[PathBuf]) -> Vec<Batch> {
     let mut out: Vec<Batch> = unreadable
         .iter()
         .map(|d| {

@@ -31,8 +31,12 @@ enum Cmd {
     /// Run the enrichers in layer order; each source file is one named graph
     Harvest {
         /// Only this source kind (catalog, logs, metrics, ..., or correlation)
-        #[arg(long)]
+        #[arg(long, conflicts_with = "generation")]
         only: Option<String>,
+        /// Only the files an ofetch generation file changed and deleted, then correlation;
+        /// records the generation as harvested
+        #[arg(long)]
+        generation: Option<PathBuf>,
     },
     /// Events before an incident on its application and its dependencies (Q1)
     Before {
@@ -204,6 +208,9 @@ enum Cmd {
         addr: String,
         #[arg(long)]
         mcp: bool,
+        /// Do not poll the source files every 5 s; harvest only when asked (the `harvest` RPC)
+        #[arg(long)]
+        no_poll: bool,
     },
 }
 
@@ -339,9 +346,10 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
     let json = cli.json;
     match cli.cmd {
         Cmd::Init => unreachable!(),
-        Cmd::Harvest { only } => {
+        Cmd::Harvest { only, generation } => {
             let t = std::time::Instant::now();
-            let outcomes = ws.harvest(only.as_deref(), |o, secs| {
+            let generation = generation.map(|g| ograph_core::generation::Generation::load(&g)).transpose()?;
+            let report = |o: &ograph_core::gateway::Outcome, secs: f64| {
                 if !json {
                     let g = o.graph.trim_start_matches(ograph_core::vocab::GRAPH);
                     // A closed pipe (`| head`) must not stop the harvest before it prunes and flushes.
@@ -349,9 +357,16 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
                         if o.fuzzy_matches > 0 { format!(", {} fuzzy catalog matches", o.fuzzy_matches) } else { String::new() },
                         if o.degraded.is_empty() { String::new() } else { format!(", DEGRADED: {}", o.degraded.join("; ")) });
                 }
-            })?;
+            };
+            let outcomes = match &generation {
+                Some(g) => ws.harvest_generation(g, report)?,
+                None => ws.harvest(only.as_deref(), report)?,
+            };
             if json {
-                println!("{}", serde_json::to_string(&outcomes)?);
+                match &generation {
+                    Some(g) => println!("{}", serde_json::json!({"generation": g.generation, "batches": outcomes})),
+                    None => println!("{}", serde_json::to_string(&outcomes)?),
+                }
             } else {
                 let q: usize = outcomes.iter().map(|o| o.quarantined.len()).sum();
                 let _ = writeln!(std::io::stdout(), "harvested {} batches in {:.1} s; {q} facts quarantined (see `ograph sparql` on graph g:quarantine/...)", outcomes.len(), t.elapsed().as_secs_f64());
@@ -930,8 +945,8 @@ fn run(cli: Cli) -> anyhow::Result<bool> {
             });
             Ok(true)
         }
-        Cmd::Serve { addr, mcp } => {
-            ograph_core::serve::run(ws, &addr, mcp)?;
+        Cmd::Serve { addr, mcp, no_poll } => {
+            ograph_core::serve::run(ws, &addr, mcp, !no_poll)?;
             Ok(true)
         }
     }

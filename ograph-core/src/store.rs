@@ -392,6 +392,12 @@ impl<'t> Tx<'t> {
         Ok(fresh.len())
     }
 
+    /// Sets a counter in the store's `meta` table, in this transaction.
+    pub fn set_meta(&mut self, key: &str, value: u64) -> Result<()> {
+        self.meta.insert(key, value)?;
+        Ok(())
+    }
+
     pub fn graph_quads(&self, g: Id) -> Result<Vec<[Id; 4]>> {
         self.named[0]
             .range([g, 0, 0, 0]..=[g, Id::MAX, Id::MAX, Id::MAX])?
@@ -653,6 +659,11 @@ impl Snapshot {
     /// several views can differ from one state of the store and from nothing else.
     pub fn now(&self) -> Result<Self> {
         Self::on(self.txn.clone())
+    }
+
+    /// A counter from the store's `meta` table, such as the last generation harvested.
+    pub fn meta(&self, key: &str) -> Result<Option<u64>> {
+        Ok(self.meta.get(key)?.map(|v| v.value()))
     }
 
     /// When the history begins: nothing removed before it is kept. `None` for a store that has

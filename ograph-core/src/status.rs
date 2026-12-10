@@ -20,6 +20,8 @@ pub struct Status {
     pub changed: Vec<String>,
     /// Incidents with chains and no verdict on any of them.
     pub unjudged: Vec<String>,
+    /// The last ofetch generation harvested, if any was.
+    pub generation: Option<u64>,
 }
 
 impl Status {
@@ -72,7 +74,31 @@ pub fn status(ws: &Workspace) -> anyhow::Result<Status> {
         changed.extend(read.keys().filter(|f| !present.contains(*f)).map(|f| f.to_string()));
         changed.extend(present.iter().filter(|f| !read.contains_key(*f)).map(|f| f.to_string()));
     }
-    Ok(Status { harvested_at: harvested.map(crate::term::format_millis), changed: changed.into_iter().collect(), unjudged: unjudged(&ws.store.snapshot()?)? })
+    let snap = ws.store.snapshot()?;
+    Ok(Status { harvested_at: harvested.map(crate::term::format_millis), changed: changed.into_iter().collect(), unjudged: unjudged(&snap)?, generation: snap.meta(crate::workspace::GENERATION)? })
+}
+
+/// Brings the marker of the last full harvest up to date with the files a generation harvest
+/// read and retired, so `status` does not report them as changed. Without a marker there is no
+/// full harvest to compare with, and nothing to do.
+pub fn restamp(ws: &Workspace, g: &crate::generation::Generation) -> anyhow::Result<()> {
+    let path = ws.dir.join(HARVESTED);
+    let Ok(marker) = std::fs::read_to_string(&path) else { return Ok(()) };
+    let mut lines = marker.lines();
+    let Some(started) = lines.next() else { return Ok(()) };
+    let touched: BTreeSet<&str> = g.touched().collect();
+    let mut files: BTreeMap<String, String> = lines.map(|l| (stamped(l).0.to_owned(), l.to_owned())).filter(|(f, _)| !touched.contains(f.as_str())).collect();
+    let dirs: Vec<String> = ws.config.sources.iter().map(|s| ws.source_dir(s)).collect();
+    for f in g.changed.iter().filter(|f| dirs.iter().any(|d| crate::generation::under(f, d))) {
+        if let Ok(m) = std::fs::metadata(ws.root.join(f))
+            && let Some(ms) = m.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        {
+            files.insert(f.clone(), marker_line(&(f.clone(), (ms.as_millis() as i64, m.len()))));
+        }
+    }
+    let body: Vec<&str> = std::iter::once(started).chain(files.values().map(String::as_str)).collect();
+    std::fs::write(path, body.join("\n") + "\n")?;
+    Ok(())
 }
 
 /// A file's modification time in Unix ms and its size in bytes.

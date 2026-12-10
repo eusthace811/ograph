@@ -208,7 +208,18 @@ pub fn call(ws: &Workspace, method: &str, p: &Value) -> anyhow::Result<Value> {
         }
         "harvest" => {
             drop(snap);
-            serde_json::to_value(ws.harvest(None, |_, _| {})?)?
+            // `generation`: a generation file's path (relative to the workspace root) or the
+            // generation itself; without it, a full harvest.
+            match p.get("generation") {
+                None | Some(Value::Null) => serde_json::to_value(ws.harvest(None, |_, _| {})?)?,
+                Some(g) => {
+                    let g = match g {
+                        Value::String(path) => crate::generation::Generation::load(&ws.root.join(path))?,
+                        other => crate::generation::Generation::parse(&other.to_string())?,
+                    };
+                    json!({"generation": g.generation, "batches": ws.harvest_generation(&g, |_, _| {})?})
+                }
+            }
         }
         "resolve" => {
             let m: Vec<String> = p.get("mentions").and_then(Value::as_array).ok_or_else(|| anyhow::anyhow!("missing parameter mentions"))?.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect();
@@ -238,7 +249,9 @@ pub fn inventory(ws: &Workspace) -> Vec<(PathBuf, Option<SystemTime>, u64)> {
         .collect()
 }
 
-pub fn run(ws: Workspace, addr: &str, mcp: bool) -> anyhow::Result<()> {
+/// `poll` re-harvests whenever [`inventory`] changes, checked every 5 s; without it the server
+/// harvests only when the `harvest` method asks.
+pub fn run(ws: Workspace, addr: &str, mcp: bool, poll: bool) -> anyhow::Result<()> {
     if mcp {
         return mcp_stdio(&ws);
     }
@@ -247,10 +260,13 @@ pub fn run(ws: Workspace, addr: &str, mcp: bool) -> anyhow::Result<()> {
     std::fs::write(ws.dir.join("serve.json"), json!({"addr": local.to_string(), "pid": std::process::id()}).to_string())?;
     eprintln!("ograph serve on {local}");
     let root = ws.root.clone();
-    let mut seen = inventory(&ws);
+    let mut seen = if poll { inventory(&ws) } else { vec![] };
     let current = Arc::new(RwLock::new(Arc::new(ws)));
     let watched = current.clone();
     std::thread::spawn(move || {
+        if !poll {
+            return;
+        }
         let mut last_error = String::new();
         loop {
             std::thread::sleep(Duration::from_secs(5));
