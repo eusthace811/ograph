@@ -773,9 +773,25 @@ pub fn submit_with(store: &Store, ont: &Ontology, batch: &Batch, now_ms: i64, ca
             ids.push([tx.intern(&t.subject.clone().into())?, tx.intern(&t.predicate.clone().into())?, tx.intern(&t.object)?]);
         }
         if batch.failed() {
-            // Keep the last good facts of an unreadable file, such as one caught mid-write.
+            // Keep the last good facts of an unreadable file, such as one caught mid-write, with
+            // what describes the read they came from: its files, hashes and model answers, and a
+            // status a typed deletion set. The hashes of the unreadable bytes cite nothing.
             let file = tx.intern(&NamedNode::new_unchecked(harv::FILE).into())?;
-            ids.extend(tx.graph_quads(gid)?.into_iter().filter(|q| q[0] != gid || q[1] == file).map(|[s, p, o, _]| [s, p, o]));
+            let sha = tx.intern(&NamedNode::new_unchecked(harv::SHA256).into())?;
+            let key = tx.intern(&NamedNode::new_unchecked(harv::MODEL_KEY).into())?;
+            let status = tx.intern(&NamedNode::new_unchecked(harv::STATUS).into())?;
+            let kept_statuses = [tx.intern(&s("expired"))?, tx.intern(&s("tombstoned"))?];
+            let old: Vec<[Id; 3]> = tx
+                .graph_quads(gid)?
+                .into_iter()
+                .filter(|q| q[0] != gid || [file, sha, key].contains(&q[1]) || (q[1] == status && kept_statuses.contains(&q[2])))
+                .map(|[s, p, o, _]| [s, p, o])
+                .collect();
+            let kept_status = old.iter().any(|q| q[0] == gid && q[1] == status);
+            ids.retain(|q| q[0] != gid || !(q[1] == sha || (kept_status && q[1] == status)));
+            ids.extend(old);
+            ids.sort_unstable();
+            ids.dedup();
         }
         let (r1, a1) = tx.replace_graph(gid, ids)?;
         let mut qids = Vec::with_capacity(quarantine.len());

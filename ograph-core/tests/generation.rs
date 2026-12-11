@@ -254,6 +254,26 @@ fn an_expired_file_keeps_its_episodes_marked_unavailable_and_a_full_harvest_keep
 }
 
 #[test]
+fn a_file_caught_mid_write_keeps_the_hash_and_status_of_its_last_good_read() {
+    let (a, b) = ("records/deployments/a.json", "records/deployments/b.json");
+    let root = workspace("mid-write", DEPLOYMENTS, &[(a, &deploy("1.0.0")), (b, &deploy("2.0.0"))]);
+    harvest(&root);
+    let good = cited_hashes(&root, None);
+    assert_eq!(good.len(), 1, "{good:?}");
+    write(&root, &[(a, r#"{"service": "pay", "vers"#)]);
+    harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{a}"]}}"#)).unwrap();
+    assert_eq!(cited_hashes(&root, None), good, "the hash of the bytes the kept facts came from");
+
+    delete(&root, 2, b, "expired");
+    std::fs::create_dir_all(root.join("records/deployments")).unwrap();
+    write(&root, &[(b, r#"{"service": "pay", "vers"#)]);
+    harvest_generation(&root, &format!(r#"{{"generation": 3, "changed": ["{b}"]}}"#)).unwrap();
+    std::fs::remove_file(root.join(b)).unwrap();
+    harvest(&root);
+    assert_eq!(values(&root, VERSIONS), ["1.0.0", "2.0.0"], "a failed read keeps an expired file expired, so a full harvest keeps it");
+}
+
+#[test]
 fn gone_and_corrected_retract_and_the_history_keeps_what_they_retracted() {
     for reason in ["gone", "corrected"] {
         let a = "records/deployments/a.json";
