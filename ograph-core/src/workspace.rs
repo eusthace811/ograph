@@ -173,6 +173,10 @@ pub const HARVESTED: &str = "harvested";
 /// The store's `meta` key for the last ofetch generation harvested.
 pub const GENERATION: &str = "generation";
 
+/// The store's `meta` key for the correlation settings every incident's chains were last
+/// computed with, as [`settings_key`]; 0 while a harvest that may move chains is under way.
+const CORRELATED: &str = "correlated";
+
 pub use crate::store::now_ms;
 
 /// A time as `--known-at` and `--since` take it: an `xsd:dateTime` with a zone, or how long ago.
@@ -358,6 +362,34 @@ impl Workspace {
             names.dedup();
             anyhow::bail!("no source of kind {o:?} is configured; configured kinds: {}, correlation", names.join(", "));
         }
+        // A generation of events and incidents moves only the chains of incidents near the
+        // events in time (`correlate::Band`) and of the incidents whose facts changed, if every
+        // chain was computed with today's settings and no chain reads another incident's
+        // verdicts. Sources that name applications or state dependencies (catalog, ownership,
+        // docs, code, traces, discussions) re-correlate every incident.
+        let settings = settings_key(&self.config.correlation);
+        let before = {
+            let snap = self.store.snapshot()?;
+            let banded = matches!(scope, Scope::Generation(_))
+                && !ran.is_empty()
+                && ran.iter().all(|s| event_only(s) || matches!(s, Source::Incidents { .. }))
+                && self.config.correlation.precedent_weight == 0.0
+                && snap.meta(CORRELATED)? == Some(settings);
+            if snap.meta(CORRELATED)?.is_some_and(|k| k != 0) {
+                // Until correlation finishes, the chains may not match the events: a crash
+                // before then leaves the next harvest to re-correlate every incident.
+                self.store.transact(|tx| tx.set_meta(CORRELATED, 0))?;
+            }
+            banded.then_some(snap)
+        };
+        let mut touched: Vec<NamedNode> = Vec::new();
+        let mut incident_graphs: Vec<NamedNode> = Vec::new();
+        if let (Some(_), Scope::Generation(g)) = (&before, scope) {
+            for src in ran.iter().filter(|s| per_file(s)) {
+                let dir = self.source_dir(src);
+                touched.extend(g.deleted.iter().filter(|d| generation::under(&d.path, &dir)).map(|d| Batch::new(src.name(), &d.path, "").graph()));
+            }
+        }
         let graphs = self.graph_names()?;
         // A full harvest owns every harvest graph but the verdicts; `--only` owns its kind's; a
         // generation owns the graphs of the paths it deletes, and retires them itself.
@@ -366,8 +398,8 @@ impl Workspace {
             Scope::Only(_) => ran.iter().map(|s| s.name().to_owned()).collect(),
             Scope::Generation(_) => vec![],
         };
-        // Any input can move a chain (events, incidents, the dependency scope), and correlation
-        // is cheap, so every harvest re-correlates.
+        // Any input can move a chain (events, incidents, the dependency scope), so every harvest
+        // re-correlates: a generation of events alone only the incidents near them in time.
         if !matches!(scope, Scope::All) {
             names.push("correlation".to_owned());
         }
@@ -415,6 +447,11 @@ impl Workspace {
                 }
             }
             kept.extend(batches.iter().flat_map(|b| [b.graph(), b.quarantine_graph()]));
+            if before.is_some() {
+                for b in &batches {
+                    if b.source == "incidents" { incident_graphs.push(b.graph()) } else { touched.push(b.graph()) }
+                }
+            }
             kept_below.extend(batches.iter().filter(|b| b.failed()).flat_map(|b| [b.graph(), b.quarantine_graph()].map(|g| format!("{}/", g.as_str()))));
             // Input graphs whose files are gone are pruned before any batch or correlation reads
             // them, and chains after correlation writes them, so one harvest leaves the store as
@@ -431,12 +468,21 @@ impl Workspace {
                 out.push(o);
             }
         }
-        for (o, b) in self.correlate_all()? {
+        let band = before.map(|b| self.reach(&b, &touched, &incident_graphs)).transpose()?;
+        let (correlated, considered) = self.correlate_all(band.as_ref())?;
+        if band.is_some() {
+            // The chains of incidents outside the band stay as they are.
+            let considered: HashSet<NamedNode> = considered.into_iter().collect();
+            let prefixes = [format!("{}harvest/{}/", vocab::GRAPH, slug("correlation")), format!("{}/{}/", vocab::QUARANTINE, slug("correlation"))];
+            kept.extend(graphs.iter().filter(|n| prefixes.iter().any(|p| n.as_str().starts_with(p.as_str())) && !considered.contains(*n)).cloned());
+        }
+        for (o, b) in correlated {
             progress(&o, 0.0);
             kept.extend([b.graph(), b.quarantine_graph()]);
             out.push(o);
         }
         self.prune(&chains, &kept, &kept_below)?;
+        self.store.transact(|tx| tx.set_meta(CORRELATED, settings))?;
         if let Some(read) = read {
             let lines: Vec<String> = std::iter::once(started.to_string()).chain(read.iter().map(crate::status::marker_line)).collect();
             std::fs::write(self.dir.join(HARVESTED), lines.join("\n") + "\n")?;
@@ -657,7 +703,16 @@ impl Workspace {
                     if let Scope::Generation(g) = scope {
                         held.retain(|f| !g.deleted.iter().any(|d| &d.path == f));
                     }
-                    batches.push(enrich::incidents(&incidents, &held, ctx));
+                    let changed: Option<BTreeSet<&str>> = match scope {
+                        Scope::Generation(g) => Some(g.changed.iter().map(String::as_str).collect()),
+                        _ => None,
+                    };
+                    let mut cache = if changed.is_some() { enrich::IncidentCache::load(&self.dir) } else { enrich::IncidentCache::default() };
+                    let b = enrich::incidents(&incidents, &held, changed.as_ref(), &mut cache, ctx);
+                    if !b.failed() {
+                        cache.save(&self.dir)?;
+                    }
+                    batches.push(b);
                 }
                 continue;
             }
@@ -757,13 +812,24 @@ impl Workspace {
     }
 
     /// Writes the chains of every incident, one correlation batch per incident.
-    fn correlate_all(&self) -> anyhow::Result<Vec<(Outcome, Batch)>> {
+    /// Correlates every incident, or with `reach` only those it holds. Returns the chain batches
+    /// and, with `reach`, the chain graphs of the incidents it considered.
+    fn correlate_all(&self, reach: Option<&Reach>) -> anyhow::Result<Correlated> {
         let snap = self.store.snapshot()?;
-        let (Ok(ids), Some(c)) = (correlate::Ids::new(&snap), snap.iri(inc::INCIDENT)?) else { return Ok(vec![]) };
+        let (Ok(ids), Some(c)) = (correlate::Ids::new(&snap), snap.iri(inc::INCIDENT)?) else { return Ok((vec![], vec![])) };
         let incidents = snap.subjects(ids.ty, c)?;
         let mut batches = Vec::new();
+        let mut considered = reach.map(|r| r.gone.clone()).unwrap_or_default();
         let mut sigs = crate::query::Signatures::default();
         for i in incidents {
+            if let Some(reach) = reach {
+                if !correlate::incident_anchor(&snap, &ids, i).is_ok_and(|(_, t)| reach.band.contains(t)) {
+                    continue;
+                }
+                let iri = correlate::literal(&snap, i).unwrap_or_default();
+                let b = Batch::new("correlation", iri.rsplit('/').next().unwrap_or("inc"), "");
+                considered.extend([b.graph(), b.quarantine_graph()]);
+            }
             // Stored chains carry ranks, not marks, so the past is read only when it can move a rank.
             let st = &self.config.correlation;
             let past = if st.precedent_weight > 0.0 { crate::query::past(&snap, &ids, i, st, &mut sigs)? } else { vec![] };
@@ -772,7 +838,41 @@ impl Workspace {
         }
         drop(snap);
         let mut catalog = None;
-        batches.into_iter().map(|b| Ok((gateway::submit_with(&self.store, &self.ontology, &b, now_ms(), &mut catalog)?, b))).collect()
+        let out = batches.into_iter().map(|b| Ok((gateway::submit_with(&self.store, &self.ontology, &b, now_ms(), &mut catalog)?, b))).collect::<anyhow::Result<_>>()?;
+        Ok((out, considered))
+    }
+
+    /// The incidents a generation can move: those near the events in the `touched` graphs, and
+    /// near the subjects whose facts in the `incident_graphs` changed (incidents, and events an
+    /// incident file states), at their times before the harvest wrote them and after.
+    fn reach(&self, before: &crate::store::Snapshot, touched: &[NamedNode], incident_graphs: &[NamedNode]) -> anyhow::Result<Reach> {
+        let after = self.store.snapshot()?;
+        let mut times = Vec::new();
+        for snap in [before, &after] {
+            let Some(at) = snap.iri(evt::AT)? else { continue };
+            for g in touched {
+                let Some(gid) = snap.iri(g.as_str())? else { continue };
+                for q in snap.quads([None, Some(at), None], crate::store::GraphSel::Named(gid)) {
+                    times.extend(term::millis(q?[2]));
+                }
+            }
+        }
+        let (old, new) = (subject_digests(before, incident_graphs)?, subject_digests(&after, incident_graphs)?);
+        let changed: FxHashSet<u64> = old.iter().filter(|(k, v)| new.get(*k) != Some(*v)).map(|(k, _)| *k).chain(new.keys().filter(|k| !old.contains_key(*k)).copied()).collect();
+        // An incident file can state other events too (a rollback, say), which can be
+        // candidates for other incidents: the times of every subject that changed join the band.
+        for snap in [before, &after] {
+            let Some(at) = snap.iri(evt::AT)? else { continue };
+            times.extend(changed.iter().filter_map(|&x| snap.object(x, at).ok().flatten()).filter_map(term::millis));
+        }
+        let mut gone = Vec::new();
+        for &i in changed.iter().filter(|i| !new.contains_key(*i)) {
+            if let Some(iri) = correlate::literal(before, i) {
+                let b = Batch::new("correlation", iri.rsplit('/').next().unwrap_or("inc"), "");
+                gone.extend([b.graph(), b.quarantine_graph()]);
+            }
+        }
+        Ok(Reach { band: correlate::Band::of(times, &self.config.correlation), gone })
     }
 
     /// Records a human verdict on a chain. The verdict keeps what it judged (the chain's
@@ -1025,6 +1125,44 @@ enum Scope<'a> {
     Only(&'a str),
     /// The batches an ofetch generation's paths feed.
     Generation(&'a Generation),
+}
+
+/// The incidents a generation can move: see [`Workspace::reach`]. `gone` holds the chain
+/// graphs of incidents the generation removed, which correlation must not keep.
+struct Reach {
+    band: correlate::Band,
+    gone: Vec<NamedNode>,
+}
+
+/// A digest of each subject's facts in `graphs`, to tell which subjects a write changed.
+fn subject_digests(snap: &crate::store::Snapshot, graphs: &[NamedNode]) -> anyhow::Result<rustc_hash::FxHashMap<u64, u64>> {
+    use std::hash::{Hash, Hasher};
+    let mut out: rustc_hash::FxHashMap<u64, u64> = rustc_hash::FxHashMap::default();
+    for g in graphs {
+        let Some(gid) = snap.iri(g.as_str())? else { continue };
+        for q in snap.quads([None, None, None], crate::store::GraphSel::Named(gid)) {
+            let [s, p, o, _] = q?;
+            let mut h = rustc_hash::FxHasher::default();
+            (p, o).hash(&mut h);
+            // A sum, so the digest does not depend on the order the facts are read in.
+            let d = out.entry(s).or_insert(0);
+            *d = d.wrapping_add(h.finish());
+        }
+    }
+    Ok(out)
+}
+
+/// What [`Workspace::correlate_all`] submitted, and the chain graphs it considered.
+type Correlated = (Vec<(Outcome, Batch)>, Vec<NamedNode>);
+
+/// Whether a source writes only events: no application names, dependencies or incidents.
+fn event_only(s: &Source) -> bool {
+    matches!(s, Source::Deployments { .. } | Source::ConfigChanges { .. } | Source::Alerts { .. } | Source::Logs { .. } | Source::Metrics { .. } | Source::Errors { .. })
+}
+
+/// The correlation settings as a `meta` value: never 0, which marks chains not yet correlated.
+fn settings_key(st: &Settings) -> u64 {
+    u64::from_str_radix(&st.hash(), 16).unwrap_or(1).max(1)
 }
 
 /// Whether each of the source's files is a batch of its own, keyed by the file's path.

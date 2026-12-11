@@ -8,7 +8,7 @@ use crate::vocab::{RDF_TYPE, evt, inc, ops};
 use oxrdf::NamedNode;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn class(c: &str) -> Object {
     obj(NamedNode::new_unchecked(c))
@@ -100,15 +100,9 @@ impl Merge {
 /// fields are merged before the gateway checks the incident, so one harvest sees all of them. A
 /// file that cannot be read fails the whole batch, which keeps its last good facts. Titles from
 /// a file marked to be classified get a fault class from the model.
-pub fn incidents(files: &[(PathBuf, String, bool)], mut degraded: Vec<String>, ctx: &Ctx<'_>) -> Batch {
+/// `parsed` holds each incident file's key, whether its titles are classified, and its records.
+pub fn incidents(parsed: &[(String, bool, Vec<serde_json::Value>)], degraded: Vec<String>, ctx: &Ctx<'_>) -> Batch {
     let mut b = Batch::new("incidents", "all", "incidents-v1");
-    let mut parsed = Vec::with_capacity(files.len());
-    for (path, key, classify) in files {
-        match json_records(path) {
-            Ok(records) => parsed.push((key, *classify, records)),
-            Err(e) => degraded.push(format!("{key}: {e:#}")),
-        }
-    }
     if !degraded.is_empty() {
         b.degraded = degraded;
         return b;

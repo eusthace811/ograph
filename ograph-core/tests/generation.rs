@@ -517,3 +517,144 @@ fn purging_the_last_incident_empties_the_store_of_it_though_the_directory_is_lef
     harvest(&other);
     assert_eq!(values(&other, TITLES), ["pay name not resolved"]);
 }
+
+/// Each chain as "incident <- root alert name".
+fn chains(root: &Path) -> Vec<String> {
+    let ws = Workspace::open(root).unwrap();
+    let snap = ws.store.snapshot().unwrap();
+    let q = "PREFIX corr: <https://ograph.dev/corr#> PREFIX inc: <https://ograph.dev/inc#> PREFIX evt: <https://ograph.dev/evt#> \
+             SELECT ?id ?v WHERE { ?c a corr:Chain ; corr:leadsTo ?i ; corr:rootCause ?r . ?i inc:id ?id . ?r evt:summary ?v }";
+    let lit = |t: &Option<oxrdf::Term>| match t {
+        Some(oxrdf::Term::Literal(l)) => l.value().to_owned(),
+        other => format!("{other:?}"),
+    };
+    let mut out: Vec<String> = ograph_core::sparql::solutions(&snap, q).unwrap().iter().map(|r| format!("{} <- {}", lit(&r[0]), lit(&r[1]))).collect();
+    out.sort();
+    out
+}
+
+/// Every fact in the chain graphs, with its graph.
+fn chain_facts(root: &Path) -> Vec<String> {
+    let ws = Workspace::open(root).unwrap();
+    let snap = ws.store.snapshot().unwrap();
+    let q = r#"SELECT ?g ?s ?p ?o WHERE { GRAPH ?g { ?s ?p ?o } FILTER(CONTAINS(STR(?g), "correlation")) }"#;
+    let mut out: Vec<String> = ograph_core::sparql::solutions(&snap, q).unwrap().iter().map(|r| format!("{r:?}")).collect();
+    out.sort();
+    out
+}
+
+/// A full correlation of every incident leaves the chain graphs as the generation left them.
+fn assert_full_pass_changes_nothing(root: &Path) {
+    let before = chain_facts(root);
+    Workspace::open(root).unwrap().harvest(Some("correlation"), |_, _| {}).unwrap();
+    assert_eq!(chain_facts(root), before, "a full correlation changed chains the generation left");
+}
+
+/// The incidents a harvest re-correlated, by their chain graphs.
+fn correlated(out: &[ograph_core::gateway::Outcome]) -> Vec<String> {
+    let mut v: Vec<String> = out.iter().filter(|o| o.graph.contains("/correlation/")).map(|o| o.graph.rsplit('/').next().unwrap().to_owned()).collect();
+    v.sort();
+    v
+}
+
+const ALERTS: &str = "[[source]]\nkind = \"alerts\"\npath = \"records/alerts\"\n";
+
+fn alert_at(name: &str, at: &str) -> String {
+    format!(r#"[{{"labels": {{"alertname": "{name}", "service": "pay", "severity": "critical"}}, "startsAt": "{at}"}}]"#)
+}
+
+#[test]
+fn an_event_generation_recorrelates_only_the_incidents_near_its_events_and_a_full_pass_then_changes_nothing() {
+    let near = "records/alerts/near.json";
+    let far = "records/alerts/far.json";
+    let files = [
+        ("records/incidents/INC-1.json", incident("INC-1", "pay down", "2026-11-22T10:20:00Z")),
+        ("records/incidents/INC-2.json", incident("INC-2", "pay slow", "2025-01-02T10:00:00Z")),
+        (near, alert_at("v1", "2026-11-22T10:00:00Z")),
+        (far, alert_at("far", "2025-01-02T09:50:00Z")),
+    ];
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, b)| (*p, b.as_str())).collect();
+    let root = workspace("banded", &format!("{ALERTS}{INCIDENTS}"), &files);
+    harvest(&root);
+    assert_eq!(chains(&root), ["INC-1 <- v1", "INC-2 <- far"]);
+
+    // A new alert near INC-1: only INC-1 is re-correlated.
+    write(&root, &[(near, &alert_at("v2", "2026-11-22T10:05:00Z"))]);
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{near}"]}}"#)).unwrap();
+    assert_eq!(correlated(&out), ["inc-1"]);
+    assert_eq!(chains(&root), ["INC-1 <- v2", "INC-2 <- far"]);
+    assert_full_pass_changes_nothing(&root);
+
+    // The alert moves away from INC-1: its old time still puts INC-1 in the band, so the chain goes.
+    write(&root, &[(near, &alert_at("v3", "2026-06-01T00:00:00Z"))]);
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 2, "changed": ["{near}"]}}"#)).unwrap();
+    assert_eq!(correlated(&out), ["inc-1"]);
+    assert_eq!(chains(&root), ["INC-2 <- far"]);
+    assert_full_pass_changes_nothing(&root);
+
+    // A deleted alert file reaches the incident its events were near.
+    std::fs::remove_file(root.join(far)).unwrap();
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 3, "deleted": [{{"path": "{far}", "reason": "gone"}}]}}"#)).unwrap();
+    assert_eq!(correlated(&out), ["inc-2"]);
+    assert!(chains(&root).is_empty());
+    assert_full_pass_changes_nothing(&root);
+
+    // New correlation settings: the next generation re-correlates every incident.
+    let config = root.join(".ograph/config.toml");
+    std::fs::write(&config, std::fs::read_to_string(&config).unwrap() + "\n[correlation]\nwindow_s = 3600\n").unwrap();
+    write(&root, &[(near, &alert_at("v4", "2026-11-22T10:10:00Z"))]);
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 4, "changed": ["{near}"]}}"#)).unwrap();
+    assert_eq!(correlated(&out), ["inc-1", "inc-2"]);
+    assert_eq!(chains(&root), ["INC-1 <- v4"]);
+    assert_full_pass_changes_nothing(&root);
+}
+
+#[test]
+fn an_incident_generation_recorrelates_the_incidents_it_changed_and_a_full_pass_then_changes_nothing() {
+    let (one, two) = ("records/incidents/INC-1.json", "records/incidents/INC-2.json");
+    let files = [
+        (one, incident("INC-1", "pay down", "2026-11-22T10:20:00Z")),
+        (two, incident("INC-2", "pay slow", "2025-01-02T10:00:00Z")),
+        ("records/alerts/near.json", alert_at("v1", "2026-11-22T10:00:00Z")),
+        ("records/alerts/far.json", alert_at("far", "2025-01-02T09:50:00Z")),
+    ];
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, b)| (*p, b.as_str())).collect();
+    let root = workspace("banded-incident", &format!("{ALERTS}{INCIDENTS}"), &files);
+    harvest(&root);
+
+    write(&root, &[(one, &incident("INC-1", "pay down (edited)", "2026-11-22T10:20:00Z"))]);
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 1, "changed": ["{one}"]}}"#)).unwrap();
+    assert_eq!(correlated(&out), ["inc-1"]);
+    assert_full_pass_changes_nothing(&root);
+
+    // INC-2 now opens near the v1 alert: its chain moves with it. INC-1 opened before it, so no
+    // event at INC-2's times can reach INC-1.
+    write(&root, &[(two, &incident("INC-2", "pay slow", "2026-11-22T10:30:00Z"))]);
+    let out = harvest_generation(&root, &format!(r#"{{"generation": 2, "changed": ["{two}"]}}"#)).unwrap();
+    assert_eq!(correlated(&out), ["inc-2"]);
+    assert_eq!(chains(&root), ["INC-1 <- v1", "INC-2 <- v1"]);
+    assert_full_pass_changes_nothing(&root);
+
+    // A removed incident takes its chains with it.
+    std::fs::remove_file(root.join(two)).unwrap();
+    harvest_generation(&root, &format!(r#"{{"generation": 3, "deleted": [{{"path": "{two}", "reason": "gone"}}]}}"#)).unwrap();
+    assert_eq!(chains(&root), ["INC-1 <- v1"]);
+    assert_full_pass_changes_nothing(&root);
+}
+
+#[test]
+fn an_incident_file_whose_size_and_time_did_not_move_is_taken_from_the_cache_unless_the_generation_names_it() {
+    let (one, two) = ("records/incidents/one.json", "records/incidents/two.json");
+    let root = workspace("incident-cache", INCIDENTS, &[(one, &incident("INC-1", "aaaa", "2026-12-10T09:00:00Z")), (two, &incident("INC-2", "bbbb", "2026-12-10T10:00:00Z"))]);
+    harvest(&root);
+    assert_eq!(values(&root, TITLES), ["aaaa", "bbbb"]);
+    // New bytes in two.json, of the same size and with its old modification time.
+    let path = root.join(two);
+    let time = std::fs::metadata(&path).unwrap().modified().unwrap();
+    std::fs::write(&path, incident("INC-2", "cccc", "2026-12-10T10:00:00Z")).unwrap();
+    std::fs::File::options().write(true).open(&path).unwrap().set_modified(time).unwrap();
+    harvest_generation(&root, &format!(r#"{{"generation": 2, "changed": ["{one}"]}}"#)).unwrap();
+    assert_eq!(values(&root, TITLES), ["aaaa", "bbbb"], "two.json's size and time did not move, so its records came from the cache");
+    harvest_generation(&root, &format!(r#"{{"generation": 3, "changed": ["{two}"]}}"#)).unwrap();
+    assert_eq!(values(&root, TITLES), ["aaaa", "cccc"], "a file the generation names is read");
+}

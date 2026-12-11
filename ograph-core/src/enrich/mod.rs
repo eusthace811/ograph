@@ -261,7 +261,7 @@ pub fn harvest(source: &Source, ctx: &Ctx<'_>) -> Vec<Batch> {
     match source {
         Source::Catalog { path, inferred } => return vec![catalog::harvest(ctx.root, path, *inferred)],
         Source::Code { path, since } => return vec![code::harvest(ctx.root, path, since)],
-        Source::Incidents { path, classify } => return vec![incidents(&[(path, *classify)], &[], ctx)],
+        Source::Incidents { path, classify } => return vec![incidents(&[(path, *classify)], &[], None, &mut IncidentCache::default(), ctx)],
         _ => {}
     }
     let (files, unreadable) = walk(ctx.root, source.path());
@@ -345,11 +345,60 @@ pub fn harvest_files(source: &Source, ctx: &Ctx<'_>, files: Vec<PathBuf>, unread
     out
 }
 
+/// The records of the incident files the last incidents harvest read, by path, with the sha256
+/// of each file's bytes and the size and modification time it had, kept in
+/// `.ograph/incidents.jsonl` so that a generation re-reads only files whose size or time moved.
+/// A missing or unreadable cache is empty: every file is read.
+#[derive(Default)]
+pub struct IncidentCache(pub std::collections::HashMap<String, Cached>);
+
+/// One incident file in the [`IncidentCache`].
+#[derive(serde::Serialize, Deserialize)]
+pub struct Cached {
+    pub sha256: String,
+    pub len: u64,
+    pub mtime_ns: i128,
+    pub records: Vec<serde_json::Value>,
+}
+
+/// A file's size and modification time, in ns since the epoch.
+fn stamp(path: &Path) -> std::io::Result<(u64, i128)> {
+    let m = std::fs::metadata(path)?;
+    let t = m.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as i128);
+    Ok((m.len(), t))
+}
+
+impl IncidentCache {
+    pub const FILE: &'static str = "incidents.jsonl";
+
+    pub fn load(dir: &Path) -> Self {
+        let Ok(text) = std::fs::read_to_string(dir.join(Self::FILE)) else { return Self::default() };
+        let rows: Result<Vec<(String, Cached)>, _> = text.lines().map(serde_json::from_str).collect();
+        rows.map(|r| Self(r.into_iter().collect())).unwrap_or_default()
+    }
+
+    /// Replaces the cache file, through a rename, so a crash leaves the old one or the new one.
+    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
+        let mut out = String::new();
+        let mut keys: Vec<&String> = self.0.keys().collect();
+        keys.sort();
+        for k in keys {
+            out += &serde_json::to_string(&(k, &self.0[k])).expect("JSON values serialize");
+            out.push('\n');
+        }
+        let tmp = dir.join(format!("{}.tmp", Self::FILE));
+        std::fs::write(&tmp, out)?;
+        std::fs::rename(tmp, dir.join(Self::FILE))
+    }
+}
+
 /// The files of every incident source as one batch (see [`records::incidents`]). A source path
 /// or a directory below it that cannot be listed fails the batch.
 /// `held` are the files the last incidents harvest read. Each path says whether its titles
-/// are classified.
-pub fn incidents(paths: &[(&Path, bool)], held: &[String], ctx: &Ctx<'_>) -> Batch {
+/// are classified. With `changed` (a generation's paths), a file the generation did not change
+/// is taken from `cache` when its size and modification time are those the cache states.
+/// `cache` is left holding the records of every file in the batch.
+pub fn incidents(paths: &[(&Path, bool)], held: &[String], changed: Option<&std::collections::BTreeSet<&str>>, cache: &mut IncidentCache, ctx: &Ctx<'_>) -> Batch {
     let (mut files, mut degraded) = (Vec::new(), Vec::new());
     for &(path, classify) in paths {
         let (found, unreadable) = walk(ctx.root, path);
@@ -368,10 +417,34 @@ pub fn incidents(paths: &[(&Path, bool)], held: &[String], ctx: &Ctx<'_>) -> Bat
     if let Some(l) = ctx.llm {
         l.take_used();
     }
-    let mut b = records::incidents(&files.iter().map(|(key, f, c)| (f.clone(), key.clone(), *c)).collect::<Vec<_>>(), degraded, ctx);
+    let mut fresh = IncidentCache::default();
+    let mut parsed = Vec::with_capacity(files.len());
+    for (key, f, classify) in &files {
+        let read = stamp(f).map_err(anyhow::Error::from).and_then(|(len, mtime_ns)| {
+            let hit = changed.filter(|c| !c.contains(key.as_str())).and_then(|_| cache.0.remove(key)).filter(|c| c.len == len && c.mtime_ns == mtime_ns);
+            match hit {
+                Some(c) => Ok(c),
+                None => Ok(Cached { records: json_records(f)?, sha256: sha256_file(f)?, len, mtime_ns }),
+            }
+        });
+        match read {
+            Ok(mut c) => {
+                parsed.push((key.clone(), *classify, std::mem::take(&mut c.records)));
+                fresh.0.insert(key.clone(), c);
+            }
+            Err(e) => degraded.push(format!("{key}: {e:#}")),
+        }
+    }
+    let mut b = records::incidents(&parsed, degraded, ctx);
     b.files = files.iter().map(|(key, ..)| key.clone()).collect();
     b.model_keys = ctx.llm.map(|l| l.take_used()).unwrap_or_default();
-    b.hashes = files.iter().filter_map(|(key, f, _)| Some((key.clone(), sha256_file(f).ok()?))).collect();
+    b.hashes = files.iter().filter_map(|(k, ..)| Some((k.clone(), fresh.0.get(k)?.sha256.clone()))).collect();
+    for (key, _, records) in parsed {
+        if let Some(e) = fresh.0.get_mut(&key) {
+            e.records = records;
+        }
+    }
+    *cache = fresh;
     b
 }
 

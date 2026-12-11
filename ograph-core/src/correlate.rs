@@ -565,6 +565,33 @@ pub fn incident_anchor(s: &Snapshot, ids: &Ids, incident: Id) -> anyhow::Result<
 /// way when the window opens.
 const EPISODE_LOOKBACK_MS: i64 = 24 * 3600 * 1000;
 
+/// The incident times whose analysis can read an event at one of the given times. [`analyze`]
+/// reads events from `t - window_s - EPISODE_LOOKBACK_MS` to `t + after_s` (the candidates, and
+/// the chronic marks inside the window), so an event at `a` reaches only incidents at
+/// `a - after_s ..= a + window_s + EPISODE_LOOKBACK_MS`.
+#[derive(Debug, Default)]
+pub struct Band(Vec<(i64, i64)>);
+
+impl Band {
+    pub fn of(times: impl IntoIterator<Item = i64>, st: &Settings) -> Self {
+        let mut spans: Vec<(i64, i64)> = times.into_iter().map(|a| (a - st.after_s * 1000 - 1, a + st.window_s * 1000 + EPISODE_LOOKBACK_MS + 1)).collect();
+        spans.sort_unstable();
+        let mut merged: Vec<(i64, i64)> = Vec::with_capacity(spans.len());
+        for (from, to) in spans {
+            match merged.last_mut() {
+                Some(last) if from <= last.1 => last.1 = last.1.max(to),
+                _ => merged.push((from, to)),
+            }
+        }
+        Band(merged)
+    }
+
+    pub fn contains(&self, t: i64) -> bool {
+        let i = self.0.partition_point(|&(from, _)| from <= t);
+        i > 0 && t <= self.0[i - 1].1
+    }
+}
+
 /// The IRI of the chain from `root` to `incident`: 64 bits of their digest, so two roots of
 /// one incident do not share an id in practice, and `shapes.ttl` rejects a chain with two roots
 /// if they ever do.
